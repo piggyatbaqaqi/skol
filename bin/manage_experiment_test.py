@@ -18,6 +18,7 @@ from manage_experiment import (  # type: ignore[import]  # noqa: E402
     _ensure_pipeline,
     _render_pipeline_step,
     cmd_create,
+    cmd_deploy,
     cmd_update,
 )
 
@@ -546,3 +547,214 @@ class TestLogPathResolution:
         assert _log_path_for_step('extract_treatments') == (
             '/var/log/skol/manage-experiment-extract_treatments.log'
         )
+
+
+# ---------------------------------------------------------------------------
+# `--` passthrough — forward args after `--` to the subprocess script
+# ---------------------------------------------------------------------------
+
+
+class TestSplitPassthroughArgs:
+    """``manage_experiment runstep|runnext`` accepts ``--`` as a
+    Unix-convention separator between its own argparse args and
+    extra args to forward verbatim to the underlying script.  E.g.
+
+      bin/manage_experiment runstep production_v4 embed_lines --log \\
+          -- --verbosity 2 --batch-size 192
+
+    The ``--verbosity 2 --batch-size 192`` portion lands on the
+    embed_lines.py argv after the pipeline-template-rendered args.
+    """
+
+    def test_split_returns_main_only_when_no_separator(self) -> None:
+        from manage_experiment import _split_passthrough_args
+        main, passthrough = _split_passthrough_args(
+            ['runstep', 'production_v4', 'embed_lines', '--log'],
+        )
+        assert main == ['runstep', 'production_v4', 'embed_lines', '--log']
+        assert passthrough == []
+
+    def test_split_at_separator(self) -> None:
+        from manage_experiment import _split_passthrough_args
+        main, passthrough = _split_passthrough_args(
+            ['runstep', 'production_v4', 'embed_lines', '--log',
+             '--', '--verbosity', '2', '--batch-size', '192'],
+        )
+        assert main == ['runstep', 'production_v4', 'embed_lines', '--log']
+        assert passthrough == [
+            '--verbosity', '2', '--batch-size', '192',
+        ]
+
+    def test_split_empty_passthrough_after_separator(self) -> None:
+        """``-- `` with nothing after is degenerate but valid; the
+        passthrough is empty, not an error."""
+        from manage_experiment import _split_passthrough_args
+        main, passthrough = _split_passthrough_args(
+            ['runstep', 'production_v4', 'embed_lines', '--'],
+        )
+        assert main == ['runstep', 'production_v4', 'embed_lines']
+        assert passthrough == []
+
+    def test_split_only_first_separator_is_the_split(self) -> None:
+        """If the passthrough itself contains ``--`` (e.g. forwarding
+        to a script that uses ``--`` for its own purposes), the
+        FIRST ``--`` is the manage_experiment-vs-subprocess split;
+        any later ``--`` rides along to the subprocess."""
+        from manage_experiment import _split_passthrough_args
+        main, passthrough = _split_passthrough_args(
+            ['runstep', 'production_v4', 'embed_lines',
+             '--', '--foo', '--', '--bar'],
+        )
+        assert main == ['runstep', 'production_v4', 'embed_lines']
+        assert passthrough == ['--foo', '--', '--bar']
+
+
+class TestRunStepExtraArgs:
+    """``_run_step`` accepts an ``extra_args`` kwarg that gets
+    appended to the rendered subprocess command, after the args
+    that ``render_step`` produces from the pipeline template."""
+
+    def _seeded_db(self) -> _FakeExperimentsDb:
+        """Doc with a v3_logistic pipeline so the steps resolve."""
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(
+            name='production_v4',
+            pipeline='v3_logistic',
+        ))
+        return db
+
+    def test_extra_args_appended_to_subprocess_command(self) -> None:
+        """``extra_args`` lands at the end of the argv that
+        ``subprocess.run`` receives."""
+        from unittest import mock
+        from manage_experiment import _run_step
+        db = self._seeded_db()
+        doc = db.docs['production_v4']
+        # The first pipeline step in v3_logistic is `train`.
+        with mock.patch(
+            'manage_experiment.subprocess.run',
+        ) as mock_run, mock.patch(
+            'manage_experiment._render_pipeline_step',
+            return_value=['python', 'bin/train_classifier.py',
+                          '--experiment', 'production_v4'],
+        ):
+            mock_run.return_value = mock.MagicMock(returncode=0)
+            _run_step(
+                db, doc, 0, 'production_v4',
+                verbosity=0, force=False,
+                extra_args=['--verbosity', '2', '--batch-size', '192'],
+            )
+        called_cmd = mock_run.call_args[0][0]
+        assert called_cmd == [
+            'python', 'bin/train_classifier.py',
+            '--experiment', 'production_v4',
+            '--verbosity', '2', '--batch-size', '192',
+        ]
+
+    def test_no_extra_args_leaves_command_unchanged(self) -> None:
+        """Default behaviour: when no ``extra_args``, the rendered
+        command is what subprocess.run gets."""
+        from unittest import mock
+        from manage_experiment import _run_step
+        db = self._seeded_db()
+        doc = db.docs['production_v4']
+        with mock.patch(
+            'manage_experiment.subprocess.run',
+        ) as mock_run, mock.patch(
+            'manage_experiment._render_pipeline_step',
+            return_value=['python', 'bin/train_classifier.py',
+                          '--experiment', 'production_v4'],
+        ):
+            mock_run.return_value = mock.MagicMock(returncode=0)
+            _run_step(
+                db, doc, 0, 'production_v4',
+                verbosity=0, force=False,
+                # extra_args=None — default
+            )
+        called_cmd = mock_run.call_args[0][0]
+        assert called_cmd == [
+            'python', 'bin/train_classifier.py',
+            '--experiment', 'production_v4',
+        ]
+
+    def test_empty_extra_args_leaves_command_unchanged(self) -> None:
+        """An empty list of extra args is equivalent to no extra
+        args — important for the ``-- `` (separator with nothing
+        after) edge case."""
+        from unittest import mock
+        from manage_experiment import _run_step
+        db = self._seeded_db()
+        doc = db.docs['production_v4']
+        with mock.patch(
+            'manage_experiment.subprocess.run',
+        ) as mock_run, mock.patch(
+            'manage_experiment._render_pipeline_step',
+            return_value=['python', 'bin/train_classifier.py',
+                          '--experiment', 'production_v4'],
+        ):
+            mock_run.return_value = mock.MagicMock(returncode=0)
+            _run_step(
+                db, doc, 0, 'production_v4',
+                verbosity=0, force=False,
+                extra_args=[],
+            )
+        called_cmd = mock_run.call_args[0][0]
+        assert called_cmd == [
+            'python', 'bin/train_classifier.py',
+            '--experiment', 'production_v4',
+        ]
+
+
+# ---------------------------------------------------------------------------
+# Production-experiment seed removal — Step 5 of the DB-naming cleanup
+# (2026-06-13).  No more hardcoded ``_production_experiment`` seed with
+# legacy ``taxa`` / ``taxa_full`` field names.  Operators create the
+# production doc explicitly via ``manage_experiment create``.
+# ---------------------------------------------------------------------------
+
+
+class TestProductionExperimentSeedRemoved:
+    """Regression guard: the ``_production_experiment`` helper is
+    gone.  Re-adding it would re-introduce the legacy field names
+    (``taxa`` / ``taxa_full``) on every fresh CouchDB
+    initialization.  See docs/skol-db-naming-cleanup.md."""
+
+    def test_production_experiment_helper_no_longer_exists(self) -> None:
+        import manage_experiment
+        assert not hasattr(manage_experiment, '_production_experiment'), (
+            'The _production_experiment seed was deliberately removed '
+            'as part of Step 5 of the DB-naming cleanup (2026-06-13). '
+            'Operators now create the production doc explicitly via '
+            '`manage_experiment create --name production '
+            '--pipeline v3_logistic` after a fresh setup.'
+        )
+
+
+class TestCmdDeployRequiresExplicitProduction:
+    """``cmd_deploy`` no longer silently creates a 'production' doc
+    when one doesn't exist — the operator must create it
+    explicitly first.  Eliminates the legacy-field-names-on-seed
+    leak (see TestProductionExperimentSeedRemoved)."""
+
+    def test_deploy_errors_when_production_doc_missing(self) -> None:
+        """Without a pre-existing 'production' doc, cmd_deploy
+        exits non-zero with an operator-actionable message rather
+        than silently auto-creating one."""
+        import argparse
+        import io
+        import pytest
+        from contextlib import redirect_stderr
+        db = _FakeExperimentsDb()
+        # Seed a non-production source experiment to deploy from.
+        cmd_create(db, _create_args(
+            name='my_exp', pipeline='v3_logistic',
+        ))
+        captured = io.StringIO()
+        with redirect_stderr(captured), pytest.raises(SystemExit) as exc:
+            cmd_deploy(db, argparse.Namespace(name='my_exp'))
+        assert exc.value.code != 0
+        # The error message must surface the migration hint so an
+        # operator knows the fix.
+        err = captured.getvalue()
+        assert 'production' in err.lower()
+        assert 'create' in err.lower()

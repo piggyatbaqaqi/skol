@@ -52,7 +52,7 @@ from annotate_v4 import (  # type: ignore[import]  # noqa: E402
     _xml_attachments_present,
 )
 from env_config import (  # type: ignore[import]  # noqa: E402
-    create_redis_client, get_env_config,
+    common_parser, create_redis_client, get_env_config,
 )
 from ingestors.extract_plaintext import (  # noqa: E402
     plaintext_from_pdf, plaintext_from_yedda,
@@ -331,10 +331,19 @@ def predict_all(
         if spans_dict is None or ph_dict is None:
             counts['skipped_no_attachments'] += 1
             if verbosity >= 1:
-                print(
-                    f'  skip {doc_id}: missing spans / page-headers '
-                    '— re-run annotate_v4',
-                )
+                if plaintext is None:
+                    # Both spans AND plaintext missing — this is an
+                    # orphan, not a re-annotate situation.  The
+                    # _no_plaintext_message helper surfaces the
+                    # XML-availability hint if applicable, so the
+                    # operator can decide whether to re-ingest from
+                    # XML rather than chase annotate_v4.
+                    print(_no_plaintext_message(input_db, doc_id))
+                else:
+                    print(
+                        f'  skip {doc_id}: missing spans / '
+                        'page-headers — re-run annotate_v4',
+                    )
             continue
         if plaintext is None:
             counts['skipped_no_plaintext'] += 1
@@ -418,10 +427,19 @@ def predict_all_single(
         if spans_dict is None or ph_dict is None:
             counts['skipped_no_attachments'] += 1
             if verbosity >= 1:
-                print(
-                    f'  skip {doc_id}: missing spans / page-headers '
-                    '— re-run annotate_v4',
-                )
+                if plaintext is None:
+                    # Both spans AND plaintext missing — this is an
+                    # orphan, not a re-annotate situation.  The
+                    # _no_plaintext_message helper surfaces the
+                    # XML-availability hint if applicable, so the
+                    # operator can decide whether to re-ingest from
+                    # XML rather than chase annotate_v4.
+                    print(_no_plaintext_message(input_db, doc_id))
+                else:
+                    print(
+                        f'  skip {doc_id}: missing spans / '
+                        'page-headers — re-run annotate_v4',
+                    )
             continue
         if plaintext is None:
             counts['skipped_no_plaintext'] += 1
@@ -467,6 +485,7 @@ def predict_all_single(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
+        parents=[common_parser()],
         description='v4 end-to-end predictor.',
     )
     parser.add_argument(
@@ -533,7 +552,7 @@ def main() -> int:
             'contribution to F1.  Works with both dispatch modes.'
         ),
     )
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
 
     if args.single_crf_key and (args.pass1_key or args.pass2_key):
         print(
@@ -543,7 +562,7 @@ def main() -> int:
         )
         return 1
 
-    config = get_env_config()
+    config = get_env_config(cli_args=args)
     verbosity = int(config.get('verbosity', 1) or 0)
     dry_run = bool(config.get('dry_run', False))
     force = bool(config.get('force', False))

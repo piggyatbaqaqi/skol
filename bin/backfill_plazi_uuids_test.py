@@ -11,8 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from backfill_plazi_uuids import (  # type: ignore[import]  # noqa: E402
+    CachingHttpClient,
     FailureRecord,
     PlaziResult,
+    _SOURCE_TAG,
     build_search_url,
     compute_plazi_error,
     compute_plazi_update,
@@ -192,7 +194,8 @@ class TestShouldSkip(unittest.TestCase):
         recent = (datetime(2026, 6, 1, tzinfo=timezone.utc)
                   .strftime('%Y-%m-%dT%H:%M:%SZ'))
         self.assertTrue(should_skip(
-            {'doi': '10.1/x', 'plazi': {'looked_up_at': recent}},
+            {'doi': '10.1/x',
+             'plazi': {'looked_up_at': recent, 'source': _SOURCE_TAG}},
             force=False, re_check_after_days=365, now_iso=self.NOW,
         ))
 
@@ -201,7 +204,8 @@ class TestShouldSkip(unittest.TestCase):
         old = (datetime(2025, 1, 1, tzinfo=timezone.utc)
                .strftime('%Y-%m-%dT%H:%M:%SZ'))
         self.assertFalse(should_skip(
-            {'doi': '10.1/x', 'plazi': {'looked_up_at': old}},
+            {'doi': '10.1/x',
+             'plazi': {'looked_up_at': old, 'source': _SOURCE_TAG}},
             force=False, re_check_after_days=365, now_iso=self.NOW,
         ))
 
@@ -267,6 +271,40 @@ class TestShouldSkip(unittest.TestCase):
         valid backoff marker, so we re-query rather than block forever."""
         self.assertFalse(should_skip(
             {'doi': '10.1/x', 'plazi': {'error': {'reason': 'runaway'}}},
+            force=False, re_check_after_days=365,
+            retry_failed_after_days=7, now_iso=self.NOW,
+        ))
+
+    def test_old_source_lookup_is_requeried(self):
+        """Migration: a recent success stamp from the old searchByDOI
+        source tag carries stale/wrong data and must be re-queried under
+        the new srsStats endpoint — not skipped on freshness alone."""
+        recent = (datetime(2026, 6, 1, tzinfo=timezone.utc)
+                  .strftime('%Y-%m-%dT%H:%M:%SZ'))
+        self.assertFalse(should_skip(
+            {'doi': '10.1/x', 'plazi': {
+                'looked_up_at': recent, 'source': 'plazi:GgSrvApi:v1'}},
+            force=False, re_check_after_days=365, now_iso=self.NOW,
+        ))
+
+    def test_missing_source_lookup_is_requeried(self):
+        """A stamp with no source tag predates the convention; re-query."""
+        recent = (datetime(2026, 6, 1, tzinfo=timezone.utc)
+                  .strftime('%Y-%m-%dT%H:%M:%SZ'))
+        self.assertFalse(should_skip(
+            {'doi': '10.1/x', 'plazi': {'looked_up_at': recent}},
+            force=False, re_check_after_days=365, now_iso=self.NOW,
+        ))
+
+    def test_old_source_failure_is_requeried(self):
+        """A recent sticky-failure stamp from the old source tag is
+        re-queried too, not held by the weak block."""
+        recent = (datetime(2026, 6, 1, tzinfo=timezone.utc)
+                  .strftime('%Y-%m-%dT%H:%M:%SZ'))
+        self.assertFalse(should_skip(
+            {'doi': '10.1/x', 'plazi': {
+                'error': {'reason': 'http_status'},
+                'failed_at': recent, 'source': 'plazi:GgSrvApi:v1'}},
             force=False, re_check_after_days=365,
             retry_failed_after_days=7, now_iso=self.NOW,
         ))
@@ -874,6 +912,43 @@ class TestHeartbeat(unittest.TestCase):
         self.assertIn('500', line)
         self.assertIn('480', line)
         self.assertIn('20', line)
+
+
+class TestCachingHttpClient(unittest.TestCase):
+    """Dedup-by-DOI: a DOI shared by many docs must hit Plazi (and the
+    rate limiter) only once per run.  The cache wraps the rate-limited
+    client, so repeats short-circuit before any sleep or network."""
+
+    class _Counter:
+        def __init__(self) -> None:
+            self.n = 0
+
+        def get(self, url: str, **kw: Any) -> Any:
+            self.n += 1
+            return FakeResponse(200, {'data': [{'DocUuid': url}]})
+
+    def test_repeated_url_hits_inner_once(self):
+        inner = self._Counter()
+        client = CachingHttpClient(inner)
+        r1 = client.get('https://x/a')
+        r2 = client.get('https://x/a')
+        r3 = client.get('https://x/b')
+        self.assertEqual(inner.n, 2)        # 'a' once, 'b' once
+        self.assertIs(r1, r2)               # same cached response object
+        self.assertIsNot(r1, r3)
+        self.assertEqual(client.hits, 1)
+        self.assertEqual(client.misses, 2)
+
+    def test_passes_kwargs_through_on_miss(self):
+        seen = {}
+
+        class _Recorder:
+            def get(self, url: str, **kw: Any) -> Any:
+                seen.update(kw)
+                return FakeResponse(200, {'data': []})
+
+        CachingHttpClient(_Recorder()).get('u', timeout=5, verify=False)
+        self.assertEqual(seen, {'timeout': 5, 'verify': False})
 
 
 if __name__ == '__main__':

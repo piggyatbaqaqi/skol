@@ -58,7 +58,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import couchdb  # type: ignore[import]  # noqa: E402
 
-from env_config import get_env_config  # type: ignore[import]  # noqa: E402
+from env_config import (  # type: ignore[import]  # noqa: E402
+    common_parser,
+    get_env_config,
+)
 from ingestors.rate_limited_client import (  # noqa: E402
     RateLimitedHttpClient,
 )
@@ -294,12 +297,16 @@ def should_skip(
     re_check_after_days: int,
     now_iso: str,
     retry_failed_after_days: int = _DEFAULT_RETRY_FAILED_AFTER_DAYS,
+    current_source: str = _SOURCE_TAG,
 ) -> bool:
     """True when the doc was checked or failed recently enough to skip and
     ``--force`` is not set.  Per CLAUDE.md rule 11, default behaviour is
     idempotent.
 
-    Two freshness windows:
+    A stamp from a *different* ``source`` tag than ``current_source`` is
+    never skipped: it predates an endpoint/semantics migration (e.g. the
+    pre-srsStats ``searchByDOI`` data) and must be re-queried regardless
+    of freshness.  Otherwise two freshness windows apply:
 
     - a successful ``looked_up_at`` within ``re_check_after_days``; and
     - a sticky-failure ``failed_at`` within ``retry_failed_after_days``
@@ -309,6 +316,8 @@ def should_skip(
         return False
     plazi = doc.get('plazi')
     if not isinstance(plazi, dict):
+        return False
+    if plazi.get('source') != current_source:
         return False
     looked_up = plazi.get('looked_up_at')
     if isinstance(looked_up, str) and looked_up:
@@ -426,6 +435,32 @@ def query_plazi(
     if len(data) > _MAX_PLAZI_ENTRIES:
         return PlaziResult(None, 'runaway', str(len(data)), url)
     return PlaziResult(data, None, None, url)
+
+
+class CachingHttpClient:
+    """Memoize GET responses by URL for the lifetime of one run.
+
+    A DOI is per-article, but many docs can share it; with the URL being
+    a deterministic function of the DOI, this caches the response so each
+    distinct DOI hits Plazi — and the rate limiter — exactly once.  It
+    wraps the rate-limited client (checked *first*), so cache hits return
+    immediately without sleeping or making a request.
+    """
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self._cache: Dict[str, Any] = {}
+        self.hits = 0
+        self.misses = 0
+
+    def get(self, url: str, **kwargs: Any) -> Any:
+        if url in self._cache:
+            self.hits += 1
+            return self._cache[url]
+        self.misses += 1
+        resp = self._inner.get(url, **kwargs)
+        self._cache[url] = resp
+        return resp
 
 
 # ---------------------------------------------------------------------------
@@ -568,6 +603,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(
         description='Cross-reference skol_dev DOIs with Plazi UUIDs.',
+        parents=[common_parser()],
     )
     parser.add_argument(
         '--source-db', default=None,
@@ -619,9 +655,9 @@ def main() -> int:
             f'(default: {_DEFAULT_HEARTBEAT_EVERY}).'
         ),
     )
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
 
-    config = get_env_config()
+    config = get_env_config(cli_args=args)
     verbosity = int(config.get('verbosity', 1) or 0)
     dry_run = bool(config.get('dry_run', False))
     force = bool(config.get('force', False))
@@ -642,12 +678,14 @@ def main() -> int:
         return 1
     db = server[db_name]
 
-    http_client = RateLimitedHttpClient(
+    # Dedup-by-DOI: cache responses so a DOI shared by multiple docs
+    # hits Plazi (and the rate limiter) only once per run.
+    http_client = CachingHttpClient(RateLimitedHttpClient(
         user_agent=_USER_AGENT,
         verbosity=max(0, verbosity - 1),
         rate_limit_min_ms=args.rate_limit_min_ms,
         rate_limit_max_ms=args.rate_limit_max_ms,
-    )
+    ))
 
     counts: Dict[str, int] = {
         'scanned': 0, 'skipped_fresh': 0, 'queried': 0,
@@ -760,6 +798,8 @@ def main() -> int:
         print(f'  save failures       : {counts["save_failure"]:>6}')
         print(f'  docs updated        : {counts["updated"]:>6}')
         print(f'  hit rate            : {hit_rate:>6.1%}')
+        print(f'  plazi calls (deduped): {http_client.misses:>5}'
+              f'  (saved {http_client.hits} duplicate-DOI calls)')
 
     return 0
 

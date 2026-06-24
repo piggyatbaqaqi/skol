@@ -5,15 +5,20 @@ of the golden-v2 plan: ``databases.golden`` → ``golden_db_name`` and
 ``databases.golden_ann`` → ``golden_ann_db_name``.
 """
 
+import argparse
 import sys
 from pathlib import Path
 from typing import Any, Dict
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from env_config import (  # type: ignore[import]  # noqa: E402
     _apply_experiment,
     _parse_embedding_expire,
+    common_parser,
+    get_env_config,
 )
 
 
@@ -439,3 +444,185 @@ class TestGnservicesUrls:
         cfg = get_env_config()
         assert cfg['gnfinder_url'] == 'http://cli-finder.example/api/v1/find'
         assert cfg['gnparser_url'] == 'http://cli-parser.example/api/v1'
+
+
+class TestRedisClusterMode:
+    """REDIS_CLUSTER_MODE env var → config['redis_cluster_mode'] boolean.
+
+    This is the toggle that determines whether create_redis_client returns
+    a redis.Redis() or a redis.cluster.RedisCluster() (Phase 2 step 4 of
+    the skol→tsqali Redis migration).  Default off so dev environments
+    and non-cluster prod boxes keep using single-node Redis until they
+    opt in by setting REDIS_CLUSTER_MODE=yes in /home/skol/.skol_env.
+    """
+
+    def _isolate(self, monkeypatch: Any) -> None:
+        """Strip REDIS_CLUSTER_MODE from os.environ and stub out
+        _load_skol_env so host-specific .skol_env files can't leak
+        into the test outcome."""
+        monkeypatch.delenv('REDIS_CLUSTER_MODE', raising=False)
+        monkeypatch.setattr('env_config._load_skol_env', lambda: {})
+        monkeypatch.setattr('sys.argv', ['envconfig_test'])
+
+    def test_default_false(self, monkeypatch: Any) -> None:
+        """With no env var set, default is False (single-node Redis)."""
+        self._isolate(monkeypatch)
+        from env_config import get_env_config  # type: ignore[import]
+        assert get_env_config()['redis_cluster_mode'] is False
+
+    def test_truthy_values_enable(self, monkeypatch: Any) -> None:
+        """'yes', 'true', '1' (case-insensitive) flip cluster mode on.
+        Matches the existing REDIS_TLS parsing convention."""
+        for truthy in ('yes', 'YES', 'true', 'True', '1'):
+            self._isolate(monkeypatch)
+            monkeypatch.setenv('REDIS_CLUSTER_MODE', truthy)
+            from env_config import get_env_config  # type: ignore[import]
+            assert get_env_config()['redis_cluster_mode'] is True, (
+                f'{truthy!r} should enable cluster mode'
+            )
+
+    def test_falsy_values_leave_disabled(self, monkeypatch: Any) -> None:
+        """Anything else — including 'no', 'false', '0', and typos —
+        leaves cluster mode off.  Defensive: we don't want a typo'd
+        env var to silently route traffic at a non-existent cluster."""
+        for falsy in ('', 'no', 'false', '0', 'off', 'cluster', 'on'):
+            self._isolate(monkeypatch)
+            monkeypatch.setenv('REDIS_CLUSTER_MODE', falsy)
+            from env_config import get_env_config  # type: ignore[import]
+            assert get_env_config()['redis_cluster_mode'] is False, (
+                f'{falsy!r} should NOT enable cluster mode'
+            )
+
+    def test_propagates_to_get_redis_config(self, monkeypatch: Any) -> None:
+        """get_redis_config() surfaces cluster_mode alongside the other
+        connection fields — that's how the Django factory will read it
+        in Phase 2 step 4."""
+        self._isolate(monkeypatch)
+        monkeypatch.setenv('REDIS_CLUSTER_MODE', 'yes')
+        from env_config import get_redis_config  # type: ignore[import]
+        assert get_redis_config()['cluster_mode'] is True
+
+
+class TestCreateRedisClientDispatch:
+    """create_redis_client returns redis.Redis vs redis.cluster.RedisCluster
+    based on cluster_mode (param > REDIS_CLUSTER_MODE env var > default
+    False).  Tests mock RedisCluster because its constructor tries to
+    connect to bootstrap the cluster topology.
+    """
+
+    def _isolate(self, monkeypatch: Any) -> None:
+        monkeypatch.delenv('REDIS_CLUSTER_MODE', raising=False)
+        monkeypatch.setattr('env_config._load_skol_env', lambda: {})
+        monkeypatch.setattr('sys.argv', ['envconfig_test'])
+
+    def test_default_returns_redis(self, monkeypatch: Any) -> None:
+        """No cluster_mode arg, no env var → plain Redis.  Redis() is
+        lazy (no connection until first command), so this can construct
+        cleanly without a server."""
+        self._isolate(monkeypatch)
+        import redis
+        from env_config import create_redis_client  # type: ignore[import]
+        client = create_redis_client(host='localhost', port=6379)
+        assert isinstance(client, redis.Redis)
+        assert not isinstance(client, redis.cluster.RedisCluster)
+
+    def test_env_var_enables_cluster(self, monkeypatch: Any) -> None:
+        """REDIS_CLUSTER_MODE=yes routes to RedisCluster.  We mock the
+        constructor to avoid the real CLUSTER NODES handshake."""
+        self._isolate(monkeypatch)
+        monkeypatch.setenv('REDIS_CLUSTER_MODE', 'yes')
+
+        captured: Dict[str, Any] = {}
+        class MockRedisCluster:
+            def __init__(self, **kwargs: Any) -> None:
+                captured.update(kwargs)
+        monkeypatch.setattr('redis.cluster.RedisCluster', MockRedisCluster)
+
+        from env_config import create_redis_client  # type: ignore[import]
+        client = create_redis_client(host='tsqali', port=6379, password='pw')
+        assert isinstance(client, MockRedisCluster)
+        assert captured['host'] == 'tsqali'
+        assert captured['port'] == 6379
+        assert captured['password'] == 'pw'
+
+    def test_cluster_mode_strips_db(self, monkeypatch: Any) -> None:
+        """RedisCluster doesn't support multi-db.  When cluster_mode is
+        on, db must NOT appear in the constructor kwargs even if the
+        caller explicitly passed db != 0."""
+        self._isolate(monkeypatch)
+        monkeypatch.setenv('REDIS_CLUSTER_MODE', 'yes')
+
+        captured: Dict[str, Any] = {}
+        class MockRedisCluster:
+            def __init__(self, **kwargs: Any) -> None:
+                captured.update(kwargs)
+        monkeypatch.setattr('redis.cluster.RedisCluster', MockRedisCluster)
+
+        from env_config import create_redis_client  # type: ignore[import]
+        create_redis_client(host='tsqali', port=6379, db=3)
+        assert 'db' not in captured
+
+    def test_param_overrides_env_var(self, monkeypatch: Any) -> None:
+        """Explicit cluster_mode=False param defeats REDIS_CLUSTER_MODE=yes
+        env var.  Useful for tests/CLI scripts that need to force a
+        non-cluster client on a host whose env says otherwise."""
+        self._isolate(monkeypatch)
+        monkeypatch.setenv('REDIS_CLUSTER_MODE', 'yes')
+
+        import redis
+        from env_config import create_redis_client  # type: ignore[import]
+        client = create_redis_client(host='localhost', port=6379, cluster_mode=False)
+        assert isinstance(client, redis.Redis)
+        assert not isinstance(client, redis.cluster.RedisCluster)
+
+
+class TestCommonParser:
+    """The shared parent parser holding the common env_config flags."""
+
+    def test_parses_config_flags(self) -> None:
+        ns = common_parser().parse_args(
+            ['--couchdb-url', 'http://x', '--limit', '7', '--force'])
+        assert ns.couchdb_url == 'http://x'
+        assert ns.limit == 7
+        assert ns.force is True
+
+    def test_usable_as_argparse_parent(self) -> None:
+        """parents=[common_parser()] inherits the common flags; the child
+        adds its own and parses strictly (the whole point)."""
+        child = argparse.ArgumentParser(parents=[common_parser()])
+        child.add_argument('--source-db')
+        ns = child.parse_args(['--source-db', 'db', '--limit', '3'])
+        assert ns.source_db == 'db'
+        assert ns.limit == 3
+
+    def test_child_rejects_unknown_flag(self) -> None:
+        child = argparse.ArgumentParser(parents=[common_parser()])
+        with pytest.raises(SystemExit):
+            child.parse_args(['--definitely-not-a-flag'])
+
+
+class TestGetEnvConfigCliArgs:
+    """get_env_config can take an already-parsed namespace (the parent
+    pattern) instead of re-parsing sys.argv."""
+
+    def test_applies_cli_namespace_override(self) -> None:
+        ns = common_parser().parse_args(
+            ['--couchdb-database', 'mydb', '--limit', '5'])
+        cfg = get_env_config(cli_args=ns)
+        assert cfg['couchdb_database'] == 'mydb'
+        assert cfg['limit'] == 5
+
+    def test_ignores_script_specific_namespace_keys(self) -> None:
+        """A parent-pattern namespace also carries the script's own flags;
+        a name that is NOT a common config key must not leak into the
+        config dict."""
+        ns = common_parser().parse_args(['--couchdb-database', 'mydb'])
+        setattr(ns, 'zzz_script_only_flag', 'should-be-ignored')
+        cfg = get_env_config(cli_args=ns)
+        assert 'zzz_script_only_flag' not in cfg
+        assert cfg['couchdb_database'] == 'mydb'
+
+    def test_standalone_still_returns_dict(self) -> None:
+        cfg = get_env_config()
+        assert isinstance(cfg, dict)
+        assert 'couchdb_url' in cfg
