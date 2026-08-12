@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skol"
-version = "0.3.0"
+version = "0.9.0"
 description = "Taxonomic text classification and extraction pipeline for mycological literature"
 readme = "README.md"
 license = {file = "LICENSE"}
@@ -48,14 +48,30 @@ dependencies = [
     "scikit-learn>=1.0.0",
     "tqdm",
     "python-dateutil>=2.9.0",
-    # Required by ingestors package which is part of core distribution
+    # Required by the ingestors package which is part of the core
+    # distribution.  ingestors/__init__.py exports Ingestor (imports
+    # bibtexparser, feedparser, beautifulsoup4 at module load) and
+    # RateLimitedHttpClient (imports pypaperretriever).  Moving any of
+    # these to the [ingest] optional group breaks `from ingestors
+    # import ...` in every bin/ script that touches publication data.
     "bibtexparser>=2.0.0b3",
+    "feedparser>=6.0.12",
+    "beautifulsoup4>=4.14.2",
+    "pypaperretriever",
+    # Linear-chain CRF on top of torch — used by v4 layout + treatment
+    # passes (skol_classifier/v4/crf_layout.py imports torchcrf
+    # unconditionally at module load).
+    "pytorch-crf>=0.7.2",
 ]
 
 [project.optional-dependencies]
 ml = [
-    "tensorflow",
-    "tf-keras",
+    # tensorflow + tf-keras intentionally absent: the only remaining TF code
+    # is legacy RNN paths (skol_classifier/rnn_model.py and the RNN branches
+    # of classifier_v2.py), all gated by try/except ImportError → KERAS_AVAILABLE
+    # fallbacks.  v3 logistic + v4 CRF (the actually-used pipelines) use
+    # torch / transformers, not TF.  TF also doesn't ship for Python 3.14
+    # yet, so listing it as an optional dep would break `pip install`.
     "torch",
     "transformers>=4.44.0",
     "sentence-transformers[onnx-gpu]>=3.0.1",
@@ -73,12 +89,13 @@ pdf = [
     "pytesseract",
 ]
 ingest = [
-    "beautifulsoup4",
-    "feedparser",
     "habanero",
     "internetarchive",
     "paperscraper",
-    # bibtexparser moved to core dependencies (required by ingestors package)
+    # bibtexparser, feedparser, beautifulsoup4, pypaperretriever, and
+    # pytorch-crf moved to core dependencies — they're imported
+    # unconditionally by modules in ingestors/__init__.py and
+    # skol_classifier/v4/, so they can't be optional.
 ]
 mcp = [
     "mcp>=1.22.0",
@@ -93,7 +110,7 @@ gpu = [
     "cuml-cu12",
     "cugraph-cu12",
 ]
-dev = [
+tools = [
     "pytest>=8.0",
     "pytest-cov",
     "pytest-xdist",
@@ -101,8 +118,19 @@ dev = [
     "ruff",
     "mypy",
 ]
+# Normal dev install — everything runtime AND testing/linting, but
+# NOT gpu (which needs --extra-index-url=https://pypi.nvidia.com to
+# resolve, so a plain `pip install -e '.[dev]'` would fail otherwise).
+# Use this 99% of the time:
+#   pip install -e '.[dev]'
+dev = [
+    "skol[ml,pdf,ingest,mcp,neo4j,tools]",
+]
+# Absolutely everything, including RAPIDS GPU acceleration.  Requires
+# the NVIDIA index URL:
+#   pip install --extra-index-url=https://pypi.nvidia.com -e '.[all]'
 all = [
-    "skol[ml,pdf,ingest,mcp,neo4j,gpu,dev]",
+    "skol[dev,gpu]",
 ]
 
 [project.urls]
@@ -128,9 +156,12 @@ include = [
     "training.*",
     "yedda_parser",
     "yedda_parser.*",
-    "taxa_classifier",
-    "taxa_classifier.*",
+    "treatments_classifier",
+    "treatments_classifier.*",
+    "treatments_to_structured",
+    "treatments_to_structured.*",
     "bin",
+    "bin.*",
 ]
 exclude = [
     "build*",

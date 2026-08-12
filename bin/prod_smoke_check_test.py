@@ -22,9 +22,11 @@ from prod_smoke_check import (  # type: ignore[import]  # noqa: E402
 
 
 class FakeResponse:
-    def __init__(self, status_code: int, content_type: str = '') -> None:
+    def __init__(self, status_code: int, content_type: str = '',
+                 text: str = '') -> None:
         self.status_code = status_code
         self.headers = {'Content-Type': content_type}
+        self.text = text
 
 
 class FakeSession:
@@ -75,6 +77,50 @@ class TestEvaluate(unittest.TestCase):
             evaluate(c, status=302, content_type='text/html').ok)
 
 
+class TestEvaluateBodySubstring(unittest.TestCase):
+    """A content-type alone cannot tell the landing page from an Apache
+    error page or a blank index.html — both are text/html.  So a check
+    may also demand a marker string in the body."""
+
+    def test_body_substring_present_passes(self):
+        c = Check('root', '/', (200,), 'text/html',
+                  expect_body_substring='Synoptic Key')
+        r = evaluate(c, status=200, content_type='text/html',
+                     body='<title>Coming soon: Synoptic Key Of Life!</title>')
+        self.assertTrue(r.ok)
+
+    def test_body_substring_absent_fails(self):
+        c = Check('root', '/', (200,), 'text/html',
+                  expect_body_substring='Synoptic Key')
+        r = evaluate(c, status=200, content_type='text/html',
+                     body='<h1>Apache2 Ubuntu Default Page</h1>')
+        self.assertFalse(r.ok)
+        self.assertIn('Synoptic Key', r.detail)
+
+    def test_body_substring_is_case_insensitive(self):
+        """index.html capitalises it 'Synoptic Key Of Life'; a copy-edit
+        to 'of' must not turn the smoke check red."""
+        c = Check('root', '/', (200,), 'text/html',
+                  expect_body_substring='synoptic key')
+        r = evaluate(c, status=200, content_type='text/html',
+                     body='SYNOPTIC KEY OF LIFE')
+        self.assertTrue(r.ok)
+
+    def test_missing_body_fails_when_substring_demanded(self):
+        c = Check('root', '/', (200,), 'text/html',
+                  expect_body_substring='Synoptic Key')
+        r = evaluate(c, status=200, content_type='text/html', body=None)
+        self.assertFalse(r.ok)
+
+    def test_body_ignored_when_not_demanded(self):
+        """Checks that do not set expect_body_substring keep passing
+        regardless of body — no retrofitting of the other routes."""
+        c = Check('favicon', '/favicon.ico', (200,))
+        self.assertTrue(
+            evaluate(c, status=200, content_type='image/png',
+                     body='anything at all').ok)
+
+
 class TestRunChecks(unittest.TestCase):
     def test_builds_urls_and_evaluates(self):
         checks = [
@@ -109,9 +155,9 @@ class TestRunChecks(unittest.TestCase):
 
 
 class TestDefaults(unittest.TestCase):
-    """The defaults must cover the three regressions we actually hit:
-    Django reachable under /skol, admin static served by the Alias, and a
-    favicon at the root."""
+    """The defaults must cover the regressions we actually hit: Django
+    reachable under /skol, admin static served by the Alias, a favicon at
+    the root, and the landing page at bare '/'."""
 
     def test_covers_the_three_regressions(self):
         paths = {c.path for c in DEFAULT_CHECKS}
@@ -129,6 +175,74 @@ class TestDefaults(unittest.TestCase):
         self.assertIn(200, brat.expect_status)
         self.assertIn(503, brat.expect_status)
         self.assertNotIn(404, brat.expect_status)
+
+    def test_covers_bare_root(self):
+        """Bare '/' must serve the DocumentRoot landing page
+        (/var/www/skol/index.html), not the CouchDB catch-all.  The
+        2026-06-10 <Location /> block that fixed the June 9 outage
+        swallowed the document root as collateral damage, and this
+        script's blind spot let it hide for two months."""
+        self.assertIn('/', {c.path for c in DEFAULT_CHECKS})
+
+    def test_bare_root_demands_html_because_status_cannot_tell(self):
+        """CouchDB's welcome banner answers '/' with 200 too, so status
+        alone cannot detect the regression.  Content-type is the only
+        signal that separates the landing page (text/html) from the
+        proxied CouchDB welcome (application/json)."""
+        root = next(c for c in DEFAULT_CHECKS if c.path == '/')
+        self.assertEqual(root.expect_status, (200,))
+        self.assertIsNotNone(root.expect_content_type)
+        self.assertIn('text/html', root.expect_content_type or '')
+        self.assertTrue(root.expect_body_substring)
+
+
+# The two responses prod can actually give for '/': the landing page
+# Apache serves from DocumentRoot, and the CouchDB welcome banner that
+# the <Location /> catch-all substituted for it on 2026-06-10.
+_LANDING_BODY = (
+    '<!DOCTYPE html><html lang="en"><head>'
+    '<title>Coming soon: Synoptic Key Of Life!</title></head></html>'
+)
+_COUCHDB_WELCOME_BODY = (
+    '{"couchdb":"Welcome","version":"3.4.3","git_sha":"e12b967d7"}'
+)
+
+
+class TestBareRootDiscrimination(unittest.TestCase):
+    """The bare-root check must actually distinguish the landing page
+    from the CouchDB welcome blob that replaced it."""
+
+    def test_couchdb_welcome_fails_the_root_check(self):
+        root = next(c for c in DEFAULT_CHECKS if c.path == '/')
+        # What prod really returned on 2026-08-08: 200 + CouchDB JSON.
+        result = evaluate(root, status=200, content_type='application/json',
+                          body=_COUCHDB_WELCOME_BODY)
+        self.assertFalse(result.ok)
+
+    def test_landing_page_passes_the_root_check(self):
+        root = next(c for c in DEFAULT_CHECKS if c.path == '/')
+        result = evaluate(root, status=200,
+                          content_type='text/html; charset=UTF-8',
+                          body=_LANDING_BODY)
+        self.assertTrue(result.ok)
+
+    def test_html_error_page_fails_the_root_check(self):
+        """The reason we match the body too: a stray Apache error page
+        is text/html and would sail past a content-type-only check."""
+        root = next(c for c in DEFAULT_CHECKS if c.path == '/')
+        result = evaluate(root, status=200, content_type='text/html',
+                          body='<h1>Apache2 Ubuntu Default Page</h1>')
+        self.assertFalse(result.ok)
+
+    def test_run_checks_threads_the_body_through(self):
+        """evaluate() only sees a body if run_checks passes resp.text."""
+        root = next(c for c in DEFAULT_CHECKS if c.path == '/')
+        sess = FakeSession(by_url={
+            'https://h/': FakeResponse(200, 'text/html',
+                                       _COUCHDB_WELCOME_BODY),
+        })
+        results = run_checks([root], base_url='https://h', http=sess)
+        self.assertFalse(all_ok(results))
 
 
 class TestReportAndExit(unittest.TestCase):
@@ -150,9 +264,22 @@ class TestReportAndExit(unittest.TestCase):
             all_ok([CheckResult(Check('a', '/a', (200,)), False, '')]))
 
 
+def _satisfying_session(base_url: str = 'https://h') -> FakeSession:
+    """A FakeSession answering every DEFAULT_CHECKS url with a response
+    that check accepts.  Derived from the checks themselves so adding a
+    check with a different content-type does not silently break this."""
+    return FakeSession(by_url={
+        f'{base_url}{c.path}': FakeResponse(
+            c.expect_status[0],
+            c.expect_content_type or 'text/html',
+            c.expect_body_substring or 'ok')
+        for c in DEFAULT_CHECKS
+    })
+
+
 class TestMain(unittest.TestCase):
     def test_exit_zero_when_all_pass(self):
-        sess = FakeSession(default=FakeResponse(200, 'text/css'))
+        sess = _satisfying_session()
         self.assertEqual(main(['--base-url', 'https://h'], http=sess), 0)
 
     def test_exit_nonzero_on_failure(self):

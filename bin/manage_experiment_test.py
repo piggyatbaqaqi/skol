@@ -17,8 +17,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from manage_experiment import (  # type: ignore[import]  # noqa: E402
     _ensure_pipeline,
     _render_pipeline_step,
+    cmd_approve,
     cmd_create,
     cmd_deploy,
+    cmd_unapprove,
     cmd_update,
 )
 
@@ -232,6 +234,7 @@ def _create_args(**overrides: Any) -> Any:
         'pipeline': 'v3_logistic',
         'model_name': None,
         'training_db': None, 'ingest_db': None, 'annotations_db': None,
+        'features_status_db': None, 'features_hand_db': None,
         'redis_key_pass1': None, 'redis_key_pass2': None,
         'redis_key_single': None,
     }
@@ -248,6 +251,8 @@ def _update_args(**overrides: Any) -> Any:
         'pipeline': None,
         'model_name': None,
         'training_db': None, 'ingest_db': None, 'annotations_db': None,
+        'features_status_db': None, 'features_hand_db': None,
+        'discover_databases': False, 'force': False,
         'redis_key_pass1': None, 'redis_key_pass2': None,
         'redis_key_single': None,
     }
@@ -517,6 +522,293 @@ class TestCmdUpdatePipelineField:
 
 
 # ---------------------------------------------------------------------------
+# Features DB flags + discover_databases
+# ---------------------------------------------------------------------------
+
+
+class TestCmdCreateFeaturesDbs:
+    """cmd_create accepts --features-status-db and --features-hand-db
+    so the naming-convention fallback warnings in
+    resolve_status_db_name / resolve_hand_db_name never fire on
+    freshly-created experiments."""
+
+    def test_create_writes_features_status_db(self) -> None:
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(
+            name='production_v4',
+            features_status_db=(
+                'skol_exp_production_v4_02_50_features_status'
+            ),
+        ))
+        doc = db.docs['production_v4']
+        assert (
+            doc['databases']['features_status']
+            == 'skol_exp_production_v4_02_50_features_status'
+        )
+
+    def test_create_writes_features_hand_db(self) -> None:
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(
+            name='production_v4',
+            features_hand_db=(
+                'skol_exp_production_v4_02_55_features_hand'
+            ),
+        ))
+        doc = db.docs['production_v4']
+        assert (
+            doc['databases']['features_hand']
+            == 'skol_exp_production_v4_02_55_features_hand'
+        )
+
+    def test_create_omits_features_dbs_when_not_passed(self) -> None:
+        """Backwards-compat: existing v3 create invocations that
+        don't pass the new flags don't grow spurious empty keys."""
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='production_v3'))
+        databases = db.docs['production_v3']['databases']
+        assert 'features_status' not in databases
+        assert 'features_hand' not in databases
+
+
+class TestCmdUpdateFeaturesDbs:
+    """cmd_update accepts the same two flags for post-hoc
+    canonicalization of legacy docs that predate the
+    features_status / features_hand fields."""
+
+    def _seeded_db(self) -> _FakeExperimentsDb:
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(
+            name='production_v4', pipeline='v4_crf',
+        ))
+        return db
+
+    def test_update_writes_features_status_db(self) -> None:
+        db = self._seeded_db()
+        cmd_update(db, _update_args(
+            name='production_v4',
+            features_status_db=(
+                'skol_exp_production_v4_02_50_features_status'
+            ),
+        ))
+        databases = db.docs['production_v4']['databases']
+        assert (
+            databases['features_status']
+            == 'skol_exp_production_v4_02_50_features_status'
+        )
+
+    def test_update_writes_features_hand_db(self) -> None:
+        db = self._seeded_db()
+        cmd_update(db, _update_args(
+            name='production_v4',
+            features_hand_db=(
+                'skol_exp_production_v4_02_55_features_hand'
+            ),
+        ))
+        databases = db.docs['production_v4']['databases']
+        assert (
+            databases['features_hand']
+            == 'skol_exp_production_v4_02_55_features_hand'
+        )
+
+    def test_update_omits_features_dbs_when_not_passed(self) -> None:
+        db = self._seeded_db()
+        cmd_update(db, _update_args(name='production_v4'))
+        databases = db.docs['production_v4']['databases']
+        assert 'features_status' not in databases
+        assert 'features_hand' not in databases
+
+
+class TestDiscoverDatabases:
+    """Pure-function sweep of the canonical naming convention.
+
+    Non-mutating — returns the {added, kept, missing} triage
+    the caller applies to ``doc['databases']``.
+    """
+
+    def _existing_all_v4_dbs(self) -> set:
+        """The full set of canonical DB names for the
+        production_v4 experiment.  Substitutes for a server
+        iteration in a live run."""
+        return {
+            'skol_exp_production_v4_01_00_ann',
+            'skol_exp_production_v4_02_00_treatments_prose',
+            'skol_exp_production_v4_02_50_features_candidate',
+            'skol_exp_production_v4_02_50_features_status',
+            'skol_exp_production_v4_02_55_features_hand',
+            'skol_exp_production_v4_03_00_treatments_structured',
+        }
+
+    def test_adds_missing_roles(self) -> None:
+        from manage_experiment import (  # type: ignore[import]
+            discover_databases,
+        )
+        result = discover_databases(
+            self._existing_all_v4_dbs(),
+            'production_v4',
+            current_dbs={},
+        )
+        assert (
+            result['added']['features_status']
+            == 'skol_exp_production_v4_02_50_features_status'
+        )
+        assert (
+            result['added']['features_hand']
+            == 'skol_exp_production_v4_02_55_features_hand'
+        )
+        # eval-suffixed DBs don't exist in our fake server →
+        # they should appear in 'missing', not 'added'.
+        assert 'annotations_eval' in result['missing']
+
+    def test_preserves_existing_by_default(self) -> None:
+        """When databases.features_hand is already set to a
+        non-canonical name, discovery keeps it — operators
+        may have deliberate overrides."""
+        from manage_experiment import (  # type: ignore[import]
+            discover_databases,
+        )
+        current = {
+            'features_hand': 'custom_review_pool',
+        }
+        result = discover_databases(
+            self._existing_all_v4_dbs(),
+            'production_v4',
+            current_dbs=current,
+        )
+        assert 'features_hand' not in result['added']
+        assert result['kept']['features_hand'] == 'custom_review_pool'
+
+    def test_force_overwrites_existing(self) -> None:
+        """--force flips the preserve behaviour: the canonical
+        name replaces the operator's existing entry when the
+        canonical DB actually exists on the server."""
+        from manage_experiment import (  # type: ignore[import]
+            discover_databases,
+        )
+        current = {
+            'features_hand': 'custom_review_pool',
+        }
+        result = discover_databases(
+            self._existing_all_v4_dbs(),
+            'production_v4',
+            current_dbs=current,
+            force=True,
+        )
+        assert (
+            result['added']['features_hand']
+            == 'skol_exp_production_v4_02_55_features_hand'
+        )
+
+    def test_force_keeps_custom_when_canonical_absent(self) -> None:
+        """--force with a missing canonical DB should NOT null
+        out the operator's existing entry — refusing to point at
+        a nonexistent DB is safer than clearing the field."""
+        from manage_experiment import (  # type: ignore[import]
+            discover_databases,
+        )
+        current = {'features_hand': 'custom_review_pool'}
+        # Server has NO features_hand DB at the canonical name:
+        existing_no_hand = self._existing_all_v4_dbs() - {
+            'skol_exp_production_v4_02_55_features_hand',
+        }
+        result = discover_databases(
+            existing_no_hand,
+            'production_v4',
+            current_dbs=current,
+            force=True,
+        )
+        assert result['kept']['features_hand'] == 'custom_review_pool'
+        assert 'features_hand' not in result['added']
+
+    def test_reports_missing_roles(self) -> None:
+        """A role whose canonical DB doesn't exist and isn't
+        in the doc appears in 'missing' so the operator can
+        see which stages haven't been provisioned."""
+        from manage_experiment import (  # type: ignore[import]
+            discover_databases,
+        )
+        # Server has NOTHING for this experiment:
+        result = discover_databases(
+            set(), 'brand_new_exp', current_dbs={},
+        )
+        assert result['added'] == {}
+        assert 'features_status' in result['missing']
+        assert 'features_hand' in result['missing']
+
+    def test_does_not_mutate_input(self) -> None:
+        from manage_experiment import (  # type: ignore[import]
+            discover_databases,
+        )
+        current = {'features_hand': 'custom'}
+        before = dict(current)
+        discover_databases(
+            self._existing_all_v4_dbs(),
+            'production_v4',
+            current_dbs=current,
+        )
+        assert current == before
+
+
+class TestCmdUpdateDiscoverDatabases:
+    """cmd_update --discover-databases end-to-end: writes newly
+    discovered DBs into the experiment doc, preserves existing
+    entries by default."""
+
+    class _FakeServer:
+        """Iterable-of-db-names stand-in for couchdb.Server."""
+
+        def __init__(self, names) -> None:
+            self._names = set(names)
+
+        def __contains__(self, name: str) -> bool:
+            return name in self._names
+
+    def _seeded_db(self) -> _FakeExperimentsDb:
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(
+            name='production_v4', pipeline='v4_crf',
+        ))
+        return db
+
+    def test_discover_writes_features_status_and_hand(self) -> None:
+        db = self._seeded_db()
+        server = self._FakeServer([
+            'skol_exp_production_v4_02_50_features_status',
+            'skol_exp_production_v4_02_55_features_hand',
+        ])
+        cmd_update(
+            db,
+            _update_args(
+                name='production_v4', discover_databases=True,
+            ),
+            server=server,
+        )
+        databases = db.docs['production_v4']['databases']
+        assert (
+            databases['features_status']
+            == 'skol_exp_production_v4_02_50_features_status'
+        )
+        assert (
+            databases['features_hand']
+            == 'skol_exp_production_v4_02_55_features_hand'
+        )
+
+    def test_discover_without_server_errors(self) -> None:
+        """Guardrail: running --discover-databases from a
+        server-less test context must raise a clear error rather
+        than silently no-op."""
+        import pytest
+        db = self._seeded_db()
+        with pytest.raises(SystemExit):
+            cmd_update(
+                db,
+                _update_args(
+                    name='production_v4', discover_databases=True,
+                ),
+                # server=None (default) — the flag needs one
+            )
+
+
+# ---------------------------------------------------------------------------
 # --log convenience: stdout/stderr → /var/log/skol/manage-experiment-<step>.log
 # ---------------------------------------------------------------------------
 
@@ -758,3 +1050,174 @@ class TestCmdDeployRequiresExplicitProduction:
         err = captured.getvalue()
         assert 'production' in err.lower()
         assert 'create' in err.lower()
+
+
+class TestCmdApprove:
+    """``approve <name>`` sets approved=True on the experiment doc.
+    Used by the web UI's default-visible filter."""
+
+    def test_approve_sets_flag_to_true(self) -> None:
+        import argparse
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='exp1', pipeline='v3_logistic'))
+        cmd_approve(db, argparse.Namespace(name='exp1'))
+        assert db.docs['exp1']['approved'] is True
+
+    def test_approve_updates_updated_at(self) -> None:
+        import argparse
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='exp1', pipeline='v3_logistic'))
+        prior = db.docs['exp1'].get('updated_at', '')
+        cmd_approve(db, argparse.Namespace(name='exp1'))
+        assert db.docs['exp1']['updated_at'] != ''
+        # We don't assert > prior because both timestamps may be the
+        # same wall-clock second; just that the field is rewritten.
+
+    def test_approve_idempotent_when_already_approved(self) -> None:
+        """Re-approving an already-approved experiment is a no-op
+        (prints "already approved", does not bump _rev)."""
+        import argparse
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='exp1', pipeline='v3_logistic'))
+        cmd_approve(db, argparse.Namespace(name='exp1'))
+        saves_after_first = db.saves
+        cmd_approve(db, argparse.Namespace(name='exp1'))
+        assert db.saves == saves_after_first
+
+    def test_approve_missing_experiment_exits_nonzero(self) -> None:
+        import argparse
+        import pytest
+        db = _FakeExperimentsDb()
+        with pytest.raises(SystemExit) as exc:
+            cmd_approve(db, argparse.Namespace(name='does_not_exist'))
+        assert exc.value.code != 0
+
+
+class TestCmdUnapprove:
+    """``unapprove <name>`` sets approved=False on the experiment doc."""
+
+    def test_unapprove_sets_flag_to_false(self) -> None:
+        import argparse
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='exp1', pipeline='v3_logistic'))
+        cmd_approve(db, argparse.Namespace(name='exp1'))
+        cmd_unapprove(db, argparse.Namespace(name='exp1'))
+        assert db.docs['exp1']['approved'] is False
+
+    def test_unapprove_idempotent_when_not_approved(self) -> None:
+        """Unapproving an experiment that was never approved is a
+        no-op — doesn't write approved=False just to make a point."""
+        import argparse
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='exp1', pipeline='v3_logistic'))
+        saves_before = db.saves
+        cmd_unapprove(db, argparse.Namespace(name='exp1'))
+        assert db.saves == saves_before
+        assert 'approved' not in db.docs['exp1']
+
+    def test_unapprove_missing_experiment_exits_nonzero(self) -> None:
+        import argparse
+        import pytest
+        db = _FakeExperimentsDb()
+        with pytest.raises(SystemExit) as exc:
+            cmd_unapprove(db, argparse.Namespace(name='does_not_exist'))
+        assert exc.value.code != 0
+
+
+# ---------------------------------------------------------------------------
+# §10.4 deliverable 4.5 — features_candidate DB key on the experiment doc
+# ---------------------------------------------------------------------------
+
+
+class TestCmdCreateFeaturesCandidate:
+    """``cmd_create`` writes ``databases.features_candidate`` via the
+    naming convention (no flag — derived from the experiment name).
+
+    Convention: ``skol_exp_<name>_02_50_features_candidate`` — the
+    02_50 slot sorts between 02_00_treatments_prose extraction and
+    03_00_treatments_structured SLM output, per
+    docs/schema_constrained_pipeline.md §10.3 and
+    docs/skol-db-naming-cleanup.md.
+    """
+
+    def test_create_writes_features_candidate(self) -> None:
+        db = _FakeExperimentsDb()
+        cmd_create(db, _create_args(name='production_v4'))
+        doc = db.docs['production_v4']
+        assert doc['databases']['features_candidate'] == (
+            'skol_exp_production_v4_02_50_features_candidate'
+        )
+
+    def test_create_does_not_emit_features_candidate_flag(self) -> None:
+        """The flag is deliberately absent: option (b) — convention
+        only, derived from the experiment name.  If a future change
+        adds a flag, this test catches the regression."""
+        # _create_args's default Namespace has no
+        # 'features_candidate_db' attribute (per option b).  If
+        # cmd_create starts reading one, that'd be a deviation.
+        args = _create_args(name='production_v4')
+        assert not hasattr(args, 'features_candidate_db')
+
+
+class TestCmdUpdateFeaturesCandidateSelfRepair:
+    """``cmd_update`` fills in ``databases.features_candidate`` if
+    missing (lazy repair for legacy experiment docs).  Doesn't
+    overwrite if already set — preserves an operator's custom value.
+    """
+
+    def test_update_backfills_missing_field(self) -> None:
+        """Legacy doc with no features_candidate field gets it
+        populated on the next bare ``update <name>``."""
+        import argparse
+        db = _FakeExperimentsDb()
+        # Hand-craft a legacy doc shape (no features_candidate)
+        db.docs['legacy'] = {
+            '_id': 'legacy',
+            'pipeline': 'v3_logistic',
+            'pipeline_state': {'current_step': 0, 'steps': []},
+            'databases': {
+                'ingest': 'skol_dev',
+                'treatments_prose': 'skol_treatments_dev',
+            },
+        }
+        cmd_update(db, _update_args(name='legacy'))
+        assert db.docs['legacy']['databases'][
+            'features_candidate'
+        ] == 'skol_exp_legacy_02_50_features_candidate'
+
+    def test_update_preserves_existing_custom_value(self) -> None:
+        """Operator-set custom name is left alone — repair only
+        when missing."""
+        import argparse
+        db = _FakeExperimentsDb()
+        db.docs['custom'] = {
+            '_id': 'custom',
+            'pipeline': 'v3_logistic',
+            'pipeline_state': {'current_step': 0, 'steps': []},
+            'databases': {
+                'ingest': 'skol_dev',
+                'features_candidate': 'my_special_features_db',
+            },
+        }
+        saves_before = db.saves
+        cmd_update(db, _update_args(name='custom'))
+        assert db.docs['custom']['databases'][
+            'features_candidate'
+        ] == 'my_special_features_db'
+        # No-op because the field was already present.
+        assert db.saves == saves_before
+
+    def test_update_creates_databases_block_if_absent(self) -> None:
+        """A doc with no 'databases' key at all should still get
+        the field populated (defensive setdefault)."""
+        import argparse
+        db = _FakeExperimentsDb()
+        db.docs['bare'] = {
+            '_id': 'bare',
+            'pipeline': 'v3_logistic',
+            'pipeline_state': {'current_step': 0, 'steps': []},
+        }
+        cmd_update(db, _update_args(name='bare'))
+        assert db.docs['bare']['databases'][
+            'features_candidate'
+        ] == 'skol_exp_bare_02_50_features_candidate'

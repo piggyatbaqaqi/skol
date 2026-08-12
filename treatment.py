@@ -111,6 +111,73 @@ def _slim_ingest(
     return {key: ingest.get(key) for key in _ESSENTIAL_INGEST_KEYS}
 
 
+def _build_source_anchors(
+    pp: 'Paragraph',
+    ingest: Optional[Dict[str, Any]],
+    taxpub_bundle: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, str]]:
+    """Emit the polymorphic ``source_anchors`` list for one Treatment.
+
+    Trello #401 Phase 1 covers five anchor kinds:
+
+    - ``pdf`` (Commit A):  emitted when ``pp.pdf_page > 0``.  Payload
+      ``{"kind": "pdf", "page": str(page), "label": pdf_label or
+      str(page)}``.  Page value 0 is the "not tracked" sentinel;
+      no anchor is emitted for it.
+    - ``plazi`` (Commit A):  one entry per UUID in ``ingest.plazi.uuids``.
+      Article-level — every Treatment from the same ingest doc
+      inherits the same UUID list; ``treatment.plazi.org``'s
+      resolver handles per-treatment picking.
+    - ``arpha`` (Commit B):  emitted when ``taxpub_bundle['arpha_uuid']``
+      is populated.  Payload ``{"kind": "arpha", "uuid": ...}``.
+      Stored but not yet renderable (needs an ARPHA app key — see
+      docs/source-anchors.md Tier 2).
+    - ``jats_section`` (Commit B):  emitted when BOTH
+      ``taxpub_bundle['first_section_id']`` and ``['doi']`` are
+      populated (URL construction contract needs both).  Payload
+      ``{"kind": "jats_section", "doi": ..., "section_id": ...}``.
+    - ``mycobank`` (Commit B):  emitted when
+      ``taxpub_bundle['mycobank_id']`` is populated.  Payload
+      ``{"kind": "mycobank", "id": ...}``.  Stored but not currently
+      renderable (MycoBank page content is thin — Tier 2).
+
+    Values are stringified for the
+    ``ArrayType(MapType(StringType(), StringType()))`` Spark schema
+    — same convention as span fields.  Storage order is not part
+    of the contract (see docs/source-anchors.md); Django's
+    serializer imposes the priority policy.
+    """
+    anchors: List[Dict[str, str]] = []
+    if pp.pdf_page:
+        page_str = str(pp.pdf_page)
+        anchors.append({
+            "kind": "pdf",
+            "page": page_str,
+            "label": pp.pdf_label if pp.pdf_label else page_str,
+        })
+    plazi_uuids = (
+        (ingest or {}).get("plazi", {}) or {}
+    ).get("uuids") or []
+    for uuid in plazi_uuids:
+        anchors.append({"kind": "plazi", "uuid": str(uuid)})
+    if taxpub_bundle:
+        arpha_uuid = taxpub_bundle.get("arpha_uuid")
+        if arpha_uuid:
+            anchors.append({"kind": "arpha", "uuid": str(arpha_uuid)})
+        section_id = taxpub_bundle.get("first_section_id")
+        doi = taxpub_bundle.get("doi")
+        if section_id and doi:
+            anchors.append({
+                "kind": "jats_section",
+                "doi": str(doi),
+                "section_id": str(section_id),
+            })
+        mycobank_id = taxpub_bundle.get("mycobank_id")
+        if mycobank_id:
+            anchors.append({"kind": "mycobank", "id": str(mycobank_id)})
+    return anchors
+
+
 # Text marker for synthetic ("orphan section") Nomenclature stubs
 # synthesised by ``group_paragraphs`` below when it encounters a
 # treatment-section paragraph (Description, Diagnosis, etc.) without
@@ -157,9 +224,19 @@ class Treatment(object):
         self._nomenclatures = []
         self._section_paragraphs = []
         self._sections = {}
+        self._taxpub_anchor_bundle = None
 
     def add_nomenclature(self, pp: Paragraph) -> None:
         self._nomenclatures.append(pp)
+
+    def set_taxpub_anchors(
+        self, bundle: Optional[Dict[str, Any]],
+    ) -> None:
+        """Skeleton — full emission wiring lands in Trello #401
+        Phase 1 Commit B follow-up.  See ``TestTaxpubAnchorEmission``
+        for the contract.  Stores the bundle for later consumption
+        by ``_build_source_anchors``."""
+        self._taxpub_anchor_bundle = bundle
 
     def add_section(self, label: str, pp: Paragraph) -> None:
         """Add a treatment-section paragraph under the given label string."""
@@ -289,6 +366,9 @@ class Treatment(object):
             ),
             "attachment_name": attachment_name,
             "synthetic_nomenclature": self.is_synthetic_nomenclature(),
+            "source_anchors": _build_source_anchors(
+                pp, ingest, self._taxpub_anchor_bundle,
+            ),
         }
         retval.update(section_fields)
         retval.update(span_fields)

@@ -17,6 +17,7 @@ import redis
 import requests
 from requests.auth import HTTPBasicAuth
 
+from .deep_links import resolve_anchors
 from .utils import get_redis_client
 
 logger = logging.getLogger(__name__)
@@ -76,48 +77,30 @@ def get_user_experiment(request):
     return experiment_name, doc
 
 
-# Resolution fallback chain for the structured-treatments DB.
-# Walked in order; the first non-empty value wins.  The chain
-# spans every name the DB has been called across the partial
-# migrations (taxa_full → treatments_full → treatments_structured)
-# so a doc anywhere on that timeline still resolves to a real DB.
-_TREATMENTS_STRUCTURED_DB_FIELDS = (
-    'treatments_structured',  # post-2026-06-10 canonical
-    'treatments_full',        # 2026 mid-migration name
-    'taxa_full',              # pre-2026 legacy name
-)
-_TREATMENTS_PROSE_DB_FIELDS = (
-    'treatments_prose',       # post-2026-06-10 canonical
-    'treatments',             # 2026 mid-migration name
-    'taxa',                   # pre-2026 legacy name
-)
-
-
+# Canonical post-2026-06-10 DB field names.  Experiment docs on disk
+# are migrated to these via fixes/migrate_treatments_to_prose.py;
+# legacy ``treatments`` / ``treatments_full`` / ``taxa`` / ``taxa_full``
+# fields are no longer consulted.  If you find yourself adding a
+# fallback to an older name, run the migration on that environment
+# instead.
 def resolve_treatments_structured_db(exp, default):
-    """Walk the per-experiment fallback chain to find the
-    structured-treatments DB name.  ``exp`` may be None (no
-    experiment context); ``default`` is the value to return
-    when none of the per-experiment fields are populated."""
+    """Return ``exp.databases.treatments_structured`` or ``default``.
+    ``exp`` may be None (no experiment context)."""
     if not exp:
         return default
-    databases = exp.get('databases', {}) or {}
-    for field in _TREATMENTS_STRUCTURED_DB_FIELDS:
-        value = databases.get(field)
-        if value:
-            return value
-    return default
+    return (exp.get('databases', {}) or {}).get(
+        'treatments_structured', default,
+    )
 
 
 def resolve_treatments_prose_db(exp, default):
-    """Same fallback chain for the prose-treatments DB."""
+    """Return ``exp.databases.treatments_prose`` or ``default``.
+    ``exp`` may be None (no experiment context)."""
     if not exp:
         return default
-    databases = exp.get('databases', {}) or {}
-    for field in _TREATMENTS_PROSE_DB_FIELDS:
-        value = databases.get(field)
-        if value:
-            return value
-    return default
+    return (exp.get('databases', {}) or {}).get(
+        'treatments_prose', default,
+    )
 
 
 class ExperimentListView(APIView):
@@ -125,7 +108,14 @@ class ExperimentListView(APIView):
     API endpoint to list available experiments.
 
     GET /api/experiments/
-    Returns: List of experiments with name, notes, and status.
+        Default: returns only experiments with ``approved == True`` —
+        the curated set the operator endorses for general use.
+    GET /api/experiments/?include_unapproved=true
+        Returns all experiments regardless of approval status.  Used
+        when the operator toggles "Enable all experiments" in the UI.
+
+    Per result, the response includes an ``approved`` boolean so the
+    frontend can render a badge for the unfiltered view.
     """
 
     def get(self, request):
@@ -149,26 +139,34 @@ class ExperimentListView(APIView):
             resp.raise_for_status()
             data = resp.json()
 
+            # Default: hide unapproved.  Query string opt-in shows all.
+            include_unapproved = request.GET.get(
+                'include_unapproved', ''
+            ).lower() in ('1', 'true', 'yes')
+
             experiments = []
             for row in data.get('rows', []):
                 doc = row.get('doc', {})
                 if doc.get('_id', '').startswith('_design/'):
                     continue
+                approved = doc.get('approved') is True
+                if not approved and not include_unapproved:
+                    continue
                 experiments.append({
                     'name': doc.get('_id'),
                     'notes': doc.get('notes', ''),
                     'status': doc.get('status', ''),
+                    'approved': approved,
                     'embedding': doc.get(
                         'redis_keys', {}
                     ).get('embedding', ''),
-                    'treatments_db': doc.get(
-                        'databases', {}
-                    ).get('treatments', ''),
+                    'treatments_db': resolve_treatments_prose_db(doc, ''),
                 })
 
             return Response({
                 'experiments': experiments,
                 'count': len(experiments),
+                'include_unapproved': include_unapproved,
             })
         except Exception as e:
             logger.error("Failed to list experiments: %s", e)
@@ -1110,24 +1108,17 @@ class TreatmentsInfoView(APIView):
             auth = HTTPBasicAuth(settings.COUCHDB_USERNAME, settings.COUCHDB_PASSWORD)
 
             # Use experiment's treatments DB if not explicitly provided.
-            # NB: the experiment doc key is ``treatments`` (per the post-Step-3
-            # rename, commits 81be957 / 6150663) — NOT ``taxa``.  Reading
-            # ``taxa`` here used to silently fall through to the legacy
-            # skol_taxa_dev DB, which on v3_hand caused every lookup to 404
-            # (content-hash IDs don't match across DBs) and the search to
-            # hang on per-result migration-mapping scans.  See v3_buildout.md
-            # §Phase C.4 follow-up.
+            # Resolved via resolve_treatments_prose_db (canonical
+            # ``databases.treatments_prose`` field — see the module-level
+            # comment above the resolver).
             default_treatments_db = getattr(
                 settings, 'TREATMENTS_DB_NAME', 'skol_treatments_dev',
             )
             if treatments_db is None:
                 _, exp = get_user_experiment(request)
-                if exp:
-                    treatments_db = exp.get('databases', {}).get(
-                        'treatments', default_treatments_db,
-                    )
-                else:
-                    treatments_db = default_treatments_db
+                treatments_db = resolve_treatments_prose_db(
+                    exp, default_treatments_db,
+                )
 
             # Determine the correct database based on document ID prefix
             if treatment_id.startswith('collection_'):
@@ -1219,6 +1210,17 @@ class TreatmentsInfoView(APIView):
                     'PDFDocId': pdf_doc_id,
                     'PDFPage': clean_value(taxa_doc.get('pdf_page')),
                     'PDFLabel': clean_value(taxa_doc.get('pdf_label')),
+                    # Trello #401 Phase 1 Commit C: resolved
+                    # polymorphic deep links (pdf / plazi /
+                    # jats_section), sorted by policy in
+                    # deep_links._KIND_PRIORITY.  Each entry is
+                    # {kind, href, label} — the React side just
+                    # renders <a href>{label}</a> and never
+                    # inspects kind.
+                    'DeepLinks': resolve_anchors(
+                        taxa_doc.get('source_anchors') or [],
+                        taxa_doc.get('ingest'),
+                    ),
                     # Position metadata
                     'LineNumber': clean_value(taxa_doc.get('line_number')),
                     'ParagraphNumber': clean_value(taxa_doc.get('paragraph_number')),
@@ -2373,9 +2375,8 @@ class TextClassifierView(APIView):
             default_treatments_db = getattr(
                 settings, 'TREATMENTS_DB_NAME', 'skol_treatments_dev',
             )
-            classifier_db = (
-                exp.get('databases', {}).get('treatments', default_treatments_db)
-                if exp else default_treatments_db
+            classifier_db = resolve_treatments_prose_db(
+                exp, default_treatments_db,
             )
             classifier = TreatmentsDecisionTreeClassifier(
                 couchdb_url=settings.COUCHDB_URL,
@@ -2644,19 +2645,15 @@ class SourceContextView(APIView):
             field = request.GET.get('field', 'description')
             context_chars = int(request.GET.get('context_chars', 500))
 
-            # Resolve taxa DB from user's experiment.  The experiment-doc
-            # field name moved from 'taxa' → 'treatments' in Step 3-dev
-            # (docs/taxon_to_treatment_plan.md); the default value also
-            # flipped to skol_treatments_dev.
+            # Resolve taxa DB from user's experiment via the canonical
+            # ``databases.treatments_prose`` field (see the resolver
+            # above for the post-2026-06-10 cleanup rationale).
             treatments_db = request.GET.get('treatments_db')
             if not treatments_db:
                 _, exp = get_user_experiment(request)
-                if exp:
-                    treatments_db = exp.get(
-                        'databases', {}
-                    ).get('treatments', 'skol_treatments_dev')
-                else:
-                    treatments_db = 'skol_treatments_dev'
+                treatments_db = resolve_treatments_prose_db(
+                    exp, 'skol_treatments_dev',
+                )
 
             _VALID_FIELDS = frozenset({
                 'nomenclature', 'description', 'diagnosis', 'etymology',
