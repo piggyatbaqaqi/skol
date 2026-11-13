@@ -27,7 +27,7 @@ Example:
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, cast
 
 
 @dataclass
@@ -278,6 +278,10 @@ def generate_variable_depth_schema(max_depth: int) -> Dict[str, Any]:
     return schema
 
 
+class GenerationTruncatedError(ValueError):
+    """Generation stopped at ``max_tokens`` before the JSON was complete."""
+
+
 class DecoderBackend(ABC):
     """Abstract base class for decoder backends."""
 
@@ -306,7 +310,7 @@ class OutlinesBackend(DecoderBackend):
 
     def is_available(self) -> bool:
         try:
-            import outlines
+            import outlines  # noqa: F401 (availability probe)
             return True
         except ImportError:
             return False
@@ -379,15 +383,23 @@ class OutlinesBackend(DecoderBackend):
         # Outlines requires JSON Schema as a string, not a dictionary
         schema_str = json.dumps(schema)
         generator = outlines.generate.json(self._model, schema_str)
-        result = generator(prompt, **kwargs)
+        try:
+            result = generator(prompt, **kwargs)
+        except json.JSONDecodeError as exc:
+            # The grammar only admits schema-valid JSON, so unparseable
+            # output means generation stopped at max_tokens mid-object.
+            raise GenerationTruncatedError(
+                f"generation stopped at max_tokens="
+                f"{kwargs.get('max_tokens')} before the JSON was complete"
+            ) from exc
 
-        return result
+        return cast(Dict[str, Any], result)
 
 
 class MockBackend(DecoderBackend):
     """Mock backend for testing without GPU/model dependencies."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._loaded = False
         self._mock_responses: List[Dict[str, Any]] = []
         self._response_index = 0
@@ -451,6 +463,8 @@ class ConstrainedDecoder:
     schema: TaxonomySchema = field(default_factory=TaxonomySchema)
     device: Optional[str] = None
     system_prompt: str = field(default="")
+    # Cap on generated tokens; None leaves generation unbounded.
+    max_tokens: Optional[int] = None
 
     _backend_instance: Optional[DecoderBackend] = field(
         default=None, init=False, repr=False
@@ -517,6 +531,7 @@ Values should be descriptive terms, not measurements."""
         # Use inlined schema to avoid Outlines $ref recursion limit
         json_schema = self.schema.to_json_schema_inlined()
 
+        kwargs.setdefault('max_tokens', self.max_tokens)
         backend = self._get_backend()
         result = backend.generate(prompt, json_schema, **kwargs)
 
@@ -540,7 +555,7 @@ Values should be descriptive terms, not measurements."""
                 parts.append(f"Output: {example['output']}")
             parts.append("")
 
-        parts.append(f"Extract features from this description:")
+        parts.append("Extract features from this description:")
         parts.append(f"\n{description}")
         parts.append("\nOutput:")
 

@@ -30,7 +30,6 @@ TAXON_DATABASE="skol_taxa_dev"
 TREATMENTS_PROSE_DATABASE="skol_treatments_dev"
 LOGDIR=/var/log/skol
 VERBOSITY=1
-REDIS_PORT=6380
 SKIP_EXISTING=1
 
 # For more information see the manual pages of crontab(5) and cron(8)
@@ -111,7 +110,18 @@ SKIP_EXISTING=1
 # treatments_to_json daily run so the treatments_full counts surface
 # alongside the treatments counts on the per-experiment Sources page.
 30 18 * * * skol time /opt/skol/bin/manage_experiment runstep production_v3_hand build_sources_stats > ${LOGDIR}/v3_hand-build-sources-stats.log 2>&1
-*/5 * * * * skol /usr/bin/redis-cli -p ${REDIS_PORT} save
+# Redis snapshot every 30 minutes.  Since the 2026-08 redis upgrade the
+# server requires TLS + authentication, so the old bare invocation
+# (`redis-cli -p ${REDIS_PORT} save`) fails with "Error: Server closed
+# the connection" every time this fires.
+#
+# Credentials come from ~skol/.skol_env and must NEVER be written into
+# this file: /etc/cron.d/skol is world-readable, and this file's own
+# history already leaked a cleartext password once (see 2f050cb).
+# REDISCLI_AUTH is used instead of `-a` so the password does not appear
+# in the process list, where any local user could read it off `ps`.
+# The sourced values also override the REDIS_PORT default set above.
+*/30 * * * * skol . /home/skol/.skol_env && REDISCLI_AUTH="${REDIS_PASSWORD}" REDIS_CACERT="${SKOL_REDIS_CACERT}" /usr/bin/redis-cli --tls -h "${REDIS_HOST}" -p "${REDIS_PORT}" --cacert "${REDIS_CACERT}" --user "${REDIS_USERNAME}" --no-auth-warning bgsave
 # Daily admin report at 6am — stdout goes to MAILTO, emails to opted-in users
 0 6 * * * skol /opt/skol/bin/daily_report --send 2>> ${LOGDIR}/daily-report.log
 # Reverse-proxy routing probe, just after the daily unattended-upgrade
@@ -122,5 +132,39 @@ SKIP_EXISTING=1
 # /brat.  The '/' probe was missing until 2026-08-08, which is how a
 # regression dating from 2026-06-10 survived two months of green runs.
 30 6 * * * skol /opt/skol/bin/prod_smoke_check --quiet
+# Span-integrity check for the two endorsed experiments.  Span offsets
+# are indexed to the treatment's attachment_name inside its
+# annotations_db, NOT to article.txt in ingest.db_name; resolving
+# against the wrong attachment returns plausible prose rather than an
+# error, so the failure is silent (see docs/couchdbs.md "Where span
+# offsets point" and §16 of the data-quality memo).  This resolves a
+# sample and verifies each span's `head` fingerprint.
+#
+# --quiet-equivalent behaviour comes from the exit status: the script
+# exits 1 on any failure, and cron mails only when there is output, so
+# routine green runs stay silent while a regression pages MAILTO.
+#
+# Runs after the v4/v3_hand daily chains have settled and before the
+# 21:00 PMC ingest band.  Two separate lines because each experiment
+# has its own treatments DB and a failure should name which one.
+#
+# production_v4 holds the default --min-pass-rate of 100: a single
+# unresolvable span there is a regression.  production_v3_hand is
+# floored at 90 because it has a REAL, known gap -- some of its source
+# documents carry no annotated attachment at all, so ~5.6 % of its
+# spans cannot resolve (measured 2026-08-21: 338/358 on a 60-treatment
+# sample).  That floor is a number to RAISE once the missing
+# annotations are regenerated, not a tolerance to forget; a nightly job
+# that always fails is one people stop reading.
+#
+# NOTE (2026-08-24): the span-head backfill re-run does NOT justify
+# raising this floor.  It set 527 610 heads across 58 099 v3_hand
+# treatments, leaving 7 648 skipped -- but those skips are "no
+# annotated attachment", the same missing-attachment population this
+# floor exists for, not missing heads.  Raise the floor when a
+# verify_spans run measures a better rate, not by inference from the
+# backfill counts.  See docs/data_quality_production_v4_model.md 16.1.
+0 20 * * * skol /opt/skol/bin/verify_spans --experiment production_v4 --sample 300 > ${LOGDIR}/verify-spans-v4.log 2>&1 || cat ${LOGDIR}/verify-spans-v4.log
+15 20 * * * skol /opt/skol/bin/verify_spans --experiment production_v3_hand --sample 300 --min-pass-rate 90 > ${LOGDIR}/verify-spans-v3_hand.log 2>&1 || cat ${LOGDIR}/verify-spans-v3_hand.log
 # Update fungaria registry from Index Herbariorum monthly (1st of each month at 3am)
 0 3 1 * * skol time /opt/skol/bin/manage_fungaria download --expire=0 > ${LOGDIR}/manage-fungaria.log 2>&1

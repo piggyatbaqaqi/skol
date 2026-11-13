@@ -47,8 +47,9 @@ import couchdb
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from env_config import get_env_config
-from ingestors.yedda_tags import Tag
+from env_config import get_env_config  # noqa: E402
+from llm_pricing import PRICING  # noqa: E402
+from ingestors.yedda_tags import Tag  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -68,13 +69,6 @@ _DEFAULT_CHUNK_SIZE = 150
 # rather than accepting the partial result via LCS alignment.
 _DEFAULT_MAX_DROP_FRACTION = 0.25
 
-# Pricing per million tokens (as of 2026-03).
-# Only used for --estimate output; not authoritative.
-_PRICING: Dict[str, Dict[str, float]] = {
-    "claude-haiku-4-5-20251001": {"input": 0.80, "output": 4.00},
-    "claude-sonnet-4-6": {"input": 3.00, "output": 15.00},
-    "claude-opus-4-6": {"input": 15.00, "output": 75.00},
-}
 
 _TAG_DEFINITIONS: List[Tuple[Tag, str]] = [
     (Tag.NOMENCLATURE,
@@ -515,9 +509,9 @@ def estimate_tokens(
     # Output: relabeling returns text of similar length to input
     est_output = total_input
 
-    pricing = _PRICING.get(model, {"input": 3.00, "output": 15.00})
-    input_cost = total_input * pricing["input"] / 1_000_000
-    output_cost = est_output * pricing["output"] / 1_000_000
+    pricing = PRICING.for_model(model)
+    input_cost = total_input * pricing.input / 1_000_000
+    output_cost = est_output * pricing.output / 1_000_000
 
     return {
         "doc_count": len(ann_texts),
@@ -974,10 +968,10 @@ def main() -> None:
         print(f"  Total tokens (estimate):  {stats['est_total_tokens']:>10,}")
         print()
         print(f"  Model: {args.model}")
-        pricing = _PRICING.get(args.model, {"input": 3.00, "output": 15.00})
+        pricing = PRICING.for_model(args.model)
         print(
-            f"  Pricing: ${pricing['input']:.2f}/1M input, "
-            f"${pricing['output']:.2f}/1M output"
+            f"  Pricing: ${pricing.input:.2f}/1M input, "
+            f"${pricing.output:.2f}/1M output"
         )
         print(f"  Est. input cost:  ${stats['est_input_cost_usd']:.4f}")
         print(f"  Est. output cost: ${stats['est_output_cost_usd']:.4f}")

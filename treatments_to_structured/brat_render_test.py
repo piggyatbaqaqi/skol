@@ -10,8 +10,6 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from treatments_to_structured.brat_render import (
-    FieldExtent,
-    SpanMap,
     annotations_to_brat,
     brat_safe_type,
     parse_brat_ann,
@@ -692,3 +690,25 @@ class TestRoundTrip:
             {'start': 105, 'end': 110},
             {'start': 200, 'end': 205},
         ]
+
+
+class TestNoContextFieldOnRead:
+    """`context` is retired; parse_brat_ann re-derived it on read and
+    no longer does.  The canonical layer names the dimensions."""
+
+    def _span_map(self):
+        return render(_make_treatment(
+            description='Colonies on MEA reaching 40 mm.',
+            description_spans=[{'start_char': 0, 'end_char': 30}],
+        ))[1]
+
+    def test_no_context_is_derived(self) -> None:
+        span_map = self._span_map()
+        ann_text = annotations_to_brat([{
+            'feature_label': 'Colony on MEA',
+            'field': 'description',
+            'start': 0, 'end': 30,
+        }], span_map)
+        got = parse_brat_ann(ann_text, span_map)
+        assert got[0]['feature_label'] == 'Colony on MEA'
+        assert 'context' not in got[0]

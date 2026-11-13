@@ -7,7 +7,8 @@ the ingest database(s) to set the flags on documents ingested before the
 flag was introduced.
 
 Logic:
-  - is_jats   = True when xml_format in ('jats', 'taxpub')
+  - is_jats   = True when ingestors.xml_formats.is_jats_family()
+                says so -- that module owns the format taxonomy
   - is_taxpub = True when xml_format == 'taxpub'
                    OR when xml_format == 'jats' and the article.xml
                       attachment contains 'taxon-treatment' (covers Pensoft
@@ -30,12 +31,17 @@ Usage:
 
 import argparse
 import sys
+from typing import Optional
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'bin'))
 
 from env_config import get_env_config
+from ingestors.xml_formats import (  # noqa: E402
+    is_jats_family,
+    is_taxpub_document,
+)
 
 
 def backfill(database: str, dry_run: bool = True, verbosity: int = 1) -> None:
@@ -73,23 +79,21 @@ def backfill(database: str, dry_run: bool = True, verbosity: int = 1) -> None:
             skipped += 1
             continue
 
-        is_jats = xml_fmt in ('jats', 'taxpub')
+        is_jats = is_jats_family(xml_fmt)
 
-        # For plain-JATS docs, check whether the XML content uses TaxPub
-        # treatment elements (sec-type="taxon-treatment") even without the
-        # TaxPub namespace declaration.
-        if xml_fmt == 'jats':
+        # A document can be TaxPub in substance while declaring plain
+        # JATS (sec-type="taxon-treatment" with no TaxPub namespace), so
+        # the body decides -- unless the format name already has, in
+        # which case there is nothing to read the attachment for.
+        content: Optional[bytes] = None
+        if is_jats_family(xml_fmt) and not is_taxpub_document(xml_fmt):
             try:
                 attachment = db.get_attachment(doc_id, 'article.xml')
                 if attachment is not None:
                     content = attachment.read()
-                    is_taxpub = b'taxon-treatment' in content
-                else:
-                    is_taxpub = False
             except Exception:
-                is_taxpub = False
-        else:
-            is_taxpub = xml_fmt == 'taxpub'
+                content = None
+        is_taxpub = is_taxpub_document(xml_fmt, content)
 
         # Skip if flags already set correctly
         if (doc.get('is_jats') == is_jats

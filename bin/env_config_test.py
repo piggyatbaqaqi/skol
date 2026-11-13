@@ -406,7 +406,6 @@ class TestGnservicesUrls:
         monkeypatch.delenv('GNFINDER_URL', raising=False)
         monkeypatch.delenv('GNPARSER_URL', raising=False)
         monkeypatch.setattr('sys.argv', ['envconfig_test'])
-        from env_config import get_env_config  # type: ignore[import]
         cfg = get_env_config()
         assert cfg['gnfinder_url'] == 'http://localhost:9080/api/v1/find'
         assert cfg['gnparser_url'] == 'http://localhost:9081/api/v1'
@@ -421,7 +420,6 @@ class TestGnservicesUrls:
             'GNPARSER_URL', 'http://prod-parser.example/api/v1',
         )
         monkeypatch.setattr('sys.argv', ['envconfig_test'])
-        from env_config import get_env_config  # type: ignore[import]
         cfg = get_env_config()
         assert cfg['gnfinder_url'] == 'http://prod-finder.example/api/v1/find'
         assert cfg['gnparser_url'] == 'http://prod-parser.example/api/v1'
@@ -440,7 +438,6 @@ class TestGnservicesUrls:
             '--gnfinder-url', 'http://cli-finder.example/api/v1/find',
             '--gnparser-url', 'http://cli-parser.example/api/v1',
         ])
-        from env_config import get_env_config  # type: ignore[import]
         cfg = get_env_config()
         assert cfg['gnfinder_url'] == 'http://cli-finder.example/api/v1/find'
         assert cfg['gnparser_url'] == 'http://cli-parser.example/api/v1'
@@ -467,7 +464,6 @@ class TestRedisClusterMode:
     def test_default_false(self, monkeypatch: Any) -> None:
         """With no env var set, default is False (single-node Redis)."""
         self._isolate(monkeypatch)
-        from env_config import get_env_config  # type: ignore[import]
         assert get_env_config()['redis_cluster_mode'] is False
 
     def test_truthy_values_enable(self, monkeypatch: Any) -> None:
@@ -476,7 +472,6 @@ class TestRedisClusterMode:
         for truthy in ('yes', 'YES', 'true', 'True', '1'):
             self._isolate(monkeypatch)
             monkeypatch.setenv('REDIS_CLUSTER_MODE', truthy)
-            from env_config import get_env_config  # type: ignore[import]
             assert get_env_config()['redis_cluster_mode'] is True, (
                 f'{truthy!r} should enable cluster mode'
             )
@@ -488,7 +483,6 @@ class TestRedisClusterMode:
         for falsy in ('', 'no', 'false', '0', 'off', 'cluster', 'on'):
             self._isolate(monkeypatch)
             monkeypatch.setenv('REDIS_CLUSTER_MODE', falsy)
-            from env_config import get_env_config  # type: ignore[import]
             assert get_env_config()['redis_cluster_mode'] is False, (
                 f'{falsy!r} should NOT enable cluster mode'
             )
@@ -533,6 +527,7 @@ class TestCreateRedisClientDispatch:
         monkeypatch.setenv('REDIS_CLUSTER_MODE', 'yes')
 
         captured: Dict[str, Any] = {}
+
         class MockRedisCluster:
             def __init__(self, **kwargs: Any) -> None:
                 captured.update(kwargs)
@@ -553,6 +548,7 @@ class TestCreateRedisClientDispatch:
         monkeypatch.setenv('REDIS_CLUSTER_MODE', 'yes')
 
         captured: Dict[str, Any] = {}
+
         class MockRedisCluster:
             def __init__(self, **kwargs: Any) -> None:
                 captured.update(kwargs)
@@ -626,3 +622,67 @@ class TestGetEnvConfigCliArgs:
         cfg = get_env_config()
         assert isinstance(cfg, dict)
         assert 'couchdb_url' in cfg
+
+
+class TestMergeThreshold:
+    """The merge-suspect cutoff is configuration, not code.
+
+    It had been a literal `10` written out in three places --
+    `is_suspected_merge`, `bin/select_for_annotation`'s own
+    `--merge-threshold`, and `fixes/backfill_round_stamps` -- so
+    changing it meant three edits and hoping.  It now follows
+    CLAUDE.md's priority order: CLI, then MERGE_THRESHOLD, then the
+    config file, then one hardcoded default.
+
+    That default moved 10 -> 15 on 2026-08-26.  10 was calibrated on a
+    56-treatment sample; measured against 30 hand verdicts it ran at
+    51.7 % precision, wrongly excluding ~3 111 of the 7 632 treatments
+    it flagged.  Memo section 6.1.
+    """
+
+    def test_default_is_the_library_constant(self) -> None:
+        """Not a second copy of 15: env_config's fallback IS the
+        constant `merge_metric` defines, so raising it needs one edit.
+        """
+        from treatments_to_structured.merge_metric import (
+            DEFAULT_MERGE_THRESHOLD,
+        )
+        config = get_env_config()
+        assert config['merge_threshold'] == DEFAULT_MERGE_THRESHOLD
+
+    def test_environment_variable_overrides_the_default(
+        self, monkeypatch: Any,
+    ) -> None:
+        monkeypatch.setenv('MERGE_THRESHOLD', '22')
+        assert get_env_config()['merge_threshold'] == 22
+
+    def test_cli_overrides_the_environment(
+        self, monkeypatch: Any,
+    ) -> None:
+        """Round 5 was drawn at 10, so reproducing that draw has to
+        stay possible from the command line.
+        """
+        monkeypatch.setenv('MERGE_THRESHOLD', '22')
+        args = argparse.Namespace(merge_threshold=10)
+        assert get_env_config(cli_args=args)['merge_threshold'] == 10
+
+    def test_it_is_an_int_not_a_string(self) -> None:
+        """It is compared with `>=` against a metric value; a string
+        would compare as greater than every int on Python 2 and raise
+        on Python 3.
+        """
+        assert isinstance(get_env_config()['merge_threshold'], int)
+
+
+class TestApplyExperimentTreatmentQualityMapping:
+    """databases.treatment_quality -> treatment_quality_db_name, read by
+    bin/assess_treatments."""
+
+    def test_field_propagates(self) -> None:
+        config: Dict[str, Any] = {'treatment_quality_db_name': ''}
+        exp = {'databases': {
+            'treatment_quality': 'skol_exp_x_02_70_treatment_quality',
+        }}
+        _apply_experiment(config, exp, cli_explicit_keys=set())
+        assert (config['treatment_quality_db_name']
+                == 'skol_exp_x_02_70_treatment_quality')

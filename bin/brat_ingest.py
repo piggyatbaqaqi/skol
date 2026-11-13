@@ -37,6 +37,20 @@ Usage::
     bin/brat_ingest --experiment production_v4 \\
         --ann-dir /home/operator/brat_review/production_v4/ \\
         --doc-id taxon_841d5cbed,taxon_2114314b
+
+    # STREAMING review loop -- leave this running in its own window
+    # for the whole session and paste each id as you finish it.  Each
+    # is ingested the moment its line arrives; no ^D needed until you
+    # are done.  A missing .ann or a typo is reported and the window
+    # stays up.
+    bin/brat_ingest --experiment production_v4 --doc-id - \\
+        --ann-dir /home/operator/brat_review/production_v4/
+
+Running the ingest as you go, rather than at the end of a round, is
+what keeps ``features_hand`` in step with the review: precision and
+recall are computed from ``features_candidate`` against
+``features_hand``, so an un-ingested ``.ann`` is invisible to every
+measurement.
 """
 
 import argparse
@@ -44,19 +58,26 @@ import getpass
 import os
 import socket
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TextIO, Tuple
+from typing import (
+    Any, Dict, Iterator, List, Optional, TextIO, Tuple,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from env_config import common_parser, get_env_config  # noqa: E402
+from llm_annotate_features import (  # type: ignore[import]  # noqa: E402
+    STDIN_SENTINEL,
+)
 
 from treatments_to_structured.brat_ingest import (  # noqa: E402
     DiffResult,
     diff_annotations,
     make_reviewed_doc,
+    round_fields_for_treatment,
     treatment_id_from_ann_filename,
 )
 from treatments_to_structured.brat_render import (  # noqa: E402
@@ -91,7 +112,7 @@ def resolve_hand_db_name(
     dbs = experiment_doc.get('databases') or {}
     explicit = dbs.get('features_hand')
     if explicit:
-        return explicit
+        return str(explicit)
     fallback = (
         f'skol_exp_{experiment_name}_02_55_features_hand'
     )
@@ -164,6 +185,60 @@ def discover_ann_files(
             f"no .ann files found in {ann_dir!r}"
         )
     return pairs
+
+
+def stream_ann_pairs(
+    ann_dir: str,
+    id_stream: Any,
+    *,
+    warn_stream: TextIO = sys.stderr,
+    session_start: Optional[float] = None,
+) -> Iterator[Tuple[str, str]]:
+    """Yield ``(treatment_id, ann_path)`` as ids arrive on a stream.
+
+    The streaming counterpart to :func:`discover_ann_files`, for the
+    ``--doc-id -`` review loop: one window left open for a whole
+    session, ingesting each treatment the moment its id is pasted.
+
+    Three differences from ``discover_ann_files``, all deliberate:
+
+    * **Lazy.** One ``readline`` per id, so a pasted id is processed
+      immediately rather than at EOF.
+    * **Never fatal on one id.** A missing ``.ann`` or a typo is
+      reported to ``warn_stream`` and iteration continues — a
+      session-long window must not die on a slip.
+    * **An empty stream is not an error.** Opening the window and
+      closing it having reviewed nothing is a legitimate outcome.
+
+    Args:
+        ann_dir: Directory holding ``<treatment_id>.ann`` files.
+        id_stream: Line source; only ``readline`` is used.
+        warn_stream: Where per-id problems are reported.
+        session_start: Epoch seconds; a ``.ann`` last modified before
+            this warns that it may not have been saved.  Defaults to
+            now, i.e. every file is considered stale unless re-saved
+            during the session.
+
+    Raises:
+        ValueError: if ``ann_dir`` is not a directory.
+    """
+    if not os.path.isdir(ann_dir):
+        raise ValueError(f"--ann-dir not a directory: {ann_dir!r}")
+    if session_start is None:
+        session_start = time.time()
+    from llm_annotate_features import (  # type: ignore[import]
+        iter_treatment_ids,
+    )
+    for tid in iter_treatment_ids(id_stream):
+        path = os.path.join(ann_dir, f'{tid}.ann')
+        if not os.path.isfile(path):
+            print(f"  SKIP  {tid[:22]}…: no {tid}.ann in {ann_dir}",
+                  file=warn_stream, flush=True)
+            continue
+        if os.path.getmtime(path) < session_start:
+            print(f"  NOTE  {tid[:22]}…: .ann predates this session "
+                  f"— saved in brat?", file=warn_stream, flush=True)
+        yield tid, path
 
 
 def fetch_candidate_anns_for_treatment(
@@ -245,23 +320,38 @@ def main() -> int:
         print("error: --experiment is required", file=sys.stderr)
         return 2
 
-    # Resolve source-file selection
-    doc_id_filter = config.get('doc_ids') or None
-    try:
-        ann_pairs = discover_ann_files(
-            args.ann_dir, args.ann_file, doc_id_filter,
-        )
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+    # Resolve source-file selection.  `--doc-id -` switches from
+    # discover-then-loop to a live stream: ids are ingested as they
+    # arrive, so a review window can stay open for a whole session.
+    doc_ids = config.get('doc_ids') or None
+    streaming = list(doc_ids or []) == [STDIN_SENTINEL]
+    ann_pairs: Any
+    if streaming:
+        if not args.ann_dir:
+            print("error: --doc-id - requires --ann-dir",
+                  file=sys.stderr)
+            return 2
+        try:
+            ann_pairs = stream_ann_pairs(args.ann_dir, sys.stdin)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    else:
+        try:
+            ann_pairs = discover_ann_files(
+                args.ann_dir, args.ann_file, doc_ids,
+            )
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
 
     reviewer = args.reviewer or reviewer_label_from_env()
     if verbosity >= 1:
-        print(
-            f"Reviewer: {reviewer}  "
-            f"({len(ann_pairs)} .ann file(s) to ingest)",
-            file=sys.stderr,
+        scope = (
+            'streaming ids from stdin; ^D to finish'
+            if streaming else f'{len(ann_pairs)} .ann file(s) to ingest'
         )
+        print(f"Reviewer: {reviewer}  ({scope})", file=sys.stderr)
 
     # CouchDB
     import couchdb  # type: ignore[import-untyped]
@@ -363,7 +453,9 @@ def main() -> int:
     totals = {'kept': 0, 'added': 0, 'deleted': 0, 'errors': 0}
     reviewed_at = datetime.now(timezone.utc).isoformat()
 
+    n_seen = 0
     for tid, ann_path in ann_pairs:
+        n_seen += 1
         try:
             treatment = dict(treatments_db[tid])
         except Exception:  # noqa: BLE001
@@ -460,11 +552,18 @@ def main() -> int:
                         f"{doc['_id']}: {exc}",
                         file=sys.stderr,
                     )
+            # One stamp per treatment, shared by kept and added.
+            # `added` annotations have no candidate to inherit from,
+            # and they are what the recall distribution is computed
+            # from, so they must be stamped too.
+            round_fields = round_fields_for_treatment(
+                candidates_by_key.values()
+            )
             for r in result.kept:
                 rd = make_reviewed_doc(
                     r, treatment_id=tid, doc_id=doc_id,
                     reviewer=reviewer, reviewed_at=reviewed_at,
-                    action='kept',
+                    action='kept', round_fields=round_fields,
                     candidate_match=candidates_by_key.get(
                         annotation_key(r),
                     ),
@@ -484,6 +583,7 @@ def main() -> int:
                     reviewer=reviewer, reviewed_at=reviewed_at,
                     action='added',
                     candidate_match=None,
+                    round_fields=round_fields,
                 )
                 if rd['_id'] in hand_db:
                     rd['_rev'] = hand_db[rd['_id']]['_rev']
@@ -528,9 +628,12 @@ def main() -> int:
                     )
 
         if verbosity >= 1:
+            # Flushed: stderr is block-buffered when redirected, and
+            # the streaming window's whole value is seeing each id
+            # land as it is ingested.
             print(
                 f"  {tid}: {result.summary()}",
-                file=sys.stderr,
+                file=sys.stderr, flush=True,
             )
         if verbosity >= 2:
             for r in result.added:
@@ -550,7 +653,7 @@ def main() -> int:
     print(
         f"\nDone: {totals['kept']} kept, {totals['added']} added, "
         f"{totals['deleted']} deleted across "
-        f"{len(ann_pairs) - totals['errors']}/{len(ann_pairs)} "
+        f"{n_seen - totals['errors']}/{n_seen} "
         f"treatments"
         + (f' ({totals["errors"]} errors)' if totals['errors'] else '')
     )

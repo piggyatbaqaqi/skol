@@ -38,6 +38,13 @@ Usage::
         --output-dir /tmp/review/ \\
         --doc-id taxon_841d5cbed,taxon_2114314b
 
+    # Export exactly one annotation round, tolerating the treatments
+    # the annotator returned no spans for:
+    bin/brat_export --experiment production_v4 \\
+        --output-dir /path/to/brat/data/skol_segments/round4/ \\
+        --skip-unannotated \\
+        --doc-id "$(paste -sd, data/annotation_rounds/round4.txt)"
+
     # Re-export the hand-reviewed state (after one round of review):
     bin/brat_export --experiment production_v4 \\
         --output-dir /tmp/review_round_2/ --source hand
@@ -47,7 +54,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -203,6 +210,11 @@ def render_annotation_conf(entity_types: List[str]) -> str:
 def select_treatment_ids(
     annotations_db: Any,
     doc_id_filter: Optional[List[str]],
+    *,
+    skip_unannotated: bool = False,
+    allow_unannotated: bool = False,
+    treatments_db: Any = None,
+    warn_stream: TextIO = sys.stderr,
 ) -> List[str]:
     """Decide which treatment IDs to export.
 
@@ -210,6 +222,25 @@ def select_treatment_ids(
     in the source DB.  With ``--doc-id``: just those IDs (raises
     if any of them have no annotations, so the operator catches
     typos immediately).
+
+    ``skip_unannotated`` relaxes that last rule for the one case it
+    gets wrong.  An ID with no annotations is usually a typo — but
+    it is also what a treatment looks like when the annotator ran
+    successfully and Claude returned no spans (``annotation_count:
+    0``).  The strict check cannot tell them apart, so a single
+    empty treatment fails a whole round's export.
+
+    With the flag, ``treatments_db`` decides: an ID that IS a
+    treatment but has no annotations is dropped with a warning; an
+    ID that is not a treatment at all is still a typo and still
+    raises.  The guard keeps doing its real job.
+
+    Raises:
+        ValueError: on a typo, on an empty source DB, if every
+            requested ID turned out to be unannotated (an empty
+            export directory reads as success), or if
+            ``skip_unannotated`` is set without a
+            ``treatments_db`` to distinguish the two cases.
     """
     all_ids = list_annotated_treatment_ids(annotations_db)
     if doc_id_filter is None:
@@ -218,19 +249,116 @@ def select_treatment_ids(
                 "source DB has no annotations; nothing to export"
             )
         return all_ids
+    if skip_unannotated and allow_unannotated:
+        raise ValueError(
+            "--skip-unannotated and --allow-unannotated are mutually "
+            "exclusive: one drops treatments with no annotations, the "
+            "other keeps them"
+        )
+    if skip_unannotated and allow_unannotated:
+        raise ValueError(
+            "--skip-unannotated and --allow-unannotated are mutually "
+            "exclusive: one drops treatments with no annotations, the "
+            "other keeps them"
+        )
     all_set = set(all_ids)
     missing = [t for t in doc_id_filter if t not in all_set]
-    if missing:
+    if not missing:
+        return [t for t in doc_id_filter]
+
+    if not (skip_unannotated or allow_unannotated):
         raise ValueError(
             f"--doc-id {missing!r} have no annotations in the "
             f"source DB"
         )
-    return [t for t in doc_id_filter]
+    if treatments_db is None:
+        raise ValueError(
+            "telling a typo'd ID from a treatment that produced no "
+            "annotations needs the treatments_prose DB; refusing to "
+            "guess"
+        )
+    # An ID present in treatments_prose is a real treatment that
+    # simply yielded nothing; anything else is a typo.
+    unknown = [t for t in missing if t not in treatments_db]
+    if unknown:
+        raise ValueError(
+            f"--doc-id {unknown!r} are not treatments in the "
+            f"treatments_prose DB (typo?)"
+        )
+    if allow_unannotated:
+        # Kept deliberately: a treatment Claude returned nothing for is
+        # the most informative case in a recall review, and it can only
+        # be annotated in brat if it is exported.  Its .ann is empty.
+        print(
+            f"  --allow-unannotated: keeping {len(missing)} treatment(s) "
+            f"with no annotations (empty .ann): {', '.join(missing)}",
+            file=warn_stream,
+        )
+        return [t for t in doc_id_filter]
+    print(
+        f"  --skip-unannotated: dropped {len(missing)} treatment(s) "
+        f"with no annotations: {', '.join(missing)}",
+        file=warn_stream,
+    )
+    surviving = [t for t in doc_id_filter if t in all_set]
+    if not surviving:
+        raise ValueError(
+            "every --doc-id had no annotations; nothing to export"
+        )
+    return surviving
 
 
 # ---------------------------------------------------------------------------
 # CLI orchestration
 # ---------------------------------------------------------------------------
+
+
+def run_dossier_export(
+    exported: List[str],
+    *,
+    requested: List[str],
+    dossier_dir: Optional[str],
+    server: Any,
+    experiment: str,
+    dry_run: bool,
+    render: Any = None,
+) -> int:
+    """Render dossiers for the treatments this run actually exported.
+
+    **The exported set, not the requested one.**  ``--skip-unannotated``
+    drops treatments that returned no spans, and a dossier for a
+    treatment brat does not have is a page the reviewer cannot act on.
+    Round 7's surfaces were cut separately and had to be reconciled
+    afterwards by reading ids back out of the brat directory; this flag
+    exists so that is structural rather than remembered.
+
+    ``render`` is injected for testing; production passes
+    ``treatment_dossier.render_dossiers``.
+    """
+    if not dossier_dir or dry_run or not exported:
+        if dossier_dir and dry_run:
+            print(
+                f"  [dry-run] would render {len(exported)} dossier(s) "
+                f"into {dossier_dir}",
+                file=sys.stderr,
+            )
+        return 0
+
+    if render is None:
+        from treatment_dossier import render_dossiers as render
+
+    dropped = [tid for tid in requested if tid not in set(exported)]
+    if dropped:
+        print(
+            f"  {len(dropped)} requested treatment(s) were not exported "
+            f"and get no dossier",
+            file=sys.stderr,
+        )
+    os.makedirs(dossier_dir, exist_ok=True)
+    return render(
+        exported, server=server, experiment=experiment,
+        out_dir=Path(dossier_dir), siblings=True,
+    )
 
 
 def main() -> int:
@@ -271,6 +399,42 @@ def main() -> int:
             '(everything would be excluded).'
         ),
     )
+    parser.add_argument(
+        '--allow-unannotated', action='store_true',
+        help=(
+            'Export treatments that have no annotations, with an empty '
+            '.ann, instead of refusing.  Use when reviewing what the '
+            'annotator MISSED: a treatment it returned no spans for is '
+            'the most informative case for recall, and can only be '
+            'annotated in brat if it is exported.  Mutually exclusive '
+            'with --skip-unannotated.'
+        ),
+    )
+    parser.add_argument(
+        '--dossier-dir', default=None, metavar='DIR',
+        help=(
+            'Also render one HTML dossier per exported treatment into '
+            'DIR -- the diagnostic context brat withholds (layout '
+            'labels, paragraph numbers, the blocks BETWEEN spans, '
+            'merge_metric, triage flags, source document, siblings).  '
+            'Cut from the treatments actually exported, so the two '
+            'review surfaces cannot drift apart.  Read-only; writes '
+            'nothing to CouchDB.'
+        ),
+    )
+    parser.add_argument(
+        '--skip-unannotated', action='store_true',
+        help=(
+            'With --doc-id: drop requested treatments that have '
+            'no annotations, instead of failing.  Without this, '
+            'any ID lacking annotations is an error, so that a '
+            'typo is caught immediately — but a treatment the '
+            'annotator legitimately produced no spans for looks '
+            'identical, and one of those fails a whole round. '
+            'Typos are still caught: an ID that is not in '
+            'treatments_prose at all still errors out.'
+        ),
+    )
     args = parser.parse_args()
 
     config = get_env_config(cli_args=args)
@@ -282,7 +446,20 @@ def main() -> int:
         print("error: --experiment is required", file=sys.stderr)
         return 2
 
-    doc_id_filter = config.get('doc_ids') or None
+    # `--doc-id -` reads the id list from stdin.  Batch, not
+    # streaming: an export produces a directory to review, so it wants
+    # the whole set up front (brat_ingest is the streaming half).
+    from llm_annotate_features import (  # type: ignore[import]
+        resolve_id_filter,
+    )
+    try:
+        doc_id_filter = resolve_id_filter(
+            config.get('doc_ids'), sys.stdin,
+            stdin_isatty=sys.stdin.isatty(),
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     # CouchDB
     import couchdb  # type: ignore[import-untyped]
@@ -320,7 +497,7 @@ def main() -> int:
         # Resolve via the same helper bin/llm_annotate_features
         # uses, so the fallback naming convention stays in one
         # place.
-        from llm_annotate_features import (  # type: ignore[import]  # noqa: E402
+        from llm_annotate_features import (  # noqa: E402
             resolve_candidate_db_name,
         )
         source_db_name = resolve_candidate_db_name(
@@ -348,6 +525,9 @@ def main() -> int:
     try:
         treatment_ids = select_treatment_ids(
             source_db, doc_id_filter,
+            skip_unannotated=args.skip_unannotated,
+            allow_unannotated=args.allow_unannotated,
+            treatments_db=treatments_db,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -366,7 +546,7 @@ def main() -> int:
         from brat_ingest import (  # type: ignore[import]  # noqa: E402
             resolve_hand_db_name,
         )
-        from llm_annotate_features import (  # type: ignore[import]  # noqa: E402
+        from llm_annotate_features import (  # noqa: E402
             resolve_status_db_name,
         )
         hand_db_name = resolve_hand_db_name(
@@ -428,6 +608,7 @@ def main() -> int:
 
     # Per-treatment fetch + render + write
     annotations_by_treatment: Dict[str, List[Dict[str, Any]]] = {}
+    exported_ids: List[str] = []
     errors = 0
     written = 0
     skipped = 0
@@ -494,6 +675,7 @@ def main() -> int:
                     file=sys.stderr,
                 )
             written += 1
+            exported_ids.append(tid)
             continue
 
         with open(txt_path, 'w') as f:
@@ -506,6 +688,7 @@ def main() -> int:
                 file=sys.stderr,
             )
         written += 1
+        exported_ids.append(tid)
 
     # Write annotation.conf
     entity_types = collect_entity_types(annotations_by_treatment)
@@ -514,12 +697,23 @@ def main() -> int:
         with open(conf_path, 'w') as f:
             f.write(render_annotation_conf(entity_types))
 
+    dossiers = run_dossier_export(
+        exported_ids,
+        requested=list(treatment_ids),
+        dossier_dir=args.dossier_dir,
+        server=server,
+        experiment=experiment,
+        dry_run=dry_run,
+    )
+
     # End-of-run summary
     print(
         f"\nDone: {written} written, {skipped} skipped, "
         f"{errors} errors  ({len(entity_types)} distinct "
         f"entity types in annotation.conf)"
     )
+    if dossiers:
+        print(f"{dossiers} dossier(s) in:  {args.dossier_dir}")
     if written > 0 and not dry_run:
         print(f"Open in brat at:  {args.output_dir}")
     return 0 if errors == 0 else 1

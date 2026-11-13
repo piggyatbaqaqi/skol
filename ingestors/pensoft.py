@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup
 
 from .ingestor import Ingestor
 from .timestamps import set_timestamps
+from . import xml_formats
 
 
 class PensoftIngestor(Ingestor):
@@ -497,9 +498,11 @@ class PensoftIngestor(Ingestor):
             if page_num == 0:
                 page_soup = issues_soup
             else:
-                page_url = (f'{self.base_url}/browse_journal_issues.php?'
-                          f'journal_name={self.journal_name}&lang=&'
-                          f'journal_id={self.journal_id}&p={page_num}')
+                page_url = (
+                    f'{self.base_url}/browse_journal_issues.php?'
+                    f'journal_name={self.journal_name}&lang=&'
+                    f'journal_id={self.journal_id}&p={page_num}'
+                )
 
                 if self.verbosity >= 3:
                     print(f"  Fetching issues page {page_num + 1}")
@@ -567,9 +570,14 @@ class PensoftIngestor(Ingestor):
 
                 for page_num in range(issue_pages):
                     if page_num > 0:  # Already have first page
-                        page_url = (f'{self.base_url}/browse_journal_issue_documents.php?'
-                                  f'journal_name={self.journal_name}&issue_id={issue_info["issue_id"]}&'
-                                  f'lang=&journal_id={self.journal_id}&p={page_num}')
+                        page_url = (
+                            f'{self.base_url}'
+                            f'/browse_journal_issue_documents.php?'
+                            f'journal_name={self.journal_name}'
+                            f'&issue_id={issue_info["issue_id"]}&'
+                            f'lang=&journal_id={self.journal_id}'
+                            f'&p={page_num}'
+                        )
 
                         page_soup = self._fetch_page(page_url)
                         if not page_soup:
@@ -671,29 +679,18 @@ class PensoftIngestor(Ingestor):
                 print(f"  Plaintext extraction error: {e}")
 
     def _detect_xml_format(self, content: bytes) -> Optional[str]:
-        """
-        Detect if XML content is JATS or JATS/TaxPub format.
+        """Detect the XML format of ``content``.
 
-        Args:
-            content: Raw XML bytes
+        Delegates to :mod:`ingestors.xml_formats`, which owns the
+        format taxonomy.  Kept as a method because callers and tests
+        reach it through the ingestor.
 
         Returns:
-            'taxpub' if TaxPub namespace detected, 'jats' if plain JATS,
-            None if neither is detected
+            'taxpub' for TaxPub, 'jats' for plain JATS, None otherwise.
+            TaxPub is a JATS profile, so ``is_jats_family`` is what
+            callers want when they mean "can I parse this as JATS".
         """
-        header = content[:2000].decode('utf-8', errors='ignore')
-        # TaxPub is a JATS profile — check for it first
-        if 'www.plazi.org/taxpub' in header:
-            return 'taxpub'
-        if 'JATS' in header:
-            return 'jats'
-        if 'journalpublishing' in header.lower():
-            return 'jats'
-        if '<article' in header and (
-            'dtd' in header.lower() or 'xmlns' in header
-        ):
-            return 'jats'
-        return None
+        return xml_formats.detect(content)
 
     def _ingest_documents(
         self,
@@ -881,10 +878,13 @@ class PensoftIngestor(Ingestor):
                             doc['xml_available'] = True
                             if xml_fmt:
                                 doc['xml_format'] = xml_fmt
-                                doc['is_jats'] = xml_fmt in ('jats', 'taxpub')
+                                doc['is_jats'] = (
+                                    xml_formats.is_jats_family(xml_fmt)
+                                )
                                 doc['is_taxpub'] = (
-                                    xml_fmt == 'taxpub'
-                                    or b'taxon-treatment' in resp.content
+                                    xml_formats.is_taxpub_document(
+                                        xml_fmt, resp.content,
+                                    )
                                 )
                             self.db.save(doc)
                             doc = self.db[doc_id]

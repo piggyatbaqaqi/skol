@@ -158,9 +158,10 @@ def parse_claude_response(
     Per-span isolation: a span that fails offset recovery or
     field-boundary translation is collected into ``dropped_spans``
     rather than raising — the surviving spans still get stored.
-    This trades atomic-success semantics for partial-storage +
-    offline-recovery semantics (see ``status.py`` and the
-    fixes/-side recovery script).
+    This trades atomic-success semantics for partial-storage plus a
+    recorded queue (see ``status.py``).  No recovery pass consumes
+    that queue today, and measurement says one would be marginal:
+    normalisation reaches about a third of it.
 
     Envelope-level failures (invalid JSON, missing ``spans`` key,
     spans not a list) still raise — those are catastrophic, not
@@ -262,7 +263,13 @@ def parse_claude_response(
         # and what parse_brat_ann produces on the inverse direction.
         # See treatments_to_structured.brat_render.brat_safe_type for
         # the sanitization rules.
-        wire_form = brat_safe_type(feature_label.strip())
+        # The pre-sanitization string, kept because brat_safe_type is
+        # lossy in ways that matter to a reader: `Schäffer's reaction`
+        # becomes `Sch ffer s reaction`, losing a diacritic and an
+        # apostrophe from a person's name.  The sanitized form stays
+        # the identity; this is the form fit to display.
+        display_label = feature_label.strip()
+        wire_form = brat_safe_type(display_label)
         if not wire_form:
             raise ClaudeResponseError(
                 f"spans[{i}].feature_label sanitized to empty "
@@ -311,10 +318,10 @@ def parse_claude_response(
                 m = fuzzy_re.search(synth)
             if m is None:
                 # Per-span recovery failure → drop and continue.
-                # Offline ``fixes/`` script reads dropped_spans to
-                # retry with more aggressive normalization
-                # (NFKD, dash unification, etc.) without a new
-                # API call.
+                # dropped_spans records the payload; measured
+                # 2026-09-03, NFKD plus quote/dash unification would
+                # recover about a third of these, and the rest are
+                # text the model did not quote verbatim.
                 dropped_spans.append({
                     'feature_label': feature_label,
                     'claude_text': wanted,
@@ -360,7 +367,7 @@ def parse_claude_response(
         # (U+202F, U+00A0, newlines).  Downstream brat rendering
         # uses source_text to lay out spans against the actual
         # plaintext attachment, so source bytes must win.
-        annotations.append({
+        annotation = {
             'feature_label': feature_label,
             'field': field,
             'start': fr_start,
@@ -371,7 +378,14 @@ def parse_claude_response(
             'created_at': created_at,
             'treatment_id': treatment_id,
             'doc_id': doc_id,
-        })
+        }
+        # The growth condition gets its own field.  `feature_label`
+        # is left exactly as emitted: it keys this doc, so splitting
+        # the label here would re-key the annotation.  See
+        # feature_label_rules.split_medium_context.
+        if display_label != feature_label:
+            annotation['display_label'] = display_label
+        annotations.append(annotation)
     return annotations, dropped_spans
 
 

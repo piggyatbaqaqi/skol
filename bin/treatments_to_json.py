@@ -12,7 +12,8 @@ Usage:
                            [--verbosity LEVEL] [--incremental]
 
 Example:
-    # Default: load from skol_exp_<experiment>_02_00_treatments_prose, save to skol_exp_<experiment>_03_00_treatments_structured
+    # Default: load from skol_exp_<experiment>_02_00_treatments_prose,
+    # save to skol_exp_<experiment>_03_00_treatments_structured
     python treatments_to_json.py
 
     # Specify databases
@@ -40,7 +41,7 @@ Example:
 import argparse
 import os
 import sys
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Mapping, Optional, Tuple
 from pathlib import Path
 
 # Add parent directory to path for skol modules
@@ -49,9 +50,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Python 3.11+ compatibility: Apply formatargspec shim before importing ML libraries
-import skol_compat  # noqa: F401 (imported for side effects)
+import skol_compat  # noqa: E402,F401 (imported for side effects)
 
-from env_config import common_parser, get_env_config
+from env_config import common_parser, get_env_config  # noqa: E402
 
 
 # ============================================================================
@@ -98,6 +99,17 @@ def translate_treatments_to_json(
     include_annotations: bool = False,
     timeout: int = 600,
     max_restarts: int = 3,
+    max_description_tokens: Optional[int] = None,
+    max_new_tokens: int = 1024,
+    backend: str = 'local',
+    gpu: Optional[str] = None,
+    gpus: int = 1,
+    max_cost: Optional[float] = None,
+    modal_batch_size: Optional[int] = None,
+    calibrate: bool = False,
+    calibrate_records: int = 256,
+    calibrate_batch_sizes: Tuple[int, ...] = (64, 128, 256),
+    calibration_file: Optional[str] = None,
 ) -> None:
     """
     Load taxa from source database, translate to JSON, and save to destination.
@@ -129,6 +141,22 @@ def translate_treatments_to_json(
         graceful_degradation: If True, enable graceful degradation for novel terms
         preserve_threshold: Threshold below which to preserve original terms
         include_annotations: If True, include confidence annotations in output
+        max_description_tokens: Skip descriptions longer than this many
+            tokens; nothing is saved for them (None: no limit)
+        max_new_tokens: Cap on tokens generated per description
+        backend: 'local' (this machine's GPU) or 'modal'
+        gpu: Modal GPU type (backend 'modal')
+        gpus: Maximum Modal GPU containers at once
+        max_cost: Stop sending work once this many dollars may have
+            been spent (backend 'modal')
+        modal_batch_size: Descriptions per Modal call (None: the
+            calibrated best for the GPU, else 64)
+        calibrate: Measure the GPU at calibrate_batch_sizes instead of a
+            plain run (results are still saved)
+        calibrate_records: Records per batch size when calibrating
+        calibrate_batch_sizes: Batch sizes to measure
+        calibration_file: Where to record the measurement (default:
+            treatments_to_structured/modal_calibration.json)
     """
     # Import here to avoid slow startup for --help
     from pyspark.sql import SparkSession
@@ -140,7 +168,7 @@ def translate_treatments_to_json(
     password = config['couchdb_password']
 
     print(f"\n{'='*70}")
-    print(f"Treatments to JSON Translation")
+    print("Treatments to JSON Translation")
     print(f"{'='*70}")
     print(f"CouchDB: {couchdb_url}")
     print(f"Source database: {source_db}")
@@ -152,15 +180,15 @@ def translate_treatments_to_json(
     if checkpoint_path:
         print(f"Model checkpoint: {checkpoint_path}")
     else:
-        print(f"Model checkpoint: None (using base Mistral model)")
+        print("Model checkpoint: None (using base Mistral model)")
     if dry_run:
-        print(f"Mode: DRY RUN (no changes will be saved)")
+        print("Mode: DRY RUN (no changes will be saved)")
     if incremental:
-        print(f"Mode: INCREMENTAL (save each record immediately)")
+        print("Mode: INCREMENTAL (save each record immediately)")
     if skip_existing and not force:
-        print(f"Mode: SKIP EXISTING (skip records already in destination)")
+        print("Mode: SKIP EXISTING (skip records already in destination)")
     if force:
-        print(f"Mode: FORCE (process even if output exists)")
+        print("Mode: FORCE (process even if output exists)")
     if doc_ids:
         print(f"Processing specific doc_ids: {len(doc_ids)} documents")
     if recompute_invalid:
@@ -173,11 +201,11 @@ def translate_treatments_to_json(
     if normalize_vocabulary:
         print(f"Vocabulary normalization: ENABLED (threshold={normalization_threshold})")
     if analyze_coverage:
-        print(f"Coverage analysis: ENABLED")
+        print("Coverage analysis: ENABLED")
     if graceful_degradation:
         print(f"Graceful degradation: ENABLED (preserve_threshold={preserve_threshold})")
         if include_annotations:
-            print(f"  Include annotations: YES")
+            print("  Include annotations: YES")
     print()
 
     # Initialize Spark
@@ -222,6 +250,8 @@ def translate_treatments_to_json(
             'schema_min_depth': schema_min_depth,
             'use_ontology_context': use_ontology_context,
             'ontology_dir': ontology_dir,
+            'max_description_tokens': max_description_tokens,
+            'max_new_tokens': max_new_tokens,
         }
         if base_model_id:
             translator_kwargs['base_model_id'] = base_model_id
@@ -252,7 +282,7 @@ def translate_treatments_to_json(
             loaded_count = filtered_count
 
             if loaded_count == 0:
-                print(f"\n⚠ No taxa found for specified doc_ids")
+                print("\n⚠ No taxa found for specified doc_ids")
                 return
 
         # Filter to only invalid records if recompute_invalid is set
@@ -276,7 +306,8 @@ def translate_treatments_to_json(
                         doc = dest_db_conn[doc_id]
                         json_annotated = doc.get('json_annotated')
                         json_valid = doc.get('json_valid')
-                        # Invalid if: no json_annotated, empty json_annotated, or explicitly marked invalid
+                        # Invalid if: no or empty json_annotated, or
+                        # explicitly marked invalid
                         if not json_annotated or json_valid == 'false':
                             invalid_ids.add(doc_id)
                     except Exception:
@@ -310,7 +341,7 @@ def translate_treatments_to_json(
             loaded_count = filtered_count
 
             if loaded_count == 0:
-                print(f"\n⚠ No matching taxa found in source for invalid records")
+                print("\n⚠ No matching taxa found in source for invalid records")
                 return
 
         # Skip existing records if requested (unless --force)
@@ -387,14 +418,30 @@ def translate_treatments_to_json(
             print("\nSample taxa:")
             sample_rows = taxa_df.select("_id", "treatment").limit(3).collect()
             for row in sample_rows:
-                treatment_preview = row['treatment'][:80] + '...' if len(row['treatment']) > 80 else row['treatment']
+                treatment_preview = (
+                    row['treatment'][:80] + '...'
+                    if len(row['treatment']) > 80 else row['treatment'])
                 print(f"  {row['_id']}: {treatment_preview}")
 
         # Handle dry run
+        if dry_run and backend == 'modal':
+            _estimate_on_modal(translator, taxa_df, gpu, gpus)
+            return
         if dry_run:
             print(f"\n[DRY RUN] Would process {total_count} taxa")
             print(f"[DRY RUN] Source: {source_db} -> Destination: {dest_db}")
-            print(f"[DRY RUN] No changes have been made")
+            print("[DRY RUN] No changes have been made")
+            return
+
+        if backend == 'modal':
+            if gpu is None or max_cost is None:
+                raise ValueError('backend modal needs gpu and max_cost')
+            _translate_on_modal(
+                translator, taxa_df, dest_db, couchdb_url, username,
+                password, gpu, gpus, max_cost, modal_batch_size, verbosity,
+                calibrate=calibrate, calibrate_records=calibrate_records,
+                calibrate_batch_sizes=calibrate_batch_sizes,
+                calibration_file=calibration_file)
             return
 
         # Process based on mode
@@ -403,7 +450,7 @@ def translate_treatments_to_json(
             if verbosity >= 1:
                 print(f"\nTranslating and saving {total_count} descriptions incrementally...")
 
-            results = translator.translate_and_save_streaming(
+            translator.translate_and_save_streaming(
                 taxa_df,
                 db_name=dest_db,
                 description_col="description",
@@ -442,7 +489,9 @@ def translate_treatments_to_json(
                     print(f"⚠ {invalid_count} descriptions produced invalid JSON")
                     if verbosity >= 2:
                         print("\nInvalid entries:")
-                        invalid_rows = validated_df.filter("json_valid = 'false'").select("_id", "treatment").limit(5).collect()
+                        invalid_rows = (
+                            validated_df.filter("json_valid = 'false'")
+                            .select("_id", "treatment").limit(5).collect())
                         for row in invalid_rows:
                             print(f"  - {row['_id']}")
             else:
@@ -471,7 +520,9 @@ def translate_treatments_to_json(
 
                 if verbosity >= 2:
                     print("\nFailed entries:")
-                    failed_rows = results_df.filter("success = false").select("doc_id", "error_message").limit(5).collect()
+                    failed_rows = (
+                        results_df.filter("success = false")
+                        .select("doc_id", "error_message").limit(5).collect())
                     for row in failed_rows:
                         print(f"  - {row['doc_id']}: {row['error_message']}")
 
@@ -539,7 +590,6 @@ def run_coverage_analysis(
         limit: Maximum number of documents to analyze
         verbosity: Verbosity level
     """
-    import json
     import couchdb
 
     from skol.ontology import (
@@ -688,7 +738,6 @@ def run_graceful_degradation_analysis(
         limit: Maximum number of documents to analyze
         verbosity: Verbosity level
     """
-    import json
     import couchdb
 
     from skol.ontology import (
@@ -802,22 +851,284 @@ def run_graceful_degradation_analysis(
 
         aggregate_summary = pipeline.degradation_handler.summarize(all_terms)
         print(f"Total terms across all documents: {aggregate_summary['total']}")
-        print(f"  HIGH:   {aggregate_summary['high']['count']:5d} ({aggregate_summary['high']['percent']:.1f}%)")
-        print(f"  MEDIUM: {aggregate_summary['medium']['count']:5d} ({aggregate_summary['medium']['percent']:.1f}%)")
-        print(f"  LOW:    {aggregate_summary['low']['count']:5d} ({aggregate_summary['low']['percent']:.1f}%)")
-        print(f"  NOVEL:  {aggregate_summary['novel']['count']:5d} ({aggregate_summary['novel']['percent']:.1f}%)")
+        for level in ('high', 'medium', 'low', 'novel'):
+            bucket = aggregate_summary[level]
+            label = f"{level.upper()}:"
+            print(f"  {label:<7} {bucket['count']:5d} "
+                  f"({bucket['percent']:.1f}%)")
 
 
 # ============================================================================
 # Main Program
 # ============================================================================
 
+def resolve_max_description_tokens(
+    cli_value: Optional[int],
+    environ: Mapping[str, str],
+) -> Optional[int]:
+    """Resolve the description token threshold.
+
+    Priority: ``--max-description-tokens``, then the
+    ``MAX_DESCRIPTION_TOKENS`` environment variable, then no threshold.
+
+    Raises:
+        ValueError: If the resolved value is not a positive integer.
+    """
+    return _resolve_positive_int(
+        cli_value, environ, 'MAX_DESCRIPTION_TOKENS')
+
+
+def resolve_max_new_tokens(
+    cli_value: Optional[int],
+    environ: Mapping[str, str],
+) -> int:
+    """Resolve the cap on tokens generated per description.
+
+    Priority: ``--max-new-tokens``, then the ``MAX_NEW_TOKENS``
+    environment variable, then
+    ``TreatmentsJSONTranslator.DEFAULT_MAX_NEW_TOKENS``.
+
+    Raises:
+        ValueError: If the resolved value is not a positive integer.
+    """
+    from treatments_json_translator import TreatmentsJSONTranslator
+
+    value = _resolve_positive_int(cli_value, environ, 'MAX_NEW_TOKENS')
+    if value is None:
+        return TreatmentsJSONTranslator.DEFAULT_MAX_NEW_TOKENS
+    return value
+
+
+def _estimate_on_modal(
+    translator: Any, taxa_df: Any, gpu: Optional[str], gpus: int,
+) -> None:
+    """--dry-run with --backend modal: what would be sent, and its cost.
+
+    Spends nothing: no Modal call and no database write.
+    """
+    from treatments_to_structured.modal_calibration import (
+        CALIBRATION_FILE, calibration_key, compare_gpus, estimate,
+        find_calibration, load_calibrations,
+    )
+
+    plan = translator.plan_modal(translator.collect_items(taxa_df))
+    print(f"\n[DRY RUN] Modal would translate {plan['records']} records "
+          f"({plan['description_tokens']:,} description tokens)")
+    entries = load_calibrations()
+    key = calibration_key(translator.max_new_tokens)
+
+    def show(est: Dict[str, Any], status: str) -> None:
+        stale = ('  [STALE calibration: measured under other settings]'
+                 if status == 'stale' else '')
+        print(f"  {est['gpus']} x {est['gpu']}: ${est['cost']:.2f}, "
+              f"{est['gpu_hours']:.1f} GPU-hours, "
+              f"{est['wall_hours']:.1f} h wall-clock at batch "
+              f"{est['batch_size']}; ~{est['expected_cut_offs']:.0f} "
+              f"cut-offs; suggested --max-cost {est['suggested_max_cost']}"
+              f"{stale}")
+
+    if gpu is not None:
+        status, entry = find_calibration(entries, gpu, key)
+        if entry is None:
+            print(f"  No calibration for {gpu} in {CALIBRATION_FILE}; run "
+                  f"--calibrate with --gpu {gpu} first.")
+            return
+        show(estimate(plan['records'], gpu, gpus, entry), status)
+    else:
+        rows = compare_gpus(plan['records'], gpus, entries, key)
+        if not rows:
+            print(f"  No calibrated GPUs in {CALIBRATION_FILE}; run "
+                  f"--calibrate first.")
+            return
+        print("  Calibrated GPUs, cheapest first:")
+        for row in rows:
+            show(row, row['status'])
+    if entries:
+        dates = sorted({e.get('measured_at', '')[:10] for e in entries})
+        from treatments_to_structured.modal_inference import PRICES_READ_ON
+        print(f"  Prices read {PRICES_READ_ON}; calibrations measured "
+              f"{', '.join(dates)}.")
+
+
+def _translate_on_modal(
+    translator: Any,
+    taxa_df: Any,
+    dest_db: str,
+    couchdb_url: str,
+    username: Optional[str],
+    password: Optional[str],
+    gpu: str,
+    gpus: int,
+    max_cost: float,
+    modal_batch_size: Optional[int],
+    verbosity: int,
+    calibrate: bool = False,
+    calibrate_records: int = 256,
+    calibrate_batch_sizes: Tuple[int, ...] = (64, 128, 256),
+    calibration_file: Optional[str] = None,
+) -> None:
+    """Translate on Modal GPUs and save to ``dest_db`` as results arrive.
+
+    With ``calibrate``, measure ``calibrate_batch_sizes`` instead and
+    record the result in the calibration file.
+    """
+    import couchdb
+    from treatments_to_structured import modal_app
+    from treatments_to_structured.modal_inference import (
+        SpendGuard, rate_per_second,
+    )
+
+    server = couchdb.Server(couchdb_url)
+    if username and password:
+        server.resource.credentials = (username, password)
+    if dest_db not in server:
+        server.create(dest_db)
+    items = translator.collect_items(taxa_df)
+    guard = SpendGuard(max_cost, gpu, gpus)
+    if verbosity >= 1:
+        print(f"\nModal: {gpus} x {gpu} at ${rate_per_second(gpu) * 3600:.2f}"
+              f"/hour each; stopping new work at ${max_cost:.2f}")
+    if calibrate:
+        from pathlib import Path as _Path
+        from treatments_to_structured.modal_calibration import (
+            CALIBRATION_FILE, best_config, save_calibration,
+        )
+        target = _Path(calibration_file) if calibration_file else (
+            CALIBRATION_FILE)
+        with modal_app.run_translator(gpu, gpus) as call:
+            entry = translator.calibrate_modal(
+                items, server[dest_db], call, guard, gpu,
+                batch_sizes=calibrate_batch_sizes,
+                records_per_config=calibrate_records, verbosity=verbosity)
+        save_calibration(entry, target)
+        best = best_config(entry)
+        print(f"\nCalibrated {gpu}: start-up {entry['startup_s']:.0f}s; "
+              f"best batch {best['batch_size']} at "
+              f"{best['records_per_s']:.2f} records/s "
+              f"({best['output_tokens_per_s']:.0f} output tokens/s); "
+              f"spent at most ${guard.spent_upper_bound():.2f}")
+        print(f"Recorded in {target}; commit it so --dry-run can use it.")
+        return
+    from treatments_to_structured.modal_calibration import (
+        calibration_key, find_calibration, load_calibrations,
+        resolve_batch_size,
+    )
+    status, entry = find_calibration(
+        load_calibrations(), gpu, calibration_key(translator.max_new_tokens))
+    batch_size = resolve_batch_size(modal_batch_size, status, entry)
+    if verbosity >= 1:
+        origin = ('--modal-batch-size' if modal_batch_size is not None
+                  else f'calibration ({status})' if entry else 'default')
+        print(f"Modal batch size: {batch_size} (from {origin})")
+    with modal_app.run_translator(gpu, gpus) as call:
+        counts = translator.translate_items_modal(
+            items, server[dest_db], call, guard, gpu,
+            modal_batch_size=batch_size, max_in_flight=2 * gpus,
+            verbosity=verbosity)
+    print(f"\nModal: {counts['ok']} ok, {counts['cut_off']} cut off, "
+          f"{counts['invalid']} invalid, {counts['failed_records']} failed "
+          f"(not saved), {counts['not_submitted_records']} not sent; "
+          f"spent at most ${counts['spent_upper_bound']:.2f}")
+
+
+def parse_batch_sizes(text: str) -> Tuple[int, ...]:
+    """``--calibrate-batch-sizes``: comma-separated positive integers.
+
+    Raises:
+        ValueError: For an empty list, a non-integer, or a value below 1.
+    """
+    sizes = []
+    for part in text.split(','):
+        part = part.strip()
+        if not part.isdigit() or int(part) < 1:
+            raise ValueError(
+                f'--calibrate-batch-sizes: {part!r} is not a positive '
+                f'integer (expected e.g. 64,128,256)')
+        sizes.append(int(part))
+    return tuple(sizes)
+
+
+def validate_backend_args(args: Any) -> None:
+    """Check the backend flags fit together.
+
+    ``--backend modal`` needs ``--gpu`` and, unless ``--dry-run``, a
+    positive ``--max-cost``; ``--gpus`` and ``--modal-batch-size`` must
+    be positive; ontology context is local-only.  Modal-only flags with
+    the local backend are refused rather than silently ignored.
+
+    Raises:
+        ValueError: Naming the offending flag.
+    """
+    calibrate = getattr(args, 'calibrate', False)
+    if args.backend == 'local':
+        if calibrate:
+            raise ValueError('--calibrate needs --backend modal')
+        if args.gpu is not None:
+            raise ValueError('--gpu needs --backend modal')
+        if args.max_cost is not None:
+            raise ValueError('--max-cost needs --backend modal')
+        return
+    if args.gpu is None and not args.dry_run:
+        raise ValueError('--backend modal needs --gpu (a --dry-run without '
+                         '--gpu compares every calibrated GPU)')
+    if calibrate:
+        if args.dry_run:
+            raise ValueError('--calibrate spends money; it cannot be '
+                             'combined with --dry-run')
+        if getattr(args, 'calibrate_records', 1) < 1:
+            raise ValueError('--calibrate-records must be at least 1')
+    if args.max_cost is None and not args.dry_run:
+        raise ValueError('--backend modal needs --max-cost (dollars) '
+                         'unless --dry-run')
+    if args.max_cost is not None and args.max_cost <= 0:
+        raise ValueError(f'--max-cost must be positive, got {args.max_cost}')
+    if args.gpus < 1:
+        raise ValueError(f'--gpus must be at least 1, got {args.gpus}')
+    if args.modal_batch_size is not None and args.modal_batch_size < 1:
+        raise ValueError('--modal-batch-size must be at least 1, got '
+                         f'{args.modal_batch_size}')
+    if args.use_ontology_context:
+        raise ValueError('--use-ontology-context is not supported with '
+                         '--backend modal')
+    from treatments_to_structured.modal_models import MODEL_ID
+    base_model = getattr(args, 'base_model', None)
+    if base_model and base_model != MODEL_ID:
+        raise ValueError(f'--backend modal serves {MODEL_ID} (prepared on '
+                         f'its Volume), not --base-model {base_model}')
+
+
+def _resolve_positive_int(
+    cli_value: Optional[int],
+    environ: Mapping[str, str],
+    env_name: str,
+) -> Optional[int]:
+    """CLI value, else integer ``environ[env_name]``, else None.
+
+    Raises:
+        ValueError: If the resolved value is not a positive integer.
+    """
+    value: Optional[int] = cli_value
+    if value is None:
+        raw = environ.get(env_name, '').strip()
+        if not raw:
+            return None
+        try:
+            value = int(raw)
+        except ValueError:
+            raise ValueError(
+                f"{env_name} must be an integer, got {raw!r}") from None
+    if value < 1:
+        raise ValueError(f"{env_name} must be at least 1, got {value}")
+    return value
+
+
 def main():
     """Main entry point for the taxa to JSON translation program."""
     # Parse command-line arguments
     parser = argparse.ArgumentParser(
         parents=[common_parser()],
-        description='Convert taxa descriptions to structured JSON using a fine-tuned Mistral model',
+        description=('Convert taxa descriptions to structured JSON using a '
+                     'fine-tuned Mistral model'),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Work Control Options (from env_config):
@@ -829,6 +1140,8 @@ Work Control Options (from env_config):
   --incremental              Save each record immediately (crash-resistant)
   --recompute-invalid        Only process records with invalid JSON
   --use-constrained-decoding Use Outlines for guaranteed valid JSON output
+  --max-description-tokens N Skip descriptions over N tokens (not saved)
+  --max-new-tokens N         Cap on tokens generated per description
 
 Environment Variables:
   DRY_RUN=1             Same as --dry-run
@@ -837,6 +1150,8 @@ Environment Variables:
   LIMIT=N               Same as --limit N
   DOC_IDS=id1,id2,...   Same as --doc-id
   INCREMENTAL=1         Same as --incremental
+  MAX_DESCRIPTION_TOKENS=N  Same as --max-description-tokens N
+  MAX_NEW_TOKENS=N      Same as --max-new-tokens N
   COUCHDB_URL           CouchDB URL (default: http://localhost:5984)
   COUCHDB_HOST          CouchDB host (default: 127.0.0.1:5984)
   COUCHDB_USER          CouchDB username (default: admin)
@@ -910,7 +1225,8 @@ Examples:
         type=str,
         default=os.environ.get('SKOL_BASE_MODEL'),
         metavar='MODEL_ID',
-        help='HuggingFace model ID (default: mistralai/Mistral-7B-Instruct-v0.3, or $SKOL_BASE_MODEL)'
+        help=('HuggingFace model ID (default: '
+              'mistralai/Mistral-7B-Instruct-v0.3, or $SKOL_BASE_MODEL)')
     )
 
     parser.add_argument(
@@ -929,15 +1245,11 @@ Examples:
         help=f'Number of descriptions per batch (default: {DEFAULT_BATCH_SIZE})'
     )
 
-
     parser.add_argument(
         '--no-validate',
         action='store_true',
         help='Skip JSON validation step'
     )
-
-
-
 
     parser.add_argument(
         '--recompute-invalid',
@@ -980,7 +1292,8 @@ Examples:
         type=str,
         default=None,
         metavar='PATH',
-        help='Directory containing pato.obo and fao.obo (default: $ONTOLOGY_DIR or /opt/skol/data/ontologies/)'
+        help=('Directory containing pato.obo and fao.obo (default: '
+              '$ONTOLOGY_DIR or /opt/skol/data/ontologies/)')
     )
 
     parser.add_argument(
@@ -1039,6 +1352,100 @@ Examples:
         help='Max consecutive subprocess restarts without a result before giving up (default: 3)'
     )
 
+    parser.add_argument(
+        '--max-description-tokens',
+        type=int,
+        default=None,
+        metavar='N',
+        help=('Skip descriptions longer than N tokens of the base model\'s '
+              'tokenizer; nothing is saved for them, so a later run with a '
+              'higher N picks them up (default: $MAX_DESCRIPTION_TOKENS or '
+              'no limit)')
+    )
+
+    from treatments_to_structured.modal_inference import GPU_PRICES
+
+    parser.add_argument(
+        '--backend',
+        choices=['local', 'modal'],
+        default='local',
+        help='Where to run the model: this machine\'s GPU, or Modal '
+             '(docs/modal_backend_design.md) (default: local)'
+    )
+
+    parser.add_argument(
+        '--gpu',
+        choices=sorted(GPU_PRICES),
+        default=None,
+        help='Modal GPU type (needs --backend modal)'
+    )
+
+    parser.add_argument(
+        '--gpus',
+        type=int,
+        default=1,
+        metavar='N',
+        help='Maximum Modal GPU containers at once (default: 1)'
+    )
+
+    parser.add_argument(
+        '--max-cost',
+        type=float,
+        default=None,
+        metavar='DOLLARS',
+        help='Stop sending work to Modal once this much may have been '
+             'spent (elapsed time x GPUs x price, an upper bound); '
+             'required with --backend modal unless --dry-run'
+    )
+
+    parser.add_argument(
+        '--modal-batch-size',
+        type=int,
+        default=None,
+        metavar='N',
+        help='Descriptions per Modal call (default: the calibrated best '
+             'for --gpu, else 64)'
+    )
+
+    parser.add_argument(
+        '--calibrate',
+        action='store_true',
+        help='Measure --gpu at --calibrate-batch-sizes on real records '
+             '(saved as usual) and record the speed for --dry-run '
+             'estimates; needs --backend modal and --max-cost'
+    )
+
+    parser.add_argument(
+        '--calibrate-records',
+        type=int,
+        default=256,
+        metavar='N',
+        help='Records per batch size when calibrating (default: 256)'
+    )
+
+    parser.add_argument(
+        '--calibrate-batch-sizes',
+        default='64,128,256',
+        metavar='LIST',
+        help='Comma-separated batch sizes to measure (default: 64,128,256)'
+    )
+
+    parser.add_argument(
+        '--calibration-file',
+        default=None,
+        metavar='PATH',
+        help='Calibration file to update (default: '
+             'treatments_to_structured/modal_calibration.json)'
+    )
+
+    parser.add_argument(
+        '--max-new-tokens',
+        type=int,
+        default=None,
+        metavar='N',
+        help=('Cap on tokens generated per description; output cut off '
+              'at the cap is saved as {} (default: $MAX_NEW_TOKENS or 1024)')
+    )
 
     args = parser.parse_args()
 
@@ -1074,6 +1481,15 @@ Examples:
     include_annotations = args.include_annotations
     timeout = args.timeout
     max_restarts = args.max_restarts
+    try:
+        calibrate_batch_sizes = parse_batch_sizes(args.calibrate_batch_sizes)
+        validate_backend_args(args)
+        max_description_tokens = resolve_max_description_tokens(
+            args.max_description_tokens, os.environ)
+        max_new_tokens = resolve_max_new_tokens(
+            args.max_new_tokens, os.environ)
+    except ValueError as e:
+        parser.error(str(e))
 
     # Validate schema depth parameters
     if schema_min_depth > schema_max_depth:
@@ -1113,6 +1529,17 @@ Examples:
             include_annotations=include_annotations,
             timeout=timeout,
             max_restarts=max_restarts,
+            max_description_tokens=max_description_tokens,
+            max_new_tokens=max_new_tokens,
+            backend=args.backend,
+            gpu=args.gpu,
+            gpus=args.gpus,
+            max_cost=args.max_cost,
+            modal_batch_size=args.modal_batch_size,
+            calibrate=args.calibrate,
+            calibrate_records=args.calibrate_records,
+            calibrate_batch_sizes=calibrate_batch_sizes,
+            calibration_file=args.calibration_file,
         )
     except KeyboardInterrupt:
         print("\n\n✗ Translation interrupted by user")

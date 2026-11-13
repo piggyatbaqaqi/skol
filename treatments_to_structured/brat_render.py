@@ -293,6 +293,7 @@ def _parse_brat_offsets(offsets_str: str) -> Tuple[int, int]:
     ends = [int(e) for _, e in segments]
     return min(starts), max(ends)
 
+
 # Brat's storage regex for entity types: '^[a-zA-Z0-9_-]*$'.
 # Anything else gets auto-mangled by brat (with a startup warning),
 # and the mangled form is what gets saved when the reviewer hits
@@ -451,14 +452,15 @@ def parse_brat_ann(
             field_start, field_end, ext.source_spans,
         )
 
-        annotations.append({
+        annotation = {
             'feature_label': feature_label,
             'field': field,
             'start': field_start,
             'end': field_end,
             'source_text': source_text,
             'source_spans': source_spans,
-        })
+        }
+        annotations.append(annotation)
     return annotations
 
 

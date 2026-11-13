@@ -90,6 +90,45 @@ pass once every consumer is verified on the new names.
 | **Configuration** | | | |
 | `skol_experiments` | 11 | 0.4 MB | Experiment configuration documents — wires together ingest/training/treatments/annotations DBs and Redis keys per experiment. See "Experiments" below. |
 
+## Where span offsets point (read this before resolving a span)
+
+Every `*_spans` entry on a `treatments_prose` document
+(`description_spans`, `nomenclature_spans`, …) carries `start_char` /
+`end_char` / `start_line` / `end_line`.  **Those offsets are measured
+against the treatment's `attachment_name` — normally
+`article.txt.ann`, the YEDDA-annotated file — inside the treatment's
+`annotations_db`.**
+
+| field on the treatment | value for production_v4 | holds |
+|---|---|---|
+| `annotations_db` | `skol_exp_production_v4_01_00_ann_combined` | **`article.txt.ann` — the file the offsets index** |
+| `attachment_name` | `article.txt.ann` | |
+| `ingest.db_name` | `skol_dev` | `article.txt`, `article.pdf`, `article.page-headers.json`, `article.spans.v4.json` — **not** the annotated file |
+
+Two traps, both hit in practice:
+
+* **`ingest.db_name` reads as authoritative and is not.**  It names
+  the raw-input database.  Resolving offsets against its
+  `article.txt` succeeds and returns *plausible prose from elsewhere
+  in the document* — `article.txt.ann` runs about 3.7 % longer
+  because of the `[@…#Tag*]` markup, and the excess accumulates — so
+  the mistake is silent.  A false "86 % of spans are mislocated"
+  finding was built on exactly this; see §16 of
+  `docs/data_quality_production_v4_model.md`.
+* **The unversioned sibling is nearly empty.**
+  `skol_exp_production_v4_ann_combined` has 1,826 docs;
+  `skol_exp_production_v4_01_00_ann_combined` has 20,928.  Checking
+  the former and concluding the attachment is missing repeats the
+  first trap.
+
+**Do not assemble attachment URLs by hand.**  Use
+[`span_resolver.resolve_span()`](../span_resolver.py), which reads
+`annotations_db` + `attachment_name`, refuses to fall back to
+`ingest.db_name`, and verifies the span's `head` fingerprint so a
+wrong resolution raises instead of returning something believable.
+`bin/verify_spans` samples the corpus and checks the same thing;
+run it after any re-extraction.
+
 ## Experiments
 
 `skol_experiments` is the canonical wiring diagram. Each experiment document
@@ -176,6 +215,33 @@ to two sibling DBs per experiment:
   Deleted annotations (rejected by the reviewer) are simply absent
   from the hand DB.  Naming-convention fallback when unset:
   `skol_exp_<experiment>_02_55_features_hand`.
+Every annotation DB above may carry **`display_label`**: the label as
+it was written before `brat_render.brat_safe_type` replaced everything
+outside `[A-Za-z0-9_-]` with an underscore for brat's storage regex.
+`feature_label` stays the identity and the wire form; `display_label`
+is the form fit to show a reader — `Schäffer's reaction` where the
+identity says `Sch ffer s reaction`, `Conidium length/width ratio`
+where it says `Conidium length width ratio`.  Captured at parse time by
+`llm_annotate`, carried through review by `brat_ingest`, and
+backfilled for older annotations from their own spans by
+`fixes/backfill_display_labels.py`.  Absent when sanitizing changed
+nothing, which is the overwhelming majority.
+
+- **`features_canonical`** — one doc per *canonical* annotation,
+  derived from `features_candidate` by `bin/build_canonical_labels`.
+  Same `_id` scheme, so it joins to the raw DB.  Carries the
+  top-level `feature_label`, an `attribute_path` into the ragged
+  attribute tree (`['Ascomata', 'height']`), and the named dimensions
+  taken out of the label string: `medium` (a list — `Colony on OA and
+  PCA` is one observation on two media), `condition` (`in culture` /
+  `in vitro` / `in vivo` / `on host`), and `presence` (`absent` when
+  the span says the structure was not found).  Provenance:
+  `raw_label`, `source_db`, and `transforms` naming which rules fired.
+  **Derived, never mutating** — the candidate DB keeps every label as
+  the annotator emitted it, so the two are diffable.  Naming-convention
+  fallback when unset:
+  `skol_exp_<experiment>_02_57_features_canonical`.  Rules and guards
+  in `treatments_to_structured/canonical_annotation.py`.
 
 The status DB is queryable: `partial` treatments are the offline-
 recovery script's input, `error` treatments are the retry queue,
@@ -184,9 +250,25 @@ the discussion in `docs/data_quality_production_v4_model.md` and
 the `llm_annotate_features --force` / `--skip-existing` flags for
 the operator controls.
 
-| Experiment | features_candidate | features_status | features_hand |
-|---|---|---|---|
-| `production_v4` | `skol_exp_production_v4_02_50_features_candidate` | _(naming-convention fallback)_ | _(naming-convention fallback)_ |
+| Experiment | features_candidate | features_status | features_hand | features_canonical |
+|---|---|---|---|---|
+| `production_v4` | `skol_exp_production_v4_02_50_features_candidate` | _(naming-convention fallback)_ | _(naming-convention fallback)_ | `skol_exp_production_v4_02_57_features_canonical` |
+
+### Treatment quality verdicts (`databases.treatment_quality`)
+
+- **`treatment_quality`** — one doc per prose treatment, `_id` = the
+  treatment's `_id`, written by `bin/assess_treatments` (pipeline step
+  `assess_treatments`, right after `extract_treatments`).  Shape:
+  `{clean, flags, usable_text, gn_evaluated, checks_version,
+  checked_at}`.  `flags` is the detector suite's `predicted_issues`
+  (`triage_signals` + `merge_metric`) split on `|`, values kept.
+  `clean` = no flags AND usable text AND the gnfinder check ran; it
+  means no *known* pathology, not perfect.  `checks_version` hashes
+  the detector sources, so adding a detector makes old verdicts stale
+  and the next run reassesses them.  Convention:
+  `skol_exp_<experiment>_02_70_treatment_quality`; no dev default.
+  `manage_experiment create` writes it and a bare `update` backfills
+  it.
 
 ## Lineage graph
 

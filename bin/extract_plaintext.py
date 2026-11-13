@@ -39,6 +39,7 @@ from ingestors.extract_plaintext import (
     plaintext_from_jats,
     plaintext_from_pdf,
 )
+from ingestors.xml_formats import is_jats_family
 
 # Source priority for --source auto (highest to lowest).
 _AUTO_SOURCES = ["efetch", "pdf", "jats"]
@@ -95,7 +96,7 @@ def _extract_from_source(
             return None
 
     if source == "jats":
-        if not (doc.get("xml_available") and doc.get("xml_format") == "jats"):
+        if not (doc.get("xml_available") and is_jats_family(doc.get("xml_format"))):
             if verbosity >= 2:
                 print(f"  {doc_id}: no JATS XML", file=sys.stderr)
             return None

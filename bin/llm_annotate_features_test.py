@@ -25,7 +25,11 @@ from llm_annotate_features import (  # type: ignore[import]  # noqa: E402
     estimate_tokens,
     filter_already_annotated,
     load_seed,
+    OUTPUT_TOKEN_RATIO,
+    iter_treatment_ids,
     read_treatment_ids,
+    resolve_id_filter,
+    resolve_treatment_input,
     resolve_candidate_db_name,
     resolve_status_db_name,
 )
@@ -65,6 +69,59 @@ class TestLoadSeed:
     def test_missing_seed_raises_filenotfound(self) -> None:
         with pytest.raises(FileNotFoundError):
             load_seed('this_kingdom_does_not_exist_anywhere')
+
+
+def _canonicalization() -> Dict[str, str]:
+    """The hand-maintained drift map, read straight from docs/."""
+    path = (
+        Path(__file__).resolve().parent.parent
+        / 'docs' / 'feature_label_canonicalization.json'
+    )
+    with path.open() as f:
+        return {
+            k: v for k, v in json.load(f).items()
+            if not k.startswith('_')
+        }
+
+
+class TestSeedCanonicalVocabulary:
+    """The seed is what teaches Claude which label to reach for, so a
+    seed label the canonicalization map immediately rewrites would be
+    self-defeating — and seed *prose* teaches vocabulary just as the
+    labels do.  'Sporocarp cap' in the Pileus description, with no
+    Sporocarp entry to anchor it, is why the corpus ended up split
+    10/8 between Sporophore and Sporocarp."""
+
+    def test_no_seed_label_is_rewritten_by_canonicalization(self) -> None:
+        """Holds today; pinned so a future seed addition can't quietly
+        teach a label we then rewrite."""
+        canon = _canonicalization()
+        names = {e['name'] for e in load_seed('fungi')['examples']}
+        overlap = names & set(canon)
+        assert not overlap, sorted(overlap)
+
+    def test_seed_has_a_sporophore_entry(self) -> None:
+        names = {e['name'] for e in load_seed('fungi')['examples']}
+        assert 'Sporophore' in names
+
+    def test_sporophore_entry_names_the_clade_specific_forms(self) -> None:
+        """Per the 2026-08-17 decision: use the generic only when the
+        treatment is generic; preserve whichever clade-specific term
+        the treatment itself uses.  The entry has to say so, or the
+        annotator will generalise."""
+        entry = next(
+            e for e in load_seed('fungi')['examples']
+            if e['name'] == 'Sporophore'
+        )
+        for term in ('Basidiomata', 'Ascomata', 'Conidiomata'):
+            assert term in entry['description'], term
+
+    def test_seed_prose_uses_the_canonical_generic(self) -> None:
+        seed = load_seed('fungi')
+        prose = seed['description'] + ' '.join(
+            e['description'] for e in seed['examples']
+        )
+        assert 'porocarp' not in prose, 'seed prose still says Sporocarp'
 
 
 # ---------------------------------------------------------------------------
@@ -233,7 +290,9 @@ class _FakeStatusDb:
     """Stand-in for the status DB.  Keyed by treatment_id; each
     value is a dict with at least a 'status' key."""
 
-    def __init__(self, docs: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
+    def __init__(
+        self, docs: Optional[Dict[str, Dict[str, Any]]] = None,
+    ) -> None:
         self.docs = docs or {}
 
     def __getitem__(self, doc_id: str) -> Dict[str, Any]:
@@ -356,7 +415,9 @@ class TestEstimateTokens:
         assert stats['total_input_tokens'] == 1000
         # Output estimate is 1/2 of input — calibrated 2026-06-29
         # from measured 47.12% ratio in the live 6-treatment sample.
-        assert stats['est_output_tokens'] == 500
+        # Against the constant, not a literal: re-calibrating the
+        # ratio should not require editing this test again.
+        assert stats['est_output_tokens'] == int(1000 * OUTPUT_TOKEN_RATIO)
 
     def test_three_prompts_sum_tokens(self) -> None:
         client = _make_mock_count_tokens_client(500)
@@ -366,28 +427,32 @@ class TestEstimateTokens:
             'claude-opus-4-7',
         )
         assert stats['total_input_tokens'] == 1500
-        assert stats['est_output_tokens'] == 750
+        assert stats['est_output_tokens'] == int(1500 * OUTPUT_TOKEN_RATIO)
 
     def test_cost_calculated_from_pricing_table(self) -> None:
         client = _make_mock_count_tokens_client(1_000_000)
         stats = estimate_tokens(
             client, [('a', 'p')], 'claude-opus-4-7',
         )
-        # 1M input tokens × $15.00/1M = $15.00 input cost
-        # 500k output tokens × $75.00/1M = $37.50 output cost
-        assert stats['est_input_cost_usd'] == 15.00
-        assert stats['est_output_cost_usd'] == 37.50
-        assert stats['est_total_cost_usd'] == 52.50
+        # Opus-tier is $5.00 / $25.00 per MTok, not $15 / $75.
+        # 1M input tokens × $5.00/1M = $5.00 input cost
+        # 500k output tokens × $25.00/1M = $12.50 output cost
+        assert stats['est_input_cost_usd'] == 5.00
+        assert stats['est_output_cost_usd'] == pytest.approx(
+            1_000_000 * OUTPUT_TOKEN_RATIO * 25.00 / 1_000_000)
+        assert stats['est_total_cost_usd'] == pytest.approx(
+            5.00 + 1_000_000 * OUTPUT_TOKEN_RATIO * 25.00 / 1_000_000)
 
-    def test_unknown_model_uses_sonnet_pricing(self) -> None:
-        """Defensive fallback so a typo in --llm-model doesn't crash
-        the estimate; falls back to opus-grade pricing as a
-        conservative upper bound (better to over-estimate)."""
+    def test_unknown_model_raises_rather_than_guessing(self) -> None:
+        """A cost estimate is the number an operator commits budget
+        on, so an unpriced model must stop the run rather than quote
+        a guess.  Guessing is how the $15/$75 rows survived: the
+        wrong number looked like a real one."""
         client = _make_mock_count_tokens_client(1_000_000)
-        stats = estimate_tokens(
-            client, [('a', 'p')], 'claude-future-99-99',
-        )
-        assert stats['est_total_cost_usd'] > 0
+        with pytest.raises(ValueError):
+            estimate_tokens(
+                client, [('a', 'p')], 'claude-future-99-99',
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -773,3 +838,246 @@ class TestAnnotateOneTreatment:
         assert result.metrics['output_tokens'] == 1
         # stop_reason captured in metrics too.
         assert result.metrics.get('stop_reason') == 'end_turn'
+
+
+# ---------------------------------------------------------------------------
+# iter_treatment_ids — the streaming half of read_treatment_ids
+# ---------------------------------------------------------------------------
+
+
+class _RecordingStream:
+    """Stream that permits ONLY ``readline``.
+
+    ``for line in sys.stdin`` block-buffers when stdin is a pipe, so an
+    id pasted into a live session would sit unprocessed until the
+    buffer filled.  This fake makes that mistake fail loudly: ``read``
+    and ``__iter__`` raise, and ``readline`` calls are counted so a
+    test can assert the generator is lazy.
+    """
+
+    def __init__(self, lines: List[str]) -> None:
+        self._lines = list(lines)
+        self.readline_calls = 0
+
+    def readline(self) -> str:
+        self.readline_calls += 1
+        return self._lines.pop(0) if self._lines else ''
+
+    def read(self, *_a: Any, **_kw: Any) -> str:
+        raise AssertionError('read() would block on a pipe; use readline()')
+
+    def __iter__(self) -> Any:
+        raise AssertionError('iteration block-buffers; use readline()')
+
+
+class TestIterTreatmentIds:
+    """Lazy, line-at-a-time, and never reads ahead."""
+
+    def test_yields_first_id_after_a_single_readline(self) -> None:
+        """The property the whole streaming mode depends on."""
+        stream = _RecordingStream(['taxon_a\n', 'taxon_b\n'])
+        gen = iter_treatment_ids(stream)
+        assert next(gen) == 'taxon_a'
+        assert stream.readline_calls == 1
+
+    def test_strips_and_skips_blank_lines(self) -> None:
+        stream = _RecordingStream(['  taxon_a  \n', '\n', '   \n',
+                                   'taxon_b\n'])
+        assert list(iter_treatment_ids(stream)) == ['taxon_a', 'taxon_b']
+
+    def test_empty_stream_yields_nothing(self) -> None:
+        assert list(iter_treatment_ids(_RecordingStream([]))) == []
+
+    def test_stops_at_eof_not_on_a_blank_line(self) -> None:
+        """A blank line is skipped; only '' (EOF) terminates."""
+        stream = _RecordingStream(['taxon_a\n', '\n', 'taxon_b\n'])
+        assert list(iter_treatment_ids(stream)) == ['taxon_a', 'taxon_b']
+
+
+class TestReadTreatmentIdsStillBatches:
+    """The batch contract must survive the refactor."""
+
+    def test_reads_every_line_to_eof(self) -> None:
+        stream = io.StringIO('taxon_a\ntaxon_b\ntaxon_c\n')
+        assert read_treatment_ids(
+            None, stream, stdin_isatty=False,
+        ) == ['taxon_a', 'taxon_b', 'taxon_c']
+
+    def test_doc_ids_still_win_over_stdin(self) -> None:
+        stream = io.StringIO('taxon_from_stdin\n')
+        assert read_treatment_ids(
+            ['taxon_from_flag'], stream, stdin_isatty=False,
+        ) == ['taxon_from_flag']
+
+    def test_empty_stdin_still_raises(self) -> None:
+        with pytest.raises(ValueError):
+            read_treatment_ids(None, io.StringIO(''), stdin_isatty=False)
+
+
+class TestResolveIdFilter:
+    """Optional filter: '-' means stdin, absent means no filter."""
+
+    def test_no_doc_ids_does_not_read_stdin(self) -> None:
+        """The cron regression, and the important test in this file.
+
+        cron gives a non-TTY /dev/null stdin.  A tool that read stdin
+        whenever it was not a TTY would consume nothing, filter to
+        nothing, and process nothing — silently breaking every
+        scheduled invocation while exiting 0.
+        """
+        stream = _RecordingStream(['taxon_should_not_be_read\n'])
+        assert resolve_id_filter(
+            None, stream, stdin_isatty=False,
+        ) is None
+        assert stream.readline_calls == 0
+
+    def test_empty_list_also_means_no_filter(self) -> None:
+        stream = _RecordingStream(['taxon_x\n'])
+        assert resolve_id_filter([], stream, stdin_isatty=False) is None
+        assert stream.readline_calls == 0
+
+    def test_sentinel_reads_stdin(self) -> None:
+        assert resolve_id_filter(
+            ['-'], io.StringIO('taxon_a\ntaxon_b\n'), stdin_isatty=False,
+        ) == ['taxon_a', 'taxon_b']
+
+    def test_literal_ids_pass_through(self) -> None:
+        stream = _RecordingStream(['taxon_x\n'])
+        assert resolve_id_filter(
+            ['taxon_a', 'taxon_b'], stream, stdin_isatty=False,
+        ) == ['taxon_a', 'taxon_b']
+        assert stream.readline_calls == 0
+
+    def test_sentinel_with_empty_stdin_raises(self) -> None:
+        """Asking for stdin and getting nothing is an operator error."""
+        with pytest.raises(ValueError):
+            resolve_id_filter(['-'], io.StringIO(''), stdin_isatty=False)
+
+
+# ---------------------------------------------------------------------------
+# T0e — round-file input and provenance resolution
+#
+# The three input paths must agree on one thing: a doc is stamped with
+# a round only when the round is actually known.  Guessing is what this
+# work exists to stop.
+# ---------------------------------------------------------------------------
+
+
+class TestResolveTreatmentInput:
+    """``--round-file`` is the only input path that carries provenance.
+
+    ``--doc-id`` and stdin are ad-hoc by nature — a shell loop, a
+    re-run of failures, a single canary — so they yield ids and no
+    identity.  That is the honest answer; inventing a round for them
+    would put unverifiable provenance into the database, which is
+    worse than none.
+    """
+
+    @staticmethod
+    def _round_file(tmp_path: Path, name: str) -> Path:
+        p = tmp_path / name
+        p.write_text('taxon_a\ntaxon_b\n', encoding='utf-8')
+        return p
+
+    def test_round_file_supplies_ids_and_identity(
+        self, tmp_path: Path,
+    ) -> None:
+        p = self._round_file(tmp_path, 'production_v4_round6.txt')
+        ids, ident = resolve_treatment_input(
+            None, str(p), io.StringIO(), stdin_isatty=True,
+        )
+        assert ids == ['taxon_a', 'taxon_b']
+        assert ident is not None and ident.round == 6
+
+    def test_doc_id_yields_no_identity(self) -> None:
+        ids, ident = resolve_treatment_input(
+            ['taxon_a'], None, io.StringIO(), stdin_isatty=True,
+        )
+        assert ids == ['taxon_a']
+        assert ident is None
+
+    def test_stdin_yields_no_identity(self) -> None:
+        """The cron regression.
+
+        debian/skol.cron pipes ids with no round file and must keep
+        working unchanged — including producing docs with no round
+        field at all.
+        """
+        ids, ident = resolve_treatment_input(
+            None, None, io.StringIO('taxon_a\n'), stdin_isatty=False,
+        )
+        assert ids == ['taxon_a']
+        assert ident is None
+
+    def test_round_file_with_doc_id_is_an_error(
+        self, tmp_path: Path,
+    ) -> None:
+        """Ids from one source, round from another, is a lie.
+
+        The tempting reading — "--doc-id narrows the round file" — is
+        exactly the case that would stamp round 6 onto treatments that
+        were never in round 6's draw.
+        """
+        p = self._round_file(tmp_path, 'production_v4_round6.txt')
+        with pytest.raises(ValueError):
+            resolve_treatment_input(
+                ['taxon_a'], str(p), io.StringIO(),
+                stdin_isatty=True,
+            )
+
+    def test_round_file_wins_over_a_non_tty_stdin(
+        self, tmp_path: Path,
+    ) -> None:
+        """Stdin is consulted only when no explicit source is given.
+
+        A non-TTY stdin is the normal state under cron and under
+        ``< /dev/null``; it must not compete with an explicit
+        ``--round-file``.
+        """
+        p = self._round_file(tmp_path, 'production_v4_round6.txt')
+        ids, ident = resolve_treatment_input(
+            None, str(p), io.StringIO('taxon_zzz\n'),
+            stdin_isatty=False,
+        )
+        assert ids == ['taxon_a', 'taxon_b']
+        assert ident is not None and ident.round == 6
+
+
+class TestOutputTokenRatio:
+    """The estimator's output guess, calibrated against a real run.
+
+    It assumed **50 %** of input (`total_input // 2`).  Round 5
+    measured 2 220 583 input against 626 460 output -- **28.2 %** -- so
+    the estimate ran 1.77x high and turned a $27 run into a $39
+    decision.  `count_tokens` gets the *input* exactly right; only this
+    ratio was wrong.
+    """
+
+    def test_the_ratio_is_the_measured_one(self) -> None:
+        assert 0.27 <= OUTPUT_TOKEN_RATIO <= 0.29
+
+    def test_estimate_uses_the_constant(self) -> None:
+        """Not a literal: re-calibrating after the next round should be
+        one edit, and the notebook's metrics cell prints the number to
+        compare against.
+        """
+        client = MagicMock()
+        client.messages.count_tokens.return_value = MagicMock(
+            input_tokens=1000,
+        )
+        stats = estimate_tokens(client, [('t', 'prompt')], 'claude-opus-4-7')
+        assert stats['total_input_tokens'] == 1000
+        assert stats['est_output_tokens'] == int(1000 * OUTPUT_TOKEN_RATIO)
+
+    def test_cost_follows_the_estimate(self) -> None:
+        """Round 5's real invoice was $26.76 against $38.86 priced; the
+        corrected ratio should land an equivalent estimate close to
+        actual rather than half again over.
+        """
+        client = MagicMock()
+        client.messages.count_tokens.return_value = MagicMock(
+            input_tokens=2_220_583,
+        )
+        stats = estimate_tokens(client, [('t', 'p')], 'claude-opus-4-7')
+        # $5/1M in, $25/1M out
+        assert 26.0 <= stats['est_total_cost_usd'] <= 28.5

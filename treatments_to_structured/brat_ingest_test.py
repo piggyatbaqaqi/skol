@@ -1,12 +1,12 @@
 """Tests for treatments_to_structured.brat_ingest."""
 
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import pytest
 
 from treatments_to_structured.brat_ingest import (
+    round_fields_for_treatment,
     AnnotationKey,
-    DiffResult,
     annotation_key,
     diff_annotations,
     make_reviewed_doc,
@@ -296,10 +296,9 @@ class TestMakeReviewedDoc:
         produce new source_text."""
         reviewed_ann = _ann('Pileus', 48, 280)
         reviewed_ann['source_text'] = 'Pileus ... extended.'
-        candidate = _ann('Pileus', 48, 253, extras={
-            'source_text': 'Pileus ... original.',
-            'model': 'claude-opus-4-7',
-        })
+        # The candidate this reviewed annotation replaced read
+        # 'Pileus ... original.' -- the contrast the assertion below
+        # is about.
         doc = make_reviewed_doc(
             reviewed_ann, treatment_id='taxon_abc',
             doc_id='d', reviewer='r', reviewed_at='t',
@@ -354,3 +353,217 @@ class TestTreatmentIdFromAnnFilename:
         with pytest.raises(ValueError) as exc:
             treatment_id_from_ann_filename('taxon_abc.txt')
         assert '.ann' in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# Nested spans — characterisation test, see the memo §0
+# ---------------------------------------------------------------------------
+
+
+class TestNestedSpansSurviveTheDiff:
+    """One annotation wholly inside another must round-trip.
+
+    brat permits nesting, Claude produces it, and it is genuinely
+    correct morphology: in ``taxon_cdcba8db`` a `Subiculum` span
+    [153:273] sits inside an `Ascomata` span [21:274], because the
+    subiculum is described within the ascomata sentence.
+
+    It works today only because :func:`annotation_key` is
+    ``(label, field, start, end)`` — nesting never collides.  Nothing
+    asserted that, and it was the ONLY nested pair in the corpus when
+    this test was written (1 of 1 588 candidate annotations), so the
+    path had never been exercised.  These tests pin the behaviour
+    before some later overlap-resolution step quietly drops the inner
+    span.
+    """
+
+    def _pair(self) -> List[Dict[str, Any]]:
+        return [_ann('Ascomata', 21, 274), _ann('Subiculum', 153, 273)]
+
+    def test_nested_spans_have_distinct_keys(self) -> None:
+        outer, inner = self._pair()
+        assert annotation_key(outer) != annotation_key(inner)
+
+    def test_both_are_kept_when_both_were_candidates(self) -> None:
+        pair = self._pair()
+        result = diff_annotations(pair, pair)
+        assert len(result.kept) == 2
+        assert result.added == [] and result.deleted == []
+
+    def test_the_inner_span_can_be_added_alone(self) -> None:
+        """The reviewer adding a nested span must not disturb the outer."""
+        outer, inner = self._pair()
+        result = diff_annotations([outer, inner], [outer])
+        assert [a['feature_label'] for a in result.added] == ['Subiculum']
+        assert [a['feature_label'] for a in result.kept] == ['Ascomata']
+
+    def test_the_inner_span_can_be_deleted_alone(self) -> None:
+        outer, inner = self._pair()
+        result = diff_annotations([outer], [outer, inner])
+        assert [a['feature_label'] for a in result.deleted] == ['Subiculum']
+        assert [a['feature_label'] for a in result.kept] == ['Ascomata']
+
+    def test_identical_ranges_with_different_labels_both_survive(self) -> None:
+        """The limiting case: co-extensive spans, not merely nested."""
+        a, b = _ann('Ascomata', 21, 274), _ann('Subiculum', 21, 274)
+        result = diff_annotations([a, b], [a, b])
+        assert len(result.kept) == 2
+
+
+class TestRoundStamping:
+    """`features_hand` carried no `round` field on any of its 2 244
+    docs (measured 2026-09-01), so T0e's round stamping reached the
+    candidate side only.  The T5 statistics had to join through the
+    round *file* instead, and the DB-side round query T0e exists to
+    enable does not work.
+    """
+
+    def test_kept_inherits_the_round_from_its_candidate(self):
+        ann = {'feature_label': 'Pileus', 'field': 'description',
+               'start': 10, 'end': 20}
+        cand = {'model': 'claude-opus-4-7', 'created_at': 'T0',
+                'round': 5, 'round_file': 'production_v4_round5',
+                'round_provenance': 'selector'}
+        got = make_reviewed_doc(
+            ann, treatment_id='t', doc_id='d', reviewer='r',
+            reviewed_at='T1', action='kept', candidate_match=cand)
+        assert got['round'] == 5
+        assert got['round_file'] == 'production_v4_round5'
+        assert got['round_provenance'] == 'selector'
+
+    def test_added_is_stamped_from_the_treatment_not_the_annotation(self):
+        """An `added` annotation has no candidate to inherit from --
+        that is what makes it an addition.  But it belongs to a
+        treatment that *was* drawn in a round, so the caller supplies
+        the round explicitly.  Without this, additions would be the
+        only unstamped docs, and additions are exactly what the recall
+        distribution is computed from.
+        """
+        ann = {'feature_label': 'Stipe', 'field': 'description',
+               'start': 30, 'end': 40}
+        got = make_reviewed_doc(
+            ann, treatment_id='t', doc_id='d', reviewer='r',
+            reviewed_at='T1', action='added', candidate_match=None,
+            round_fields={'round': 5, 'round_file': 'production_v4_round5',
+                          'round_provenance': 'selector'})
+        assert got['round'] == 5
+
+    def test_explicit_round_fields_win_over_the_candidate(self):
+        """The caller knows the treatment's round; a candidate doc
+        may be stale if the treatment was re-annotated.
+        """
+        ann = {'feature_label': 'Pileus', 'field': 'description',
+               'start': 10, 'end': 20}
+        got = make_reviewed_doc(
+            ann, treatment_id='t', doc_id='d', reviewer='r',
+            reviewed_at='T1', action='kept',
+            candidate_match={'round': 2, 'round_file': 'old'},
+            round_fields={'round': 5, 'round_file': 'production_v4_round5'})
+        assert got['round'] == 5
+        assert got['round_file'] == 'production_v4_round5'
+
+    def test_no_round_information_writes_no_round_keys(self):
+        """Absent, not null.  A `round: None` would satisfy a
+        `doc.get('round')` check and silently re-create the problem
+        this fixes, and it would break `round_fields_for_treatment`'s
+        max().
+        """
+        ann = {'feature_label': 'Pileus', 'field': 'description',
+               'start': 10, 'end': 20}
+        got = make_reviewed_doc(
+            ann, treatment_id='t', doc_id='d', reviewer='r',
+            reviewed_at='T1', action='added', candidate_match=None)
+        assert 'round' not in got
+        assert 'round_file' not in got
+
+    def test_existing_provenance_still_flows_through(self):
+        """Regression guard: the bootstrap model and timestamp must
+        keep coming from the candidate.
+        """
+        ann = {'feature_label': 'Pileus', 'field': 'description',
+               'start': 10, 'end': 20}
+        got = make_reviewed_doc(
+            ann, treatment_id='t', doc_id='d', reviewer='r',
+            reviewed_at='T1', action='kept',
+            candidate_match={'model': 'm', 'created_at': 'T0'})
+        assert got['model'] == 'm' and got['created_at'] == 'T0'
+
+
+class TestRoundFieldsForTreatment:
+    def test_reads_the_round_off_any_candidate(self):
+        got = round_fields_for_treatment([
+            {'round': 5, 'round_file': 'f', 'round_provenance': 'selector'}])
+        assert got == {'round': 5, 'round_file': 'f',
+                       'round_provenance': 'selector'}
+
+    def test_disagreement_takes_the_highest_round(self):
+        """A treatment re-annotated in a later round has its candidate
+        docs rewritten in place, so a mixture means partial
+        re-annotation.  The review being ingested is of the current
+        state, so the latest round is the honest stamp.
+        """
+        got = round_fields_for_treatment([
+            {'round': 2, 'round_file': 'old'},
+            {'round': 5, 'round_file': 'new'},
+        ])
+        assert got['round'] == 5 and got['round_file'] == 'new'
+
+    def test_no_candidates_or_no_rounds_gives_empty(self):
+        assert round_fields_for_treatment([]) == {}
+        assert round_fields_for_treatment([{'model': 'm'}]) == {}
+
+
+class TestNoContextOnTheReviewedDoc:
+    """`context` is retired; make_reviewed_doc carried and derived it
+    and no longer does."""
+
+    def test_no_context_is_carried(self) -> None:
+        doc = make_reviewed_doc(
+            _ann('Colony on MEA', 0, 30, extras={'context': 'MEA'}),
+            treatment_id='taxon_abc', doc_id='d', reviewer='r',
+            reviewed_at='t', action='added',
+        )
+        assert 'context' not in doc
+
+    def test_no_context_is_derived(self) -> None:
+        doc = make_reviewed_doc(
+            _ann('Colony on MEA', 0, 30), treatment_id='taxon_abc',
+            doc_id='d', reviewer='r', reviewed_at='t', action='added',
+        )
+        assert 'context' not in doc
+
+
+class TestDisplayLabelSurvivesReview:
+    """brat carries only the entity type, so a reviewed annotation
+    cannot bring its display form back through the .ann file.  The
+    candidate doc is the only witness, which is exactly the role
+    `model` and `created_at` already play for a kept annotation."""
+
+    def test_a_kept_annotation_inherits_the_display_form(self) -> None:
+        candidate = _ann('Sch ffer s reaction', 0, 30, extras={
+            'display_label': 'Schäffer’s reaction',
+            'model': 'claude-opus-4-7',
+        })
+        doc = make_reviewed_doc(
+            _ann('Sch ffer s reaction', 0, 30), treatment_id='taxon_abc',
+            doc_id='d', reviewer='r', reviewed_at='t', action='kept',
+            candidate_match=candidate,
+        )
+        assert doc['display_label'] == 'Schäffer’s reaction'
+
+    def test_an_annotation_that_carries_its_own_wins(self) -> None:
+        doc = make_reviewed_doc(
+            _ann('Sch ffer s reaction', 0, 30,
+                 extras={'display_label': 'Schäffer’s reaction'}),
+            treatment_id='taxon_abc', doc_id='d', reviewer='r',
+            reviewed_at='t', action='added',
+        )
+        assert doc['display_label'] == 'Schäffer’s reaction'
+
+
+class TestNoDisplayFormMeansNoKey:
+    def test_no_display_form_anywhere_omits_the_key(self) -> None:
+        doc = make_reviewed_doc(
+            _ann('Pileus', 48, 253), treatment_id='taxon_abc',
+            doc_id='d', reviewer='r', reviewed_at='t', action='added')
+        assert 'display_label' not in doc

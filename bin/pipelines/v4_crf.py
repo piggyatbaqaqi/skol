@@ -69,6 +69,11 @@ PIPELINE = (
         args=('--experiment', '{experiment}', '--skip-existing'),
     ),
     PipelineStep(
+        name='assess_treatments',
+        script='assess_treatments',
+        args=('--experiment', '{experiment}'),
+    ),
+    PipelineStep(
         name='embed',
         script='embed_treatments',
         args=(
@@ -84,6 +89,11 @@ PIPELINE = (
             '--incremental', '--skip-existing',
             '--use-constrained-decoding', '--graceful-degradation',
             '--timeout', '1200',
+            # 4800 description tokens + the 406-token prompt + ~3k of
+            # output fits an 8k context; drops ~1.4 % of production_v4_1.
+            '--max-description-tokens', '4800',
+            # production_v4 output: median 426 tokens, p99 2659.
+            '--max-new-tokens', '3072',
         ),
     ),
     PipelineStep(

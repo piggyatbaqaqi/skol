@@ -22,7 +22,10 @@ Constrained Decoding Support:
 import json
 import multiprocessing as mp
 import os
-from typing import Optional, Dict, Any, List
+import time
+from typing import (
+    Any, Callable, Dict, List, Literal, Optional, Tuple, cast, overload,
+)
 
 import torch
 from transformers import (
@@ -34,8 +37,6 @@ from peft import PeftModel
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.functions import udf, col
 from pyspark.sql.types import StringType
-
-from treatment import get_ingest_field
 
 
 def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
@@ -77,7 +78,7 @@ def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
                 if depth == 0:
                     candidate = text[start:i + 1]
                     try:
-                        return json.loads(candidate)
+                        return cast(Dict[str, Any], json.loads(candidate))
                     except json.JSONDecodeError:
                         break  # malformed; try next '{'
         # Either unbalanced (truncated) or malformed; advance to next '{'
@@ -202,6 +203,100 @@ def _chunk_budget_chars(max_length: int) -> int:
     return max(1000, int((max_length - 768) * 3.0))
 
 
+TokenCounter = Callable[[List[str]], List[int]]
+
+
+def make_token_counter(tokenizer: Any) -> TokenCounter:
+    """Return a callable that counts the tokens in each of a list of texts.
+
+    Counts with ``add_special_tokens=False`` so the number is the
+    description's own cost, not the BOS/EOS framing.  The whole list is
+    tokenized in one call: batching keeps the 80k-description corpus at
+    a few seconds.
+    """
+    def count_tokens(texts: List[str]) -> List[int]:
+        if not texts:
+            return []
+        encoded = tokenizer(list(texts), add_special_tokens=False)
+        return [len(ids) for ids in encoded['input_ids']]
+
+    return count_tokens
+
+
+def partition_untranslatable_descriptions(
+    items: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """Split description items into translatable and untranslatable.
+
+    A description is untranslatable when it gives the model nothing to
+    extract, so the model would invent a taxon instead:
+
+    - ``None``, empty or whitespace-only;
+    - no letters at all (punctuation, digits, rules of dashes);
+    - OCR noise: at least half of its non-space characters are U+FFFD,
+      the replacement character left where PDF text extraction failed.
+
+    Returns:
+        ``(kept, dropped_ids)``: the kept items in their original order,
+        and the ``_id`` of each dropped item.
+    """
+    kept: List[Dict[str, Any]] = []
+    dropped: List[str] = []
+    for item in items:
+        if is_translatable(item.get('description') or ''):
+            kept.append(item)
+        else:
+            dropped.append(item['_id'])
+    return kept, dropped
+
+
+def is_translatable(text: str) -> bool:
+    """True when ``text`` has letters and is less than half U+FFFD."""
+    visible = ''.join(text.split())
+    if not any(ch.isalpha() for ch in visible):
+        return False
+    return visible.count('\ufffd') * 2 < len(visible)
+
+
+def partition_by_token_budget(
+    items: List[Dict[str, Any]],
+    count_tokens: TokenCounter,
+    max_tokens: Optional[int],
+) -> Tuple[List[Dict[str, Any]], List[Tuple[str, int]]]:
+    """Split description items into those within budget and those over it.
+
+    Args:
+        items: Dicts with at least ``_id`` and ``description``.  A
+            ``None`` description counts as the empty string.
+        count_tokens: Counts tokens for a list of texts, in order.
+        max_tokens: Largest description, in tokens, that is kept.  None
+            disables the threshold.
+
+    Returns:
+        ``(kept, dropped)``: the kept items in their original order, and
+        ``(_id, token_count)`` for each dropped item.
+
+    Raises:
+        ValueError: If ``max_tokens`` is not None and is less than 1.
+    """
+    if max_tokens is None:
+        return list(items), []
+    if max_tokens < 1:
+        raise ValueError(f"max_tokens must be at least 1, got {max_tokens}")
+    if not items:
+        return [], []
+
+    counts = count_tokens([item.get('description') or '' for item in items])
+    kept: List[Dict[str, Any]] = []
+    dropped: List[Tuple[str, int]] = []
+    for item, n_tokens in zip(items, counts):
+        if n_tokens > max_tokens:
+            dropped.append((item['_id'], n_tokens))
+        else:
+            kept.append(item)
+    return kept, dropped
+
+
 def _raw_generate(model, tokenizer, prompt_template: str, description: str,
                   device: str, max_new_tokens: int,
                   ontology_context: Optional[str] = None) -> str:
@@ -218,7 +313,7 @@ def _raw_generate(model, tokenizer, prompt_template: str, description: str,
             temperature=None,
             top_p=None,
         )
-    return tokenizer.decode(output[0], skip_special_tokens=True)
+    return cast(str, tokenizer.decode(output[0], skip_special_tokens=True))
 
 
 def _translate_description(description: str, translate_chunk_fn, max_length: int) -> str:
@@ -401,7 +496,8 @@ def _inference_worker(descriptions, model_config, batch_size, result_queue, stre
         result_queue.put(('error', str(e) + "\n" + traceback.format_exc()))
 
 
-def _constrained_inference_worker(descriptions, model_config, batch_size, result_queue, streaming=False):
+def _constrained_inference_worker(descriptions, model_config, batch_size,
+                                  result_queue, streaming=False):
     """
     Worker function that runs constrained model inference in an isolated subprocess.
 
@@ -439,7 +535,8 @@ def _constrained_inference_worker(descriptions, model_config, batch_size, result
             backend=backend,
             schema=schema,
             device=model_config['device'],
-            system_prompt=model_config.get('prompt', '')
+            system_prompt=model_config.get('prompt', ''),
+            max_tokens=model_config.get('max_new_tokens'),
         )
 
         # Load model
@@ -613,7 +710,9 @@ and their values from the provided species description and format them as struct
         schema_max_depth: int = 4,
         schema_min_depth: int = 2,
         use_ontology_context: bool = False,
-        ontology_dir: Optional[str] = None
+        ontology_dir: Optional[str] = None,
+        max_description_tokens: Optional[int] = None,
+        token_counter: Optional[TokenCounter] = None,
     ):
         """
         Initialize the TreatmentsJSONTranslator.
@@ -637,6 +736,11 @@ and their values from the provided species description and format them as struct
             schema_min_depth: Minimum nesting depth for constrained decoding (default 2)
             use_ontology_context: If True, inject PATO/FAO ontology context into prompts
             ontology_dir: Directory containing pato.obo and fao.obo files
+            max_description_tokens: Skip descriptions longer than this many
+                                    tokens of base_model_id's tokenizer
+                                    (None: no limit)
+            token_counter: Token counter to use instead of loading
+                           base_model_id's tokenizer (for tests)
         """
         self.spark = spark
         self.couchdb_url = couchdb_url
@@ -655,30 +759,313 @@ and their values from the provided species description and format them as struct
         self.schema_min_depth = schema_min_depth
         self.use_ontology_context = use_ontology_context
         self.ontology_dir = ontology_dir
+        self.max_description_tokens = max_description_tokens
+        # Built lazily from base_model_id's tokenizer when None.
+        self._token_counter = token_counter
 
         # Model and tokenizer (lazy loaded)
         self._model = None
         self._tokenizer = None
 
         # Track last loaded database for save_taxa default
-        self._last_loaded_db_name = None
+        self._last_loaded_db_name: Optional[str] = None
 
         # Ontology context builder (lazy loaded)
         self._ontology_registry = None
         self._ontology_context_builder = None
 
-        print(f"TreatmentsJSONTranslator initialized")
+        print("TreatmentsJSONTranslator initialized")
         print(f"  CouchDB URL: {couchdb_url}")
         print(f"  Base model: {base_model_id}")
         print(f"  Checkpoint: {checkpoint_path or 'None (using base model)'}")
         print(f"  Device: {device}")
         print(f"  4-bit quantization: {load_in_4bit}")
         if use_constrained_decoding:
-            print(f"  Constrained decoding: ENABLED (schema depth {schema_min_depth}-{schema_max_depth})")
+            print(f"  Constrained decoding: ENABLED "
+                  f"(schema depth {schema_min_depth}-{schema_max_depth})")
         else:
-            print(f"  Constrained decoding: disabled")
+            print("  Constrained decoding: disabled")
         if use_ontology_context:
-            print(f"  Ontology context: ENABLED")
+            print("  Ontology context: ENABLED")
+        if max_description_tokens is not None:
+            print(f"  Max description tokens: {max_description_tokens}")
+
+    def _ensure_token_counter(self) -> TokenCounter:
+        """The token counter, built from base_model_id's tokenizer on
+        first use."""
+        if self._token_counter is None:
+            self._token_counter = make_token_counter(
+                AutoTokenizer.from_pretrained(self.base_model_id))
+        return self._token_counter
+
+    def _drop_untranslatable_descriptions(
+        self, descriptions: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """Remove descriptions with no usable text.  Always on.
+
+        Dropped records are reported and never reach inference, so
+        nothing is saved for them.
+        """
+        kept, dropped = partition_untranslatable_descriptions(descriptions)
+        if dropped:
+            print(f"  Dropped {len(dropped)} of {len(descriptions)} "
+                  f"descriptions with no usable text "
+                  f"(empty, no letters, or OCR noise)")
+        return kept
+
+    def _drop_oversized_descriptions(
+        self, descriptions: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """Remove descriptions longer than ``max_description_tokens``.
+
+        Dropped records are reported and never reach inference, so
+        nothing is saved for them and a later run with a higher
+        threshold picks them up under ``--skip-existing``.
+        """
+        if self.max_description_tokens is None:
+            return descriptions
+        kept, dropped = partition_by_token_budget(
+            descriptions, self._ensure_token_counter(),
+            self.max_description_tokens)
+        if dropped:
+            print(f"  Dropped {len(dropped)} of {len(descriptions)} "
+                  f"descriptions over {self.max_description_tokens} tokens:")
+            for doc_id, n_tokens in dropped:
+                print(f"    {doc_id}: {n_tokens} tokens")
+        return kept
+
+    def _local_provenance(self) -> Dict[str, Any]:
+        """The ``provenance`` field for records made on the local GPU."""
+        import transformers
+        from treatments_to_structured.modal_inference import provenance
+
+        constrained = self.use_constrained_decoding
+        return provenance(
+            backend='local',
+            engine='transformers+outlines' if constrained else 'transformers',
+            engine_version=transformers.__version__,
+            gpu=None,
+            model=self.base_model_id,
+            model_revision=None,
+            dtype='4bit' if self.load_in_4bit else 'float16',
+            # Outlines samples by default; the unconstrained path is greedy.
+            decoding='sampling' if constrained else 'greedy',
+            max_tokens=self.max_new_tokens,
+        )
+
+    def collect_items(
+        self, taxa_df: DataFrame, description_col: str = 'description',
+    ) -> List[Dict[str, Any]]:
+        """The rows of ``taxa_df`` as plain dicts, as the streaming path
+        collects them."""
+        rows = taxa_df.select(
+            '_id', 'treatment', description_col, 'ingest', 'line_number',
+            'paragraph_number', 'page_number', 'empirical_page_number',
+        ).collect()
+        items = []
+        for row in rows:
+            ingest_val = getattr(row, 'ingest', None)
+            items.append({
+                '_id': row['_id'],
+                'treatment': row['treatment'],
+                'description': row[description_col],
+                'ingest': dict(ingest_val) if ingest_val else {},
+                'line_number': row['line_number'],
+                'paragraph_number': row['paragraph_number'],
+                'page_number': row['page_number'],
+                'empirical_page_number': row['empirical_page_number'],
+            })
+        return items
+
+    def translate_items_modal(
+        self,
+        items: List[Dict[str, Any]],
+        db: Any,
+        call: Callable[[List[Dict[str, Any]], Dict[str, Any], int],
+                       List[Dict[str, Any]]],
+        guard: Any,
+        gpu: str,
+        modal_batch_size: int = 64,
+        max_in_flight: int = 2,
+        verbosity: int = 1,
+    ) -> Dict[str, Any]:
+        """Translate collected ``items`` on Modal and save each result.
+
+        Drops untranslatable and oversized descriptions, builds each
+        prompt exactly as the local constrained path does, sends
+        ``{_id, prompt}`` batches through ``call(batch, schema,
+        max_tokens)``, and saves every returned record to ``db`` with
+        Modal provenance.  A failed batch saves nothing, so a later
+        ``--skip-existing`` run retries it.  ``guard`` (a
+        ``modal_inference.SpendGuard``) stops new submissions.
+
+        Returns ``{records, ok, cut_off, invalid, failed_records,
+        not_submitted_records, spent_upper_bound}``.
+        """
+        from skol.constrained_decoder import ConstrainedDecoder, TaxonomySchema
+        from treatments_to_structured.modal_inference import (
+            DECODING, DTYPE, ENGINE, VLLM_VERSION, interpret_output,
+            make_batches, provenance, run_batches, structured_doc,
+        )
+        from treatments_to_structured.modal_models import (
+            MODEL_ID, MODEL_REVISION,
+        )
+
+        items = self._drop_untranslatable_descriptions(items)
+        items = self._drop_oversized_descriptions(items)
+        decoder = ConstrainedDecoder(system_prompt=self.prompt)
+        schema = TaxonomySchema(max_depth=self.schema_max_depth,
+                                min_depth=self.schema_min_depth)
+        schema_json = schema.to_json_schema_inlined()
+        # Modal serves the model prepared on its Volume, so provenance
+        # names that, not --base-model.
+        prov = provenance('modal', ENGINE, VLLM_VERSION, gpu, MODEL_ID,
+                          MODEL_REVISION, DTYPE, DECODING,
+                          self.max_new_tokens)
+        by_id = {item['_id']: item for item in items}
+        batches = make_batches(
+            [{'_id': item['_id'],
+              'prompt': decoder._build_prompt(item['description'])}
+             for item in items],
+            modal_batch_size)
+        counts: Dict[str, Any] = {
+            'records': len(items), 'ok': 0, 'cut_off': 0, 'invalid': 0,
+            'failed_records': 0, 'not_submitted_records': 0,
+        }
+
+        def on_batch(batch: List[Dict[str, Any]],
+                     results: List[Dict[str, Any]]) -> None:
+            for raw in results:
+                result = interpret_output(raw, schema.validate)
+                doc = structured_doc(by_id[raw['_id']], result['features'],
+                                     result['json_valid'], prov)
+                existing = db.get(doc['_id'])
+                if existing is not None and existing.get('_rev'):
+                    doc['_rev'] = existing['_rev']
+                db.save(doc)
+                counts[result['outcome']] += 1
+            if verbosity >= 1:
+                done = counts['ok'] + counts['cut_off'] + counts['invalid']
+                print(f"  ✓ {done}/{counts['records']} saved "
+                      f"(cut off {counts['cut_off']}, invalid "
+                      f"{counts['invalid']}); spent at most "
+                      f"${guard.spent_upper_bound():.2f}")
+
+        def on_failure(batch: List[Dict[str, Any]],
+                       exc: BaseException) -> None:
+            counts['failed_records'] += len(batch)
+            print(f"  ✗ batch of {len(batch)} failed, not saved: {exc}")
+
+        guard.start()
+        batch_counts = run_batches(
+            batches,
+            lambda batch: call(batch, schema_json, self.max_new_tokens),
+            guard, on_batch, on_failure, max_in_flight)
+        skipped = batch_counts['not_submitted']
+        if skipped:
+            counts['not_submitted_records'] = sum(
+                len(b) for b in batches[len(batches) - skipped:])
+            print(f"  Stopped at --max-cost: "
+                  f"{counts['not_submitted_records']} records not sent")
+        counts['spent_upper_bound'] = guard.spent_upper_bound()
+        return counts
+
+    def plan_modal(self, items: List[Dict[str, Any]]) -> Dict[str, int]:
+        """What a Modal run over ``items`` would send, without sending.
+
+        Applies the same untranslatable-text and token-threshold drops
+        as ``translate_items_modal``.  Returns ``{records,
+        description_tokens}``.
+        """
+        items = self._drop_untranslatable_descriptions(items)
+        items = self._drop_oversized_descriptions(items)
+        counts = self._ensure_token_counter()(
+            [item.get('description') or '' for item in items])
+        return {'records': len(items), 'description_tokens': sum(counts)}
+
+    def calibrate_modal(
+        self,
+        items: List[Dict[str, Any]],
+        db: Any,
+        call: Callable[[List[Dict[str, Any]], Dict[str, Any], int],
+                       List[Dict[str, Any]]],
+        guard: Any,
+        gpu: str,
+        batch_sizes: Tuple[int, ...] = (64, 128, 256),
+        records_per_config: int = 256,
+        seed: int = 20261023,
+        clock: Callable[[], float] = time.monotonic,
+        verbosity: int = 1,
+    ) -> Dict[str, Any]:
+        """Measure ``gpu`` at each batch size on real, still-needed records.
+
+        Drops untranslatable and oversized descriptions, sends one record
+        first to time start-up, then translates a separate stratified
+        slice of ``records_per_config`` records at each batch size.
+        Every result is saved to ``db`` as usual, so calibration also
+        advances the job.  Returns a calibration entry (see
+        treatments_to_structured.modal_calibration); the caller stores it.
+
+        Raises:
+            ValueError: With fewer than ``1 + records_per_config *
+                len(batch_sizes)`` usable records; nothing is sent.
+        """
+        from datetime import datetime, timezone
+        from treatments_to_structured.modal_calibration import (
+            calibration_key, sample_stratified, summarize,
+        )
+
+        items = self._drop_untranslatable_descriptions(items)
+        items = self._drop_oversized_descriptions(items)
+        needed = 1 + records_per_config * len(batch_sizes)
+        if len(items) < needed:
+            raise ValueError(
+                f'calibration needs {needed} usable records (1 + '
+                f'{records_per_config} x {len(batch_sizes)} batch sizes); '
+                f'only {len(items)} are left')
+        counts = self._ensure_token_counter()(
+            [item.get('description') or '' for item in items])
+        sample = sample_stratified(items, needed, counts, seed)
+        # sample is sorted by length: the shortest record times start-up,
+        # and each slice takes every k-th of the rest, so every slice
+        # spans the whole length range.
+        warm_up, rest = sample[:1], sample[1:]
+        slices = [rest[k::len(batch_sizes)] for k in range(len(batch_sizes))]
+
+        def run(batch: List[Dict[str, Any]], size: int,
+                raws: List[Dict[str, Any]]) -> float:
+            def recording(b: List[Dict[str, Any]], schema: Dict[str, Any],
+                          max_tokens: int) -> List[Dict[str, Any]]:
+                results = call(b, schema, max_tokens)
+                raws.extend(results)
+                return results
+
+            started = clock()
+            self.translate_items_modal(
+                batch, db, recording, guard, gpu, modal_batch_size=size,
+                max_in_flight=2, verbosity=verbosity)
+            return clock() - started
+
+        startup_s = run(warm_up, 1, [])
+        if verbosity >= 1:
+            print(f"  Calibration start-up: {startup_s:.1f}s")
+        configs = []
+        for size, records in zip(batch_sizes, slices):
+            raws: List[Dict[str, Any]] = []
+            elapsed = run(records, size, raws)
+            configs.append(summarize(raws, elapsed, size))
+            if verbosity >= 1:
+                c = configs[-1]
+                print(f"  batch {size}: {c['records_per_s']:.2f} records/s, "
+                      f"{c['output_tokens_per_s']:.0f} output tokens/s, "
+                      f"cut off {c['cut_off_rate']:.0%}")
+        return {
+            'gpu': gpu,
+            'key': calibration_key(self.max_new_tokens),
+            'measured_at': datetime.now(timezone.utc).isoformat(),
+            'startup_s': startup_s,
+            'configs': configs,
+        }
 
     def _get_ontology_context_builder(self):
         """
@@ -750,13 +1137,13 @@ and their values from the provided species description and format them as struct
         if builder is None:
             return ""
 
-        return builder.build_context(
+        return cast(str, builder.build_context(
             description,
             anatomy_ontology="fao",
             quality_ontology="pato",
             top_k_per_ontology=15,
             max_context_chars=2000
-        )
+        ))
 
     def _add_ontology_context_to_descriptions(self, descriptions: list) -> list:
         """
@@ -839,7 +1226,11 @@ and their values from the provided species description and format them as struct
             StructField("_id", StringType(), False),
             StructField("treatment", StringType(), False),
             StructField("description", StringType(), True),
-            StructField("ingest", MapType(StringType(), StringType(), valueContainsNull=True), True),
+            StructField(
+                "ingest",
+                MapType(StringType(), StringType(), valueContainsNull=True),
+                True,
+            ),
             StructField("line_number", IntegerType(), True),
             StructField("paragraph_number", IntegerType(), True),
             StructField("page_number", IntegerType(), True),
@@ -847,7 +1238,9 @@ and their values from the provided species description and format them as struct
         ])
 
         # Use CouchDBConnection to load data
-        conn = CouchDBConnection(self.couchdb_url, db_name, username=self.username, password=self.password)
+        conn = CouchDBConnection(self.couchdb_url, db_name,
+                                 username=self.username,
+                                 password=self.password)
 
         # Get matching document IDs
         doc_ids = conn.get_all_doc_ids(pattern)
@@ -1074,7 +1467,7 @@ and their values from the provided species description and format them as struct
             >>> enriched_df = translator.translate_descriptions(taxa_df)
             >>> enriched_df.select("treatment", "features_json").show(truncate=50)
         """
-        print(f"Translating descriptions to JSON...")
+        print("Translating descriptions to JSON...")
         print(f"  Input column: {description_col}")
         print(f"  Output column: {output_col}")
 
@@ -1123,7 +1516,7 @@ and their values from the provided species description and format them as struct
             ...     taxa_df, batch_size=20
             ... )
         """
-        print(f"Translating descriptions to JSON (batch mode)...")
+        print("Translating descriptions to JSON (batch mode)...")
         print(f"  Input column: {description_col}")
         print(f"  Output column: {output_col}")
         print(f"  Batch size: {batch_size}")
@@ -1137,8 +1530,24 @@ and their values from the provided species description and format them as struct
             {'_id': row['_id'], 'treatment': row['treatment'], 'description': row[description_col]}
             for row in rows
         ]
+        print(f"  ✓ Collected {len(descriptions)} descriptions")
+
+        # Step 1a: Drop untranslatable and oversized descriptions.  They
+        # must leave taxa_df too: the lookup below fills "{}" for any id
+        # without a result, and saving those would make --skip-existing
+        # skip them forever.
+        n_collected = len(descriptions)
+        descriptions = self._drop_untranslatable_descriptions(descriptions)
+        descriptions = self._drop_oversized_descriptions(descriptions)
+        if len(descriptions) < n_collected:
+            from pyspark.sql.functions import udf, col
+            from pyspark.sql.types import BooleanType
+            kept_ids = self.spark.sparkContext.broadcast(
+                {d['_id'] for d in descriptions})
+            in_kept = udf(lambda doc_id: doc_id in kept_ids.value,
+                          BooleanType())
+            taxa_df = taxa_df.filter(in_kept(col("_id")))
         total = len(descriptions)
-        print(f"  ✓ Collected {total} descriptions")
 
         # Step 1b: Add ontology context if enabled
         descriptions = self._add_ontology_context_to_descriptions(descriptions)
@@ -1169,12 +1578,28 @@ and their values from the provided species description and format them as struct
 
         return enriched_df
 
+    @overload
+    def _run_inference_subprocess(
+        self,
+        descriptions: list,
+        batch_size: int,
+        streaming: Literal[False] = False,
+    ) -> Dict[str, str]: ...
+
+    @overload
+    def _run_inference_subprocess(
+        self,
+        descriptions: list,
+        batch_size: int,
+        streaming: Literal[True],
+    ) -> Tuple[Any, Any]: ...
+
     def _run_inference_subprocess(
         self,
         descriptions: list,
         batch_size: int,
         streaming: bool = False
-    ) -> dict:
+    ) -> Any:
         """
         Run model inference in a subprocess isolated from Spark.
 
@@ -1241,7 +1666,7 @@ and their values from the provided species description and format them as struct
         if status == 'error':
             raise RuntimeError(f"Model inference failed: {result}")
 
-        return result
+        return cast(Dict[str, str], result)
 
     def translate_and_save_streaming(
         self,
@@ -1322,16 +1747,28 @@ and their values from the provided species description and format them as struct
             }
             descriptions.append(item)
 
-        total = len(descriptions)
         if verbosity >= 1:
-            print(f"  ✓ Collected {total} descriptions")
+            print(f"  ✓ Collected {len(descriptions)} descriptions")
+
+        local_provenance = self._local_provenance()
+
+        # Step 1a: Drop untranslatable and oversized descriptions;
+        # nothing is saved for them.
+        descriptions = self._drop_untranslatable_descriptions(descriptions)
+        descriptions = self._drop_oversized_descriptions(descriptions)
+        total = len(descriptions)
+        if total == 0:
+            print("  Nothing left to translate; not loading the model.")
+            return {'success_count': 0, 'failure_count': 0,
+                    'validation_failures': 0, 'restart_count': 0,
+                    'total': 0}
 
         # Step 1b: Add ontology context if enabled
         descriptions = self._add_ontology_context_to_descriptions(descriptions)
 
         # Step 2: Connect to CouchDB
         if verbosity >= 1:
-            print(f"  Connecting to CouchDB...")
+            print("  Connecting to CouchDB...")
         server = couchdb.Server(self.couchdb_url)
         if self.username and self.password:
             server.resource.credentials = (self.username, self.password)
@@ -1355,7 +1792,7 @@ and their values from the provided species description and format them as struct
             try:
                 obj = json.loads(json_str)
                 return isinstance(obj, dict) and len(obj) > 0
-            except:
+            except (TypeError, ValueError):
                 return False
 
         # Step 3: Start subprocess with streaming=True
@@ -1378,9 +1815,14 @@ and their values from the provided species description and format them as struct
             print("    - Insufficient GPU memory")
             print("    - CUDA/GPU driver issues")
             print("    - Model not found or download failed")
-            print("\n    Try running with verbose output or check the constrained_decoder directly:")
-            print("    python -c 'from skol.constrained_decoder import ConstrainedDecoder; print(\"OK\")'")
-            return 0, len(descriptions)
+            print("\n    Try running with verbose output or check the "
+                  "constrained_decoder directly:")
+            print("    python -c 'from skol.constrained_decoder import "
+                  "ConstrainedDecoder; print(\"OK\")'")
+            # Same shape as the normal return; it used to be a tuple.
+            return {'success_count': 0, 'failure_count': total,
+                    'validation_failures': 0, 'restart_count': 0,
+                    'total': total}
 
         # Step 5: Process results as they arrive
         success_count = 0
@@ -1516,10 +1958,6 @@ and their values from the provided species description and format them as struct
                     # Process and save this record
                     try:
                         ingest = data.get('ingest', {})
-                        ingest_doc_id = str(
-                            ingest.get('_id', 'unknown')
-                        )
-                        ingest_url = ingest.get('url')
                         line_number = data.get('line_number')
 
                         doc_id = generate_taxon_doc_id(
@@ -1562,7 +2000,8 @@ and their values from the provided species description and format them as struct
                                 'empirical_page_number'
                             ),
                             'json_annotated': json_annotated,
-                            'json_valid': json_valid
+                            'json_valid': json_valid,
+                            'provenance': local_provenance,
                         }
 
                         if doc_id in db:
@@ -1667,7 +2106,7 @@ and their values from the provided species description and format them as struct
             >>> print(features.keys())
         """
         json_str = self.generate_json(description)
-        return json.loads(json_str)
+        return cast(Dict[str, Any], json.loads(json_str))
 
     def save_taxa(
         self,
@@ -1711,7 +2150,8 @@ and their values from the provided species description and format them as struct
         if db_name is None:
             if self._last_loaded_db_name is None:
                 raise ValueError(
-                    "db_name must be specified when no database has been loaded via load_treatments()"
+                    "db_name must be specified when no database has been "
+                    "loaded via load_treatments()"
                 )
             db_name = self._last_loaded_db_name
             print(f"Using database from last load_treatments(): {db_name}")
@@ -1764,12 +2204,8 @@ and their values from the provided species description and format them as struct
                     doc_id = "unknown"
 
                     try:
-                        # Convert row to dict for get_ingest_field()
+                        # Convert row to dict
                         row_dict = row.asDict()
-                        # Use ingest field names via get_ingest_field()
-                        source_doc_id = str(get_ingest_field(row_dict, '_id', default='unknown'))
-                        source_url = get_ingest_field(row_dict, 'url')
-                        line_number = row.line_number if hasattr(row, 'line_number') else 0
 
                         # Generate deterministic document ID
                         doc_id = generate_taxon_doc_id(
@@ -1788,7 +2224,8 @@ and their values from the provided species description and format them as struct
                                     # Parse JSON string to dict for storage
                                     taxon_doc['json_annotated'] = json.loads(json_str)
                                 except json.JSONDecodeError:
-                                    print(f"Warning: Invalid JSON in {json_annotated_col} for doc {doc_id}")
+                                    print(f"Warning: Invalid JSON in "
+                                          f"{json_annotated_col} for doc {doc_id}")
                                     taxon_doc['json_annotated'] = {}
                             else:
                                 # Already a dict, just rename the field
@@ -1837,7 +2274,7 @@ and their values from the provided species description and format them as struct
         successes = results_df.filter("success = true").count()
         failures = total - successes
 
-        print(f"✓ Save complete:")
+        print("✓ Save complete:")
         print(f"  Total: {total}")
         print(f"  Successful: {successes}")
         print(f"  Failed: {failures}")
@@ -1902,7 +2339,7 @@ and their values from the provided species description and format them as struct
             try:
                 obj = json.loads(json_str)
                 return isinstance(obj, dict) and len(obj) > 0
-            except:
+            except (TypeError, ValueError):
                 return False
 
         validate_udf = udf(is_valid_json, StringType())
@@ -1916,7 +2353,7 @@ and their values from the provided species description and format them as struct
         valid = validated_df.filter("json_valid = true").count()
         invalid = total - valid
 
-        print(f"JSON Validation Results:")
+        print("JSON Validation Results:")
         print(f"  Total: {total}")
         print(f"  Valid: {valid} ({100*valid/total:.1f}%)")
         print(f"  Invalid: {invalid} ({100*invalid/total:.1f}%)")

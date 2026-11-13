@@ -6,15 +6,14 @@ download_pdf / download_xml flag behavior.
 """
 
 import unittest
-from io import BytesIO
 from typing import Dict
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock
 from uuid import uuid5, NAMESPACE_URL
 
 from bs4 import BeautifulSoup
 
 from .pensoft import PensoftIngestor
+from ingestors import xml_formats
 
 
 def _make_ingestor(**overrides):
@@ -85,11 +84,13 @@ class TestJatsDetection(unittest.TestCase):
         self.ing = _make_ingestor()
 
     def test_jats_keyword_in_doctype(self):
-        xml = b'<?xml version="1.0"?>\n<!DOCTYPE article PUBLIC "-//NLM//DTD JATS v1.2//EN">\n<article>...'
+        xml = (b'<?xml version="1.0"?>\n<!DOCTYPE article PUBLIC '
+               b'"-//NLM//DTD JATS v1.2//EN">\n<article>...')
         self.assertEqual(self.ing._detect_xml_format(xml), 'jats')
 
     def test_journalpublishing_dtd(self):
-        xml = b'<?xml version="1.0"?>\n<!DOCTYPE article PUBLIC "-//NLM//DTD JournalPublishing v3.0//EN">\n<article>...'
+        xml = (b'<?xml version="1.0"?>\n<!DOCTYPE article PUBLIC '
+               b'"-//NLM//DTD JournalPublishing v3.0//EN">\n<article>...')
         self.assertEqual(self.ing._detect_xml_format(xml), 'jats')
 
     def test_article_with_xmlns(self):
@@ -113,7 +114,8 @@ class TestJatsDetection(unittest.TestCase):
             b'<?xml version="1.0" encoding="UTF-8"?>\n'
             b'<!DOCTYPE article PUBLIC "-//TaxPub//DTD Taxonomic Treatment '
             b'Publishing DTD v1.0 20180101//EN" '
-            b'"https://raw.githubusercontent.com/plazi/TaxPub/TaxPubJATS/tax-treatment-NS0-v1.dtd">\n'
+            b'"https://raw.githubusercontent.com/plazi/TaxPub/'
+            b'TaxPubJATS/tax-treatment-NS0-v1.dtd">\n'
             b'<article article-type="research-article" '
             b'dtd-version="3.0" xml:lang="en" '
             b'xmlns:mml="http://www.w3.org/1998/Math/MathML" '
@@ -121,7 +123,21 @@ class TestJatsDetection(unittest.TestCase):
             b'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
             b'xmlns:tp="http://www.plazi.org/taxpub">\n'
         )
-        self.assertEqual(self.ing._detect_xml_format(xml), 'jats')
+        self.assertEqual(self.ing._detect_xml_format(xml), 'taxpub')
+
+    def test_taxpub_is_still_jats(self):
+        """The specific answer does not cost the general one.
+
+        This test asserted 'jats' until 2026-09-01 and had been failing
+        since d309fe9 made detection return the more specific name.
+        The fix is not to weaken detection: TaxPub *is* a JATS profile,
+        and callers that mean "can I parse this as JATS" ask
+        xml_formats.is_jats_family, which is now the only place that
+        rule is written down.
+        """
+        self.assertTrue(xml_formats.is_jats_family('taxpub'))
+        self.assertTrue(xml_formats.is_jats_family('jats'))
+        self.assertFalse(xml_formats.is_jats_family('docbook'))
 
 
 class TestDownloadFlags(unittest.TestCase):
@@ -549,6 +565,7 @@ class TestArticleFilter(unittest.TestCase):
         article_page = BeautifulSoup(html, 'html.parser')
 
         call_count = [0]
+
         def fake_fetch(url):
             call_count[0] += 1
             if call_count[0] == 1:
@@ -595,6 +612,7 @@ class TestArticleFilter(unittest.TestCase):
         article_page = BeautifulSoup(html, 'html.parser')
 
         call_count = [0]
+
         def fake_fetch(url):
             call_count[0] += 1
             if call_count[0] == 1:

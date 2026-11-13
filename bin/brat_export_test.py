@@ -4,6 +4,7 @@ CouchDB and filesystem-touching paths are exercised through small
 fakes; the live test (in a commit message) covers end-to-end.
 """
 
+import io
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -19,6 +20,7 @@ from brat_export import (  # type: ignore[import]  # noqa: E402
     list_annotated_treatment_ids,
     fetch_reviewer_touched_ids,
     render_annotation_conf,
+    run_dossier_export,
     select_treatment_ids,
 )
 
@@ -403,3 +405,280 @@ class TestFetchReviewerTouchedIds:
             'reviewer_action': {'kept_count': 0},
         }])
         assert fetch_reviewer_touched_ids(db) == {'taxon_a'}
+
+
+class _FakeTreatmentsDb:
+    """Stand-in for treatments_prose: membership is all we need to
+    tell a typo'd ID from a treatment that simply produced no
+    annotations."""
+
+    def __init__(self, ids: List[str]) -> None:
+        self._ids = set(ids)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._ids
+
+
+class TestSelectTreatmentIdsSkipUnannotated:
+    """`--doc-id` hard-fails when any ID lacks annotations, to catch
+    typos.  But a treatment Claude legitimately returned no spans for
+    is indistinguishable from a typo by that test, so one empty
+    treatment poisons a whole round's export.  --skip-unannotated
+    separates the two cases using the treatments DB: an ID that IS a
+    treatment but has no annotations is dropped with a warning; an ID
+    that is not a treatment at all still raises."""
+
+    def test_default_still_raises_on_empty_treatment(self) -> None:
+        """Unchanged behaviour without the flag."""
+        db = _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}])
+        treatments = _FakeTreatmentsDb(['taxon_a', 'taxon_empty'])
+        with pytest.raises(ValueError):
+            select_treatment_ids(
+                db, ['taxon_a', 'taxon_empty'],
+                treatments_db=treatments,
+            )
+
+    def test_skips_empty_treatment(self) -> None:
+        db = _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}])
+        treatments = _FakeTreatmentsDb(['taxon_a', 'taxon_empty'])
+        warn = io.StringIO()
+        result = select_treatment_ids(
+            db, ['taxon_a', 'taxon_empty'],
+            skip_unannotated=True, treatments_db=treatments,
+            warn_stream=warn,
+        )
+        assert result == ['taxon_a']
+        assert 'taxon_empty' in warn.getvalue()
+
+    def test_still_raises_on_a_real_typo(self) -> None:
+        """The guard's actual purpose survives the flag: an ID that
+        is not a treatment at all is a typo, not an empty result."""
+        db = _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}])
+        treatments = _FakeTreatmentsDb(['taxon_a', 'taxon_empty'])
+        with pytest.raises(ValueError) as exc:
+            select_treatment_ids(
+                db, ['taxon_a', 'taxon_typo'],
+                skip_unannotated=True, treatments_db=treatments,
+                warn_stream=io.StringIO(),
+            )
+        assert 'taxon_typo' in str(exc.value)
+
+    def test_typo_reported_even_alongside_an_empty(self) -> None:
+        """A typo must not be masked by a legitimately empty ID in
+        the same batch, and the message must name only the typo."""
+        db = _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}])
+        treatments = _FakeTreatmentsDb(['taxon_a', 'taxon_empty'])
+        with pytest.raises(ValueError) as exc:
+            select_treatment_ids(
+                db, ['taxon_a', 'taxon_empty', 'taxon_typo'],
+                skip_unannotated=True, treatments_db=treatments,
+                warn_stream=io.StringIO(),
+            )
+        msg = str(exc.value)
+        assert 'taxon_typo' in msg
+        assert 'taxon_empty' not in msg
+
+    def test_preserves_order_of_survivors(self) -> None:
+        db = _FakeAnnDb([
+            {'_id': 'taxon_a:Pileus:0'},
+            {'_id': 'taxon_c:Pileus:0'},
+        ])
+        treatments = _FakeTreatmentsDb(['taxon_a', 'taxon_b', 'taxon_c'])
+        result = select_treatment_ids(
+            db, ['taxon_c', 'taxon_b', 'taxon_a'],
+            skip_unannotated=True, treatments_db=treatments,
+            warn_stream=io.StringIO(),
+        )
+        assert result == ['taxon_c', 'taxon_a']
+
+    def test_all_empty_raises_rather_than_exporting_nothing(
+        self,
+    ) -> None:
+        """An empty export directory looks like success.  Fail."""
+        db = _FakeAnnDb([{'_id': 'taxon_z:Pileus:0'}])
+        treatments = _FakeTreatmentsDb(['taxon_a', 'taxon_b'])
+        with pytest.raises(ValueError) as exc:
+            select_treatment_ids(
+                db, ['taxon_a', 'taxon_b'],
+                skip_unannotated=True, treatments_db=treatments,
+                warn_stream=io.StringIO(),
+            )
+        assert 'no annotations' in str(exc.value)
+
+    def test_without_treatments_db_cannot_distinguish(self) -> None:
+        """Refuse to guess: skipping blindly would silently swallow
+        the typos the guard exists to catch."""
+        db = _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}])
+        with pytest.raises(ValueError) as exc:
+            select_treatment_ids(
+                db, ['taxon_a', 'taxon_empty'],
+                skip_unannotated=True, treatments_db=None,
+                warn_stream=io.StringIO(),
+            )
+        assert 'treatments' in str(exc.value).lower()
+
+
+class TestSelectTreatmentIdsAllowUnannotated:
+    """`--skip-unannotated` drops what has no annotations;
+    `--allow-unannotated` **keeps** it and exports an empty `.ann`.
+
+    They answer opposite questions and both are right sometimes.
+    Skipping suits a round where the annotations are the point and one
+    empty treatment would abort the export.  Keeping suits review of
+    what Claude *missed*, where a treatment it returned nothing for is
+    the most informative case in the sample.
+
+    T5 forced this.  Of round 5's first 50, **ten have prose and zero
+    annotations** — and all ten were genuinely asked: 17 output tokens
+    each, `stop_reason: end_turn`, i.e. Claude answering "no features
+    here" rather than failing.  That is 20 % of the review sample, and
+    `--skip-unannotated` would hide exactly the treatments that decide
+    the recall figure, making recall look better than it is.
+
+    Rejected once, in T3a, for a reason that held then: brat's only
+    advantage over `bin/treatment_dossier` is *editing*, and merge
+    suspects had nothing to edit.  Here there is — the labels Claude
+    missed.
+    """
+
+    def test_unannotated_ids_are_kept(self) -> None:
+        got = select_treatment_ids(
+            _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}]),
+            ['taxon_a', 'taxon_b'], allow_unannotated=True,
+            treatments_db=_FakeTreatmentsDb(['taxon_a', 'taxon_b']),
+            warn_stream=io.StringIO(),
+        )
+        assert got == ['taxon_a', 'taxon_b']
+
+    def test_works_when_nothing_is_annotated(self) -> None:
+        """`--skip-unannotated` raises 'nothing to export' here.  For a
+        recall review that is the interesting case, not an error.
+        """
+        got = select_treatment_ids(
+            _FakeAnnDb([]), ['taxon_a', 'taxon_b'],
+            allow_unannotated=True,
+            treatments_db=_FakeTreatmentsDb(['taxon_a', 'taxon_b']),
+            warn_stream=io.StringIO(),
+        )
+        assert got == ['taxon_a', 'taxon_b']
+
+    def test_order_is_preserved(self) -> None:
+        """The round file's order is the draw order, and T5's
+        'first 50' rule depends on it surviving the export.
+        """
+        got = select_treatment_ids(
+            _FakeAnnDb([{'_id': 'taxon_b:Pileus:0'}]),
+            ['taxon_c', 'taxon_a', 'taxon_b'], allow_unannotated=True,
+            treatments_db=_FakeTreatmentsDb(['taxon_a', 'taxon_b',
+                                             'taxon_c']),
+            warn_stream=io.StringIO(),
+        )
+        assert got == ['taxon_c', 'taxon_a', 'taxon_b']
+
+    def test_typos_are_still_caught(self) -> None:
+        """The relaxation must not surrender the original guarantee.
+        An id absent from treatments_prose is a typo in either mode,
+        and silently exporting nothing for it is how a review set
+        quietly comes up short.
+        """
+        with pytest.raises(ValueError, match='typo'):
+            select_treatment_ids(
+                _FakeAnnDb([{'_id': 'taxon_a:Pileus:0'}]),
+                ['taxon_a', 'taxon_nope'], allow_unannotated=True,
+                treatments_db=_FakeTreatmentsDb(['taxon_a']),
+                warn_stream=io.StringIO(),
+            )
+
+    def test_needs_the_treatments_db_to_tell_them_apart(self) -> None:
+        with pytest.raises(ValueError, match='treatments_prose'):
+            select_treatment_ids(
+                _FakeAnnDb([]), ['taxon_a'], allow_unannotated=True,
+                treatments_db=None, warn_stream=io.StringIO(),
+            )
+
+    def test_it_reports_what_it_kept(self) -> None:
+        """Silence would leave the operator unable to tell an empty
+        `.ann` from a broken export.
+        """
+        warn = io.StringIO()
+        select_treatment_ids(
+            _FakeAnnDb([]), ['taxon_a'], allow_unannotated=True,
+            treatments_db=_FakeTreatmentsDb(['taxon_a']),
+            warn_stream=warn,
+        )
+        assert 'taxon_a' in warn.getvalue()
+
+    def test_the_two_flags_are_mutually_exclusive(self) -> None:
+        """Skip and keep cannot both be honoured; asking for both is an
+        operator error, not something to settle by precedence.
+        """
+        with pytest.raises(ValueError, match='mutually exclusive'):
+            select_treatment_ids(
+                _FakeAnnDb([]), ['taxon_a'],
+                skip_unannotated=True, allow_unannotated=True,
+                treatments_db=_FakeTreatmentsDb(['taxon_a']),
+                warn_stream=io.StringIO(),
+            )
+
+
+class TestDossierDir:
+    """`--dossier-dir` cuts the second review surface from the same id
+    list as the first.
+
+    Round 7's two surfaces were not: the brat export happened on
+    09-09 and the dossiers on 09-09 from a review-set file
+    reconstructed by reading ids back out of the brat directory.  That
+    worked only because nothing had been added to it since, which is
+    luck rather than method.
+    """
+
+    def test_dossiers_cover_the_exported_set_not_the_requested_one(
+            self) -> None:
+        """The load-bearing property.  --skip-unannotated drops
+        treatments that returned no spans -- 5 of round 7's first 50 --
+        and a dossier for a treatment brat does not have is a page the
+        reviewer cannot act on."""
+        rendered = []
+        exported = ['taxon_a', 'taxon_b']
+        requested = ['taxon_a', 'taxon_b', 'taxon_unannotated']
+
+        def fake_render(ids, **kwargs):
+            rendered.extend(ids)
+            return len(ids)
+
+        run_dossier_export(
+            exported, requested=requested, dossier_dir='/tmp/x',
+            server=None, experiment='production_v4', dry_run=False,
+            render=fake_render,
+        )
+        assert rendered == exported
+        assert 'taxon_unannotated' not in rendered
+
+    def test_dry_run_renders_nothing(self) -> None:
+        called = []
+        run_dossier_export(
+            ['taxon_a'], requested=['taxon_a'], dossier_dir='/tmp/x',
+            server=None, experiment='production_v4', dry_run=True,
+            render=lambda ids, **kw: called.append(ids) or len(ids),
+        )
+        assert called == []
+
+    def test_no_flag_means_no_dossiers(self) -> None:
+        called = []
+        run_dossier_export(
+            ['taxon_a'], requested=['taxon_a'], dossier_dir=None,
+            server=None, experiment='production_v4', dry_run=False,
+            render=lambda ids, **kw: called.append(ids) or len(ids),
+        )
+        assert called == []
+
+    def test_an_empty_export_renders_nothing(self) -> None:
+        """Nothing was written to brat, so there is nothing to sit
+        beside."""
+        called = []
+        run_dossier_export(
+            [], requested=['taxon_a'], dossier_dir='/tmp/x',
+            server=None, experiment='production_v4', dry_run=False,
+            render=lambda ids, **kw: called.append(ids) or len(ids),
+        )
+        assert called == []

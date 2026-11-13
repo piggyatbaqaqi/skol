@@ -58,12 +58,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, TextIO, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, TextIO, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from env_config import common_parser, get_env_config  # noqa: E402
+from llm_pricing import PRICING  # noqa: E402
 
 from treatments_to_structured.brat_render import render  # noqa: E402
 from treatments_to_structured.complexity import (  # noqa: E402
@@ -75,6 +76,11 @@ from treatments_to_structured.llm_annotate import (  # noqa: E402
     annotation_doc_id,
     build_user_prompt,
     parse_claude_response,
+)
+from treatments_to_structured.round_provenance import (  # noqa: E402
+    RoundIdentity,
+    read_round_file,
+    stamp_round,
 )
 from treatments_to_structured.status import (  # noqa: E402
     STATUS_ERROR,
@@ -98,22 +104,22 @@ _DEFAULT_WORKERS = 5
 # pass --max-tokens.
 _DEFAULT_MAX_TOKENS = 16384
 
+#: Estimated output tokens per input token, for --estimate.
+#:
+#: Was 0.5 (``total_input // 2``), which over-predicted round 5's cost
+#: by 1.77x -- $38.86 priced against $26.76 actually spent.  Measured
+#: on that run: 2 220 583 input, 626 460 output.  ``count_tokens`` gets
+#: the input exactly right, so this ratio was the whole error.
+#:
+#: Re-calibrate from the notebook's metrics cell after each round; it
+#: prints the measured ratio next to this number.
+OUTPUT_TOKEN_RATIO = 0.28
+
 _SEEDS_DIR = (
     Path(__file__).resolve().parent.parent
     / 'treatments_to_structured'
     / 'seeds'
 )
-
-# Pricing per 1M tokens (USD).  Mirrors bin/llm_relabel.py's _PRICING
-# table; same values where the model overlaps, opus-4-7 / 4-8 added
-# for Phase 1's default.
-_PRICING: Dict[str, Dict[str, float]] = {
-    'claude-haiku-4-5-20251001': {'input': 0.80, 'output': 4.00},
-    'claude-sonnet-4-6': {'input': 3.00, 'output': 15.00},
-    'claude-opus-4-6': {'input': 15.00, 'output': 75.00},
-    'claude-opus-4-7': {'input': 15.00, 'output': 75.00},
-    'claude-opus-4-8': {'input': 15.00, 'output': 75.00},
-}
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +141,13 @@ def load_seed(name: str) -> Dict[str, Any]:
     """
     path = _SEEDS_DIR / f'{name}.json'
     with path.open('r') as f:
-        return json.load(f)
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"seed file {path} must contain a JSON object, "
+            f"got {type(data).__name__}"
+        )
+    return data
 
 
 def resolve_candidate_db_name(
@@ -156,7 +168,7 @@ def resolve_candidate_db_name(
     dbs = experiment_doc.get('databases') or {}
     explicit = dbs.get('features_candidate')
     if explicit:
-        return explicit
+        return str(explicit)
     # 02_50 slots between the 02_00 treatments_prose extraction and
     # the 03_00 treatments_structured SLM output, per the
     # sort-in-pipeline-order convention from
@@ -174,6 +186,61 @@ def resolve_candidate_db_name(
             file=warn_stream,
         )
     return fallback
+
+
+STDIN_SENTINEL = '-'
+
+
+def iter_treatment_ids(stream: TextIO) -> Iterator[str]:
+    """Yield treatment ids from ``stream``, one per ``readline``.
+
+    The streaming primitive behind ``--doc-id -``.  Blank lines are
+    skipped; ``''`` (EOF) terminates.
+
+    **Uses ``readline``, deliberately, not iteration.**  ``for line in
+    sys.stdin`` block-buffers when stdin is a pipe, so an id pasted
+    into a live review window would sit unprocessed until the buffer
+    filled — correct-looking against a TTY and useless in practice.
+    """
+    while True:
+        line = stream.readline()
+        if not line:          # '' is EOF; '\n' is a blank line
+            return
+        text = line.strip()
+        if text:
+            yield text
+
+
+def resolve_id_filter(
+    doc_ids: Optional[List[str]],
+    stdin_stream: TextIO,
+    *,
+    stdin_isatty: bool,
+) -> Optional[List[str]]:
+    """Resolve an *optional* id filter, honouring the ``-`` sentinel.
+
+    For tools where "no filter" is a legitimate default —
+    ``brat_export`` and ``brat_ingest`` both process a whole
+    ``--ann-dir`` when unrestricted — as opposed to
+    :func:`read_treatment_ids`, which requires ids and raises without
+    them.
+
+    * ``None`` / empty  → ``None`` (no filter).  **Stdin is not read.**
+    * ``['-']``         → the ids on stdin, as a batch.
+    * anything else     → returned unchanged.
+
+    The stdin-not-read case is the one that matters: cron supplies a
+    non-TTY ``/dev/null`` stdin, so a tool that read stdin whenever it
+    was not a TTY would consume nothing and process nothing, silently
+    breaking every scheduled invocation.
+    """
+    if not doc_ids:
+        return None
+    if list(doc_ids) == [STDIN_SENTINEL]:
+        return read_treatment_ids(
+            None, stdin_stream, stdin_isatty=stdin_isatty,
+        )
+    return list(doc_ids)
 
 
 def read_treatment_ids(
@@ -212,7 +279,9 @@ def read_treatment_ids(
             )
         return ids
     if not stdin_isatty:
-        ids = [line.strip() for line in stdin_stream if line.strip()]
+        # Drained through the streaming primitive so the two forms
+        # cannot drift on blank-line / EOF handling.
+        ids = list(iter_treatment_ids(stdin_stream))
         if not ids:
             raise ValueError(
                 "stdin was empty; no treatment IDs to process"
@@ -222,6 +291,54 @@ def read_treatment_ids(
         "no treatment IDs provided; pass --doc-id ID[,ID,...] or "
         "pipe IDs on stdin (e.g., from bin/select_for_annotation)"
     )
+
+
+def resolve_treatment_input(
+    doc_ids: Optional[List[str]],
+    round_file: Optional[str],
+    stdin_stream: TextIO,
+    *,
+    stdin_isatty: bool,
+) -> Tuple[List[str], Optional['RoundIdentity']]:
+    """Resolve treatment IDs and, when known, the round they came from.
+
+    One resolver for all three input paths so provenance cannot be
+    silently lost on one of them:
+
+      * ``--round-file PATH`` — ids from the file, identity from its
+        name plus any sibling ``.meta.json``.
+      * ``--doc-id`` / stdin — ids only; identity is None, which is
+        the honest answer rather than a guess.
+
+    ``--round-file`` and ``--doc-id`` together are an error: the ids
+    would come from one source and the stamped round from the other,
+    which is a provenance claim nobody checked.
+
+    Raises:
+        ValueError: as ``read_treatment_ids``, plus the mutual-
+            exclusion case.
+        RoundProvenanceError: if the round file cannot be identified.
+    """
+    if round_file and doc_ids:
+        raise ValueError(
+            "--round-file and --doc-id are mutually exclusive: the "
+            "ids would come from one source and the stamped round "
+            "from the other.  To annotate part of a round, cut the "
+            "round file down and keep its name."
+        )
+    if round_file:
+        # Stdin is deliberately not consulted here.  A non-TTY stdin
+        # is the normal state under cron and under `< /dev/null`, so
+        # letting it compete with an explicit --round-file would make
+        # the input source depend on how the shell was invoked.
+        return read_round_file(Path(round_file))
+    ids = read_treatment_ids(
+        doc_ids, stdin_stream, stdin_isatty=stdin_isatty,
+    )
+    # No round file means no round.  Returning a guessed identity here
+    # would put unverifiable provenance into the database, which is
+    # worse than none at all.
+    return ids, None
 
 
 def resolve_status_db_name(
@@ -246,7 +363,7 @@ def resolve_status_db_name(
     dbs = experiment_doc.get('databases') or {}
     explicit = dbs.get('features_status')
     if explicit:
-        return explicit
+        return str(explicit)
     fallback = (
         f'skol_exp_{experiment_name}_02_50_features_status'
     )
@@ -273,7 +390,7 @@ def filter_already_annotated(
     Three modes (mapped from CLI flags):
 
       * ``'default'`` — skip treatments with status ``success``.
-        Retry ``error`` and ``partial`` (the offline-recovery
+        Retry ``error`` and ``partial`` (the recovery
         script might have updated them, or a re-run with fresh
         prompt might succeed).
       * ``'skip_existing'`` — skip treatments with ANY status
@@ -323,7 +440,8 @@ def estimate_tokens(
     (1/4) was a guess from before the multi-feature pivot —
     annotations now greedily echo whole feature blocks as
     ``source_text``, so the output is much closer to the input size
-    than the old per-feature variant.  Re-calibrate from the
+    than the old per-feature variant.  The ratio itself is
+    ``OUTPUT_TOKEN_RATIO``, measured on round 5; re-calibrate from the
     notebook's metrics cell when the corpus grows.
     """
     total_input = 0
@@ -334,12 +452,10 @@ def estimate_tokens(
             messages=[{'role': 'user', 'content': user_prompt}],
         )
         total_input += result.input_tokens
-    est_output = total_input // 2
-    pricing = _PRICING.get(
-        model, {'input': 15.00, 'output': 75.00},
-    )
-    input_cost = total_input * pricing['input'] / 1_000_000
-    output_cost = est_output * pricing['output'] / 1_000_000
+    est_output = int(total_input * OUTPUT_TOKEN_RATIO)
+    pricing = PRICING.for_model(model)
+    input_cost = total_input * pricing.input / 1_000_000
+    output_cost = est_output * pricing.output / 1_000_000
     return {
         'doc_count': len(prompts),
         'total_input_tokens': total_input,
@@ -370,7 +486,7 @@ def annotate_one_treatment(
       * ``partial`` — Claude returned at least one span we
         couldn't recover (e.g., unicode normalization too
         aggressive, span crossed a field boundary).
-        ``dropped_spans`` lists them for the offline-recovery
+        ``dropped_spans`` records them for a future recovery
         fixes/ script.  ``annotations`` may also be non-empty
         with the spans that DID recover.
       * ``error`` — catastrophic failure before any spans could
@@ -461,9 +577,20 @@ def annotate_one_treatment(
                     f'Claude returned empty content '
                     f'(stop_reason={stop_reason!r}, '
                     f'output_tokens={metrics.get("output_tokens")}). '
-                    f'Often signals an input the model refused — '
-                    f'check the treatment for corrupt text '
-                    f'(replacement chars, OCR gibberish).'
+                    + (
+                        'A refusal is a judgement about the input, not a '
+                        'transport failure: read the treatment before '
+                        'retrying. Measured 2026-09-09 (§12.3.47), the '
+                        'one refusal in round 7 was correct — the text '
+                        'was a Materials-and-Methods protocol, not a '
+                        'description, and the model declined to extract '
+                        'morphology from it. Corrupt OCR is a possible '
+                        'cause but was not the cause there.'
+                        if stop_reason == 'refusal' else
+                        'Check the treatment for corrupt text '
+                        '(replacement chars, OCR gibberish) and for an '
+                        'input that is not a description at all.'
+                    )
                 ),
                 metrics=metrics,
             )
@@ -516,9 +643,7 @@ def annotate_one_treatment(
 
 def _print_estimate(stats: Dict[str, Any], model: str) -> None:
     """Pretty-print an estimate-mode summary to stdout."""
-    pricing = _PRICING.get(
-        model, {'input': 15.00, 'output': 75.00},
-    )
+    pricing = PRICING.for_model(model)
     print(f"\nToken estimate for {stats['doc_count']} treatment(s):")
     print(
         f"  Input tokens:             "
@@ -533,8 +658,8 @@ def _print_estimate(stats: Dict[str, Any], model: str) -> None:
         f"{stats['est_total_tokens']:>12,}"
     )
     print(
-        f"  Pricing: ${pricing['input']:.2f}/1M input, "
-        f"${pricing['output']:.2f}/1M output"
+        f"  Pricing: ${pricing.input:.2f}/1M input, "
+        f"${pricing.output:.2f}/1M output"
     )
     print(
         f"  Estimated cost (USD):     "
@@ -566,6 +691,19 @@ def main() -> int:
     )
     # --doc-id is provided by common_parser() (dest='doc_ids', already
     # parsed to List[str]).  Alternative input: pipe IDs on stdin.
+    parser.add_argument(
+        '--round-file', default=None, metavar='PATH',
+        help=(
+            'Annotation round file (data/annotation_rounds/'
+            '<experiment>_round<N>.txt).  Reads the treatment IDs '
+            'from it AND stamps `round`, `round_file` and '
+            '`round_provenance` onto every candidate and status doc '
+            'written, so a query against CouchDB alone can stratify '
+            'by round.  Mutually exclusive with --doc-id.  Without '
+            'it no round is recorded, which is the honest answer for '
+            'an ad-hoc run.'
+        ),
+    )
     parser.add_argument(
         '--llm-model', dest='model', default=_DEFAULT_MODEL,
         metavar='MODEL',
@@ -629,13 +767,22 @@ def main() -> int:
     # get_env_config; use config['doc_ids'], NOT args.doc_ids which
     # is still the raw comma-separated string).
     try:
-        treatment_ids = read_treatment_ids(
-            config.get('doc_ids'), sys.stdin,
+        treatment_ids, round_ident = resolve_treatment_input(
+            config.get('doc_ids'), args.round_file, sys.stdin,
             stdin_isatty=sys.stdin.isatty(),
         )
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if round_ident is not None and verbosity >= 1:
+        print(
+            f"Round {round_ident.round} "
+            f"({round_ident.round_file}"
+            + (f", {round_ident.provenance}"
+               if round_ident.provenance else '')
+            + f"): {len(treatment_ids)} treatments",
+            file=sys.stderr,
+        )
 
     # Anthropic client + key check
     api_key = os.environ.get('ANTHROPIC_API_KEY')
@@ -834,6 +981,11 @@ def main() -> int:
                         ann['_id'] = annotation_doc_id(
                             tid, ann['feature_label'], ann['start'],
                         )
+                        # Round fields go on the doc, never into the
+                        # `_id` -- a round in the key would make a
+                        # re-run create a second doc at the same
+                        # offset instead of replacing the first.
+                        stamp_round(ann, round_ident)
                         if ann['_id'] in candidate_db:
                             ann['_rev'] = (
                                 candidate_db[ann['_id']]['_rev']
@@ -869,6 +1021,7 @@ def main() -> int:
                     status_doc = make_status_doc(
                         result, args.model, now_iso,
                         attempt_count=prior_attempts + 1,
+                        round_identity=round_ident,
                     )
                     if prior_rev is not None:
                         status_doc['_rev'] = prior_rev
@@ -918,8 +1071,11 @@ def main() -> int:
                 }) + '\n')
 
     # End-of-run summary (always printed, even at verbosity=0).
-    # The dropped-span line is the operator's signal that an
-    # offline-recovery fixes/ script run is worthwhile.
+    # The dropped-span line used to promise a recovery script.  There
+    # is none, and measuring 2026-09-03 showed why one is marginal:
+    # of 83 recoverable-class dropped spans, NFKD plus quote and dash
+    # unification finds 27.  The other 56 are text the model did not
+    # quote verbatim, which no normalisation reaches.
     print(
         f"\nDone: {counts[STATUS_SUCCESS]} success, "
         f"{counts[STATUS_PARTIAL]} partial, "
@@ -931,8 +1087,9 @@ def main() -> int:
     )
     if total_spans_dropped > 0:
         print(
-            f"      (run an offline-recovery script against "
-            f"{status_db_name} to retry dropped spans)"
+            f"      (recorded in {status_db_name}; no recovery script "
+            f"exists -- measured 2026-09-03, Unicode normalisation "
+            f"recovers about a third, the rest were never verbatim)"
         )
     print(f"Log: {log_path}")
     return 0 if counts[STATUS_ERROR] == 0 else 1

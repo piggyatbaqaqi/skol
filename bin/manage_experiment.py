@@ -54,7 +54,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 # Allow running as a script or as a module.
 if __name__ == "__main__" and __package__ is None:
@@ -120,7 +120,7 @@ def _pipeline_for(doc_or_config: Dict[str, Any]) -> tuple:
             f"Available pipelines: {', '.join(pipelines.available())}"
         )
     try:
-        return pipelines.load(name)
+        return cast(Tuple[Any, ...], pipelines.load(name))
     except ValueError as exc:
         raise ValueError(
             f"{exc!s}\n"
@@ -170,6 +170,8 @@ _CANONICAL_DB_TEMPLATES: Dict[str, str] = {
         'skol_exp_{name}_02_50_features_status',
     'features_hand':
         'skol_exp_{name}_02_55_features_hand',
+    'treatment_quality':
+        'skol_exp_{name}_02_70_treatment_quality',
     'treatments_structured':
         'skol_exp_{name}_03_00_treatments_structured',
     'treatments_structured_eval':
@@ -257,6 +259,8 @@ def _default_experiment(
     features_candidate_db = (
         f"skol_exp_{name}_02_50_features_candidate"
     )
+    # 02_70: bin/assess_treatments verdicts, computed from the prose.
+    quality_db = f"skol_exp_{name}_02_70_treatment_quality"
     structured_db = f"skol_exp_{name}_03_00_treatments_structured"
     return {
         "_id": name,
@@ -278,6 +282,7 @@ def _default_experiment(
             "treatments_prose": prose_db,
             "treatments_prose_eval": f"{prose_db}_eval",
             "features_candidate": features_candidate_db,
+            "treatment_quality": quality_db,
             "treatments_structured": structured_db,
             "treatments_structured_eval": f"{structured_db}_eval",
         },
@@ -353,7 +358,7 @@ def _connect_experiments_db(config: Dict[str, Any]):
 def _get_experiment(db, name: str) -> Optional[Dict[str, Any]]:
     """Get an experiment document by name, or None."""
     try:
-        return db[name]
+        return cast(Dict[str, Any], db[name])
     except Exception:
         return None
 
@@ -598,6 +603,11 @@ def cmd_update(db, args, server: Any = None) -> None:
     if not databases.get("features_candidate"):
         databases["features_candidate"] = (
             f"skol_exp_{args.name}_02_50_features_candidate"
+        )
+        changed = True
+    if not databases.get("treatment_quality"):
+        databases["treatment_quality"] = (
+            f"skol_exp_{args.name}_02_70_treatment_quality"
         )
         changed = True
 
@@ -862,7 +872,7 @@ def _render_pipeline_step(
             f"{', '.join(names)}",
         )
     variables = build_variables(experiment_name, config)
-    return render_step(step, variables, force=force)
+    return cast(List[str], render_step(step, variables, force=force))
 
 
 def _split_passthrough_args(
