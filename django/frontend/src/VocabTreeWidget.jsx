@@ -9,6 +9,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Select from 'react-select';
 import { insertIntoDescription } from './descriptionUtils';
+import { getCSRFToken } from './csrf';
 import './VocabTreeWidget.css';
 
 /**
@@ -47,6 +48,24 @@ const selectStyles = {
   })
 };
 
+// While a build the widget started is running, poll GET build/ this often,
+// for at most this long (a production build takes about a minute).
+const BUILD_POLL_MS = 2000;
+const BUILD_WAIT_MS = 3 * 60 * 1000;
+// GET build/ answers 'building' while the build holds its lock.  Before
+// the build process has taken the lock it answers 'not_found'; after
+// this long, or once it has answered 'building', 'not_found' means the
+// build ended without a tree: it failed.
+const BUILD_LOCK_GRACE_MS = 15 * 1000;
+const BUILD_LOG = '/var/log/skol/build-vocab-tree-api.log';
+
+const countFormat = new Intl.NumberFormat(
+  (typeof navigator !== 'undefined' && navigator.language) || 'en-US');
+
+const capitalize = (term) => term.charAt(0).toUpperCase() + term.slice(1);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
  * VocabTreeWidget Component
  *
@@ -68,6 +87,12 @@ const VocabTreeWidget = ({
   const [loading, setLoading] = useState({});
   const [error, setError] = useState(null);
   const [building, setBuilding] = useState(false);
+  // The build outlasted BUILD_WAIT_MS: a notice, not an error.
+  const [stillBuilding, setStillBuilding] = useState(false);
+  // The build ended without a tree.
+  const [buildFailed, setBuildFailed] = useState(false);
+  // Bumped by Retry to load the top level again.
+  const [attempt, setAttempt] = useState(0);
 
   // Store the original top-level data for resets
   const topLevelDataRef = useRef(null);
@@ -89,33 +114,59 @@ const VocabTreeWidget = ({
   }, [apiBaseUrl, version]);
 
   /**
-   * Trigger building the vocabulary tree if it doesn't exist
+   * Trigger building the vocabulary tree if it doesn't exist.
+   *
+   * Resolves to 'ready' once the tree exists, 'timeout' when a build the
+   * server started is still running after BUILD_WAIT_MS, 'failed' when
+   * it ended without a tree, or 'error'.
+   * POST answers 202 'building' when it starts a build; the tree is then
+   * polled with GET until it reports 'exists'.
    */
   const triggerBuild = useCallback(async () => {
     setBuilding(true);
     setError(null);
     try {
+      // Signed-in users' POSTs need the CSRF token, or DRF answers 403.
       const response = await fetch(`${apiBaseUrl}/vocab-tree/build/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-CSRFToken': getCSRFToken(),
         },
+        credentials: 'same-origin',
         body: JSON.stringify({})
       });
       const data = await response.json();
 
       if (data.status === 'complete' || data.status === 'exists') {
-        // Tree built/exists, try loading again
-        setBuilding(false);
-        return true;
-      } else {
+        return 'ready';
+      }
+      if (data.status !== 'building') {
         throw new Error(data.message || 'Failed to build vocabulary tree');
       }
+
+      let sawLock = false;
+      for (let waited = 0; waited < BUILD_WAIT_MS; ) {
+        await sleep(BUILD_POLL_MS);
+        waited += BUILD_POLL_MS;
+        const poll = await fetch(`${apiBaseUrl}/vocab-tree/build/`);
+        const state = await poll.json();
+        if (state.status === 'exists') {
+          return 'ready';
+        }
+        if (state.status === 'building') {
+          sawLock = true;
+        } else if (sawLock || waited >= BUILD_LOCK_GRACE_MS) {
+          return 'failed';
+        }
+      }
+      return 'timeout';
     } catch (err) {
       console.error('Failed to build vocabulary tree:', err);
       setError(`Build failed: ${err.message}`);
+      return 'error';
+    } finally {
       setBuilding(false);
-      return false;
     }
   }, [apiBaseUrl]);
 
@@ -126,11 +177,15 @@ const VocabTreeWidget = ({
     const loadTopLevel = async (retryAfterBuild = false) => {
       setLoading(prev => ({ ...prev, 0: true }));
       setError(null);
+      setStillBuilding(false);
+      setBuildFailed(false);
       try {
         const data = await fetchChildren('');
         const topLevel = {
           path: '',
           children: data.children,
+          counts: data.counts,
+          also: data.also || {},
           hasGrandchildren: data.has_grandchildren,
           isLeaf: data.is_leaf
         };
@@ -144,12 +199,25 @@ const VocabTreeWidget = ({
         // If this is the first attempt, try to build the tree
         if (!retryAfterBuild) {
           console.log('Vocabulary tree not found, triggering build...');
-          const buildSuccess = await triggerBuild();
-          if (buildSuccess) {
+          const outcome = await triggerBuild();
+          if (outcome === 'ready') {
             // Retry loading after successful build
             loadTopLevel(true);
             return;
           }
+          if (outcome === 'timeout') {
+            setStillBuilding(true);
+            setLoading(prev => ({ ...prev, 0: false }));
+            return;
+          }
+          if (outcome === 'failed') {
+            setBuildFailed(true);
+            setLoading(prev => ({ ...prev, 0: false }));
+            return;
+          }
+          // 'error': triggerBuild set the error message.
+          setLoading(prev => ({ ...prev, 0: false }));
+          return;
         }
 
         setError(err.message);
@@ -157,7 +225,7 @@ const VocabTreeWidget = ({
       setLoading(prev => ({ ...prev, 0: false }));
     };
     loadTopLevel();
-  }, [fetchChildren, triggerBuild]);
+  }, [fetchChildren, triggerBuild, attempt]);
 
   /**
    * Handle selection at a specific level
@@ -186,6 +254,8 @@ const VocabTreeWidget = ({
           newLevels.push({
             path: path,
             children: data.children,
+            counts: data.counts,
+            also: data.also || {},
             hasGrandchildren: data.has_grandchildren,
             isLeaf: data.is_leaf
           });
@@ -246,13 +316,26 @@ const VocabTreeWidget = ({
   };
 
   /**
-   * Convert children array to react-select options format
+   * Convert children array to react-select options format.  The label
+   * carries the document count and any synonyms renamed into the entry
+   * ("Pileus (3,097; also: Cap)"); the value, which is what reaches the
+   * description, carries neither.
    */
-  const toOptions = (children) =>
-    children.map(child => ({
-      value: child,
-      label: child.charAt(0).toUpperCase() + child.slice(1)
-    }));
+  const toOptions = (children, counts, also) =>
+    children.map(child => {
+      const parts = [];
+      if (counts && counts[child] != null) {
+        parts.push(countFormat.format(counts[child]));
+      }
+      const synonyms = (also && also[child]) || [];
+      if (synonyms.length) parts.push(`also: ${synonyms.join(', ')}`);
+      return {
+        value: child,
+        label: parts.length
+          ? `${capitalize(child)} (${parts.join('; ')})`
+          : capitalize(child),
+      };
+    });
 
   /**
    * Get placeholder text for a level
@@ -268,6 +351,30 @@ const VocabTreeWidget = ({
       <div className="vocab-tree-widget vocab-tree-building">
         <p>Building vocabulary tree...</p>
         <p className="vocab-tree-building-note">This may take a moment.</p>
+      </div>
+    );
+  }
+
+  if (buildFailed && levels.length === 0) {
+    return (
+      <div className="vocab-tree-widget vocab-tree-error">
+        <p>
+          The vocabulary rebuild failed. The server's build log
+          is <code>{BUILD_LOG}</code>.
+        </p>
+        <button onClick={() => setAttempt((n) => n + 1)}>Retry</button>
+      </div>
+    );
+  }
+
+  if (stillBuilding && levels.length === 0) {
+    return (
+      <div className="vocab-tree-widget vocab-tree-building">
+        <p>
+          The vocabulary menus are still being rebuilt; try again in a few
+          minutes.
+        </p>
+        <button onClick={() => setAttempt((n) => n + 1)}>Retry</button>
       </div>
     );
   }
@@ -303,9 +410,9 @@ const VocabTreeWidget = ({
               {index > 0 && <span className="vocab-tree-arrow">&#8627;</span>}
             </div>
             <Select
-              options={toOptions(level.children)}
+              options={toOptions(level.children, level.counts, level.also)}
               value={selections[index]
-                ? { value: selections[index], label: selections[index].charAt(0).toUpperCase() + selections[index].slice(1) }
+                ? { value: selections[index], label: capitalize(selections[index]) }
                 : null
               }
               onChange={(option) => handleSelect(index, option)}

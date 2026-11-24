@@ -57,7 +57,7 @@ dependencies = [
     "bibtexparser>=2.0.0b3",
     "feedparser>=6.0.12",
     "beautifulsoup4>=4.14.2",
-    "pypaperretriever",
+    "pypaperretriever>=1.0.1.post7",  # HttpClient.post()
     # Linear-chain CRF on top of torch — used by v4 layout + treatment
     # passes (skol_classifier/v4/crf_layout.py imports torchcrf
     # unconditionally at module load).
@@ -117,6 +117,7 @@ tools = [
     "black>=24.0",
     "ruff",
     "mypy",
+    "flake8",
 ]
 # Normal dev install — everything runtime AND testing/linting, but
 # NOT gpu (which needs --extra-index-url=https://pypi.nvidia.com to
@@ -192,9 +193,11 @@ py-modules = [
     "paragraph",
     "pdf_section_extractor",
     "skol_compat",
+    "skol_share",
     "span",
-    "taxa_json_translator",
+    "span_resolver",
     "treatment",
+    "treatments_json_translator",
     "taxon_clusterer",
     "tokenizer",
 ]

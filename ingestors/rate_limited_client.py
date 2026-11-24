@@ -80,7 +80,9 @@ class RateLimitedHttpClient:
     @property
     def suppressed_domains(self) -> Dict[str, str]:
         """Forwards to HttpClient's blocklist (doi.org-exempt)."""
-        return self._client.suppressed_domains
+        # pypaperretriever ships no py.typed, so HttpClient is Any to mypy.
+        blocklist: Dict[str, str] = self._client.suppressed_domains
+        return blocklist
 
     def get(self, url: str, **kwargs: Any) -> requests.Response:
         """
@@ -96,15 +98,37 @@ class RateLimitedHttpClient:
         """
         if 'timeout' not in kwargs:
             kwargs['timeout'] = self.timeout
-        response = self._client.get(url, **kwargs)
+        response: Optional[requests.Response] = self._client.get(
+            url, **kwargs)
         if response is None:
-            mock = requests.Response()
-            mock.status_code = 451
-            mock.url = url
-            mock._content = b'Blocked by robots.txt'
-            return mock
+            return self._robots_blocked(url)
         self.last_fetch_time = time.time()
         return response
+
+    def post(self, url: str, **kwargs: Any) -> requests.Response:
+        """
+        POST with the same rate limiting, robots.txt and suppression as get().
+
+        Retries only on 429/503 (see HttpClient.post).  Returns a synthetic
+        451 when robots.txt forbids the URL, like get().
+        """
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = self.timeout
+        response: Optional[requests.Response] = self._client.post(
+            url, **kwargs)
+        if response is None:
+            return self._robots_blocked(url)
+        self.last_fetch_time = time.time()
+        return response
+
+    @staticmethod
+    def _robots_blocked(url: str) -> requests.Response:
+        """Synthesise the 451 that stands for 'robots.txt said no'."""
+        mock = requests.Response()
+        mock.status_code = 451
+        mock.url = url
+        mock._content = b'Blocked by robots.txt'
+        return mock
 
     def retry_with_backoff(
         self,

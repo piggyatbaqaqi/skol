@@ -18,7 +18,12 @@ Named experiment configurations that tie together databases, Redis keys, and cla
 
 ### GET /api/experiments/
 
-List all available experiments.
+List experiments.  By default only approved ones (`approved: true` in
+the record), plus the signed-in user's current experiment whether
+approved or not, so the selector can always show the user's choice.
+
+**Query Parameters:** `include_unapproved=true` lists every experiment
+(the "Enable all experiments" toggle).
 
 **Response:**
 ```json
@@ -26,27 +31,39 @@ List all available experiments.
     "experiments": [
         {
             "name": "production",
-            "notes": "Current production pipeline: logistic regression on hand-annotated training data",
-            "status": "deployed"
+            "notes": "Current production pipeline",
+            "status": "deployed",
+            "approved": true,
+            "embedding": "skol:embedding:...",
+            "treatments_db": "skol_exp_production_..._treatments_prose"
         },
         {
-            "name": "jats_v1",
-            "notes": "Test JATS-derived training annotations",
-            "status": "evaluated"
+            "name": "production_v4_1",
+            "notes": "",
+            "status": "draft",
+            "approved": false,
+            "embedding": "",
+            "treatments_db": "..."
         }
     ],
-    "count": 2
+    "count": 2,
+    "include_unapproved": false,
+    "current": "production_v4_1"
 }
 ```
+
+`current` is the experiment the request is served from: the signed-in
+user's `default_experiment` if its record exists, else `production`.
 
 **Experiment-aware views:** When a user selects an experiment (saved as `default_experiment` in user settings), several views automatically use the experiment's configured databases and Redis keys:
 
 | View | Experiment field used |
 |------|----------------------|
 | `GET /api/taxa/{id}/` | `databases.taxa` (taxa database) |
-| `GET /api/vocab-tree/` | `redis_keys.menus` (menus pointer key) |
-| `GET /api/vocab-tree/build/` | `redis_keys.menus`, `databases.taxa_full` |
-| `POST /api/vocab-tree/build/` | `redis_keys.menus`, `databases.taxa_full` |
+| `GET /api/vocab-tree/` | `redis_keys.menus` (the key holding the tree) |
+| `GET /api/vocab-tree/children/` | `redis_keys.menus` |
+| `GET /api/vocab-tree/build/` | `redis_keys.menus` |
+| `POST /api/vocab-tree/build/` | runs `build_vocab_tree --experiment <name>` (reads `databases.treatments_structured`, writes `redis_keys.menus`) |
 | Sources page (`/sources/`) | `databases.ingest` (ingestion database) |
 
 If no experiment is set or the experiment is not found, these views fall back to the `production` experiment defaults.
@@ -236,7 +253,14 @@ Retrieve PDF attachment from CouchDB.
 
 ### GET /api/pdf/{db_name}/{doc_id}/{attachment_name}/
 
-Retrieve specific PDF attachment by name.
+Retrieve a PDF attachment by name.  Only `article.pdf` is served (the
+same as the form without a name); any other name returns
+`404 {"error": "PDF attachment not found: ..."}`, the reply for a
+missing attachment, without CouchDB being asked.  The endpoint is
+public, and `article.pdf` is the copy the pipeline licence-checks
+(docs/approved-licenses.md).  `doc_id` and the name are URL-escaped
+before the CouchDB request.  (Changed 2026-11-23; `db_name` is not yet
+restricted, Trello #491.)
 
 ### GET /api/taxa/{taxa_id}/pdf/
 
@@ -281,6 +305,11 @@ Retrieve windowed source text with highlight markers for the Source Context View
 
 Hierarchical vocabulary data for building UI menus.
 
+The tree comes from the Redis key named by the user's experiment
+record's `redis_keys.menus`; there is no shared "latest" pointer.  A
+record without `redis_keys.menus` gets a 404 naming the experiment.
+`?version=<v>` selects `skol:ui:menus_<v>` instead.
+
 ### GET /api/vocab-tree/
 
 Get the vocabulary tree (full or filtered).
@@ -289,7 +318,8 @@ Get the vocabulary tree (full or filtered).
 
 ### GET /api/vocab-tree/versions/
 
-List all available vocabulary tree versions.
+List all available vocabulary tree versions (`versions`, `count`;
+the former `latest` field is gone).
 
 ### GET /api/vocab-tree/children/
 
@@ -297,9 +327,26 @@ Get children at a specific path (optimized for cascading menus).
 
 **Query Parameters:** `path`, `version`
 
+Children are ordered by descending document support (ties alphabetical),
+and those found in fewer documents than the user's `vocab_min_support`
+(default 2; anonymous users get 2) are omitted.  The response carries
+`counts` (`{child: documents}`) beside `children`; `has_grandchildren` is
+true only if some grandchild meets the threshold.  A tree stored without
+its `{<key>}:counts` hash is an error (500 naming the key): rebuild the tree.
+`also` (`{child: [synonym, ...]}`) lists, for children that have any,
+the synonyms renamed into them (P2a); it is `{}` when none apply.  Trees
+built from `json_canonical` keep case (`Pileus`); `path` parts match a
+key exactly, else ignoring case.  See `docs/api-vocab-tree.md`.
+
 ### GET /api/vocab-tree/build/
 
-Check if the vocabulary tree exists in Redis.
+Check if the vocabulary tree exists in Redis.  `status` is `exists`,
+`building` (no tree yet, and a build holds the lock
+`skol:build:vocab_tree:lock`) or `not_found`.  A tree without its
+`{<key>}:counts` hash does not count as existing, and a POST rebuilds it.
+The vocabulary widget polls this after starting a build: `building`
+followed by `not_found` means the build failed, and the widget names the
+API build log, `/var/log/skol/build-vocab-tree-api.log`.
 
 **Response:**
 ```json
@@ -318,7 +365,7 @@ Check if the vocabulary tree exists in Redis.
 
 ### POST /api/vocab-tree/build/
 
-Trigger building the vocabulary tree if it doesn't exist. This reads JSON representations from CouchDB and builds a hierarchical vocabulary structure for UI menus.
+Trigger building the vocabulary tree if it doesn't exist. This runs `build_vocab_tree --experiment <user's experiment>`, which reads the experiment's structured treatments and writes the tree to its `redis_keys.menus`. `force` and `db_name` are admin-only; `db_name` overrides the source database.
 
 **Request:**
 ```json
@@ -359,7 +406,7 @@ Build a decision tree classifier using TF-IDF features from description text.
 **Request:**
 ```json
 {
-    "taxa_ids": ["taxon_abc123", "taxon_def456", ...],
+    "treatment_ids": ["taxon_abc123", "taxon_def456", ...],
     "top_n": 30,
     "max_depth": 10,
     "min_df": 1,
@@ -378,7 +425,7 @@ Build a decision tree classifier using TF-IDF features from description text.
         "n_classes": 5,
         "n_features": 150,
         "tree_depth": 8,
-        "taxa_count": 5
+        "treatments_count": 5
     },
     "tree_json": { ... }
 }
@@ -391,7 +438,7 @@ Build a decision tree classifier using structured JSON annotation features (key=
 **Request:**
 ```json
 {
-    "taxa_ids": ["taxon_abc123", "taxon_def456", ...],
+    "treatment_ids": ["taxon_abc123", "taxon_def456", ...],
     "top_n": 30,
     "max_depth": 10,
     "min_df": 1,
@@ -410,13 +457,81 @@ Build a decision tree classifier using structured JSON annotation features (key=
         "n_classes": 5,
         "n_features": 85,
         "tree_depth": 6,
-        "taxa_count": 5
+        "treatments_count": 5
     },
     "tree_json": { ... }
 }
 ```
 
-**Note:** The JSON classifier uses the `skol_taxa_full_dev` database which contains structured annotations.
+**Databases:** the text classifier reads the active experiment's `databases.treatments_prose` (default `settings.TREATMENTS_DB_NAME`); the JSON classifier reads `databases.treatments_structured` (default `settings.VOCAB_TREE_DB`).
+
+---
+
+## Result splits
+
+How features divide the current search results: the Structured Splits and Text Splits tools (`docs/plans/result-splitting-features.md`).  A feature's score is the expected share of results that differ from the user's answer, so a feature every result shares scores 0 and a yes/no feature splitting the results in half scores 0.5.  Scoring is in `treatments_classifier/result_splits.py`.
+
+Both endpoints take the same request.  `treatment_ids` must be a non-empty list; `top_n` (default 30) must be a positive integer.  Anything else is a 400; a failure while fetching or scoring is a 500 with `{"error": "..."}`.
+
+```json
+{
+    "treatment_ids": ["taxon_abc123", "taxon_def456"],
+    "top_n": 30
+}
+```
+
+### POST /api/features/structured/
+
+Scores every part, attribute and value of the results' structured descriptions.  Reads the active experiment's `databases.treatments_structured` (default `settings.VOCAB_TREE_DB`).  A result's `json_canonical` is used when it is fresh against the experiment's `vocab_canonical` pin; otherwise its `json_annotated` is used and counted in `n_fallback`.  With no experiment there is no pin, so every result falls back.  Values are grouped by `vocab_canonical.value_group()` and shown in their most common written form.  `top_n` caps the number of attributes across the whole tree; a part left with no attribute beneath it is dropped.
+
+**Response:**
+```json
+{
+    "n_results": 200,
+    "n_missing": 0,
+    "n_fallback": 3,
+    "canonical_version": {"synonyms": "<blob hash>", "spellings": "<blob hash>", "rules": "1"},
+    "parts": [
+        {
+            "path": ["Ascomata"],
+            "described": 180,
+            "score": 0.598,
+            "attributes": [
+                {
+                    "path": ["Ascomata", "Color"],
+                    "score": 0.598,
+                    "not_mentioned": 20,
+                    "values": [
+                        {"value": "Brown", "count": 100, "others": 0.5,
+                         "display_text": "Ascomata color brown"}
+                    ]
+                }
+            ],
+            "parts": []
+        }
+    ]
+}
+```
+
+* `n_results`: results found (ids not found are counted in `n_missing`, not scored).  A result with no structure still counts.
+* `described`: results that describe the part.  `not_mentioned`: results that do not state the attribute.
+* `others`: the share of results that differ from that value.
+* Parts, attributes and values are ordered best first; a part's score is its best feature.
+
+### POST /api/features/text/
+
+Scores the word 1- and 2-grams of the results' descriptions (lowercased, accents stripped).  Reads the active experiment's `databases.treatments_prose` (default `settings.TREATMENTS_DB_NAME`).  N-grams found in exactly the same results are one row, the longest.
+
+**Response:**
+```json
+{
+    "n_results": 200,
+    "n_missing": 0,
+    "features": [
+        {"text": "clamp connections", "count": 98, "score": 0.4998}
+    ]
+}
+```
 
 ---
 
@@ -649,12 +764,13 @@ Get the current user's settings.
 {
     "default_embargo_days": 0,
     "default_embedding": "",
-    "default_k": 3,
+    "default_k": 200,
     "results_per_page": 10,
     "feature_taxa_count": 6,
     "feature_max_tree_depth": 10,
     "default_experiment": "production",
     "receive_admin_summary": false,
+    "vocab_min_support": 2,
     "default_project_slugs": ["jsmith/field-guide"],
     "created_at": "2026-01-15T12:00:00Z",
     "updated_at": "2026-02-17T08:30:00Z"
@@ -668,7 +784,7 @@ Update the current user's settings (partial updates supported).
 **Request:**
 ```json
 {
-    "default_k": 20,
+    "default_k": 50,
     "results_per_page": 10
 }
 ```
@@ -678,11 +794,12 @@ Update the current user's settings (partial updates supported).
 | `default_embargo_days` | int | 0 | 0–365 | Default embargo period for new collections |
 | `default_embedding` | string | `""` | — | Preferred embedding model |
 | `default_experiment` | string | `"production"` | — | Active experiment name (from `skol_experiments`) |
-| `default_k` | int | 3 | 1–100 | Default number of search results to fetch |
+| `default_k` | int | 200 | 1–200 | Default number of search results to fetch |
 | `results_per_page` | int | 10 | 5–50 | Number of results to display per page (client-side pagination) |
 | `feature_taxa_count` | int | 6 | 2–50 | Number of taxa for feature lists |
 | `feature_max_tree_depth` | int | 10 | 1–20 | Maximum depth for feature tree |
 | `receive_admin_summary` | bool | false | — | Opt in to daily admin summary email |
+| `vocab_min_support` | int | 2 | 2–10000 | Hide vocabulary menu entries found in fewer documents.  2 is the tree's build floor; entries below it are not stored. |
 | `default_project_slugs` | string[] | `[]` | — | Namespaced slugs of projects to auto-add new collections to |
 
 Settings are created automatically on first access (get-or-create pattern).

@@ -2,7 +2,6 @@
 Django REST Framework serializers for the Collections feature.
 """
 from rest_framework import serializers
-from django.contrib.auth.models import User
 from django.utils import timezone
 from datetime import timedelta
 from .models import (
@@ -157,8 +156,8 @@ class CollectionListSerializer(serializers.ModelSerializer):
             'hidden', 'created_at', 'updated_at'
         ]
         read_only_fields = ['collection_id', 'created_at', 'updated_at',
-                           'is_embargoed', 'is_public', 'flagged_by',
-                           'hidden']
+                            'is_embargoed', 'is_public', 'flagged_by',
+                            'hidden']
 
     def get_search_count(self, obj: Collection) -> int:
         """Get the count of search history entries."""
@@ -187,8 +186,8 @@ class CollectionDetailSerializer(serializers.ModelSerializer):
             'hidden', 'hidden_by', 'created_at', 'updated_at'
         ]
         read_only_fields = ['collection_id', 'created_at', 'updated_at',
-                           'is_embargoed', 'is_public', 'flagged_by',
-                           'hidden', 'hidden_by']
+                            'is_embargoed', 'is_public', 'flagged_by',
+                            'hidden', 'hidden_by']
 
 
 class CollectionCreateSerializer(serializers.ModelSerializer):
@@ -239,6 +238,7 @@ class UserSettingsSerializer(serializers.ModelSerializer):
             'results_per_page', 'nomenclature_limit',
             'feature_taxa_count', 'feature_top_n',
             'feature_max_tree_depth', 'feature_min_df', 'feature_max_df',
+            'vocab_min_support',
             'default_experiment',
             'receive_admin_summary',
             'created_at', 'updated_at'
@@ -382,6 +382,7 @@ class UserSettingsWithProjectsSerializer(serializers.ModelSerializer):
             'results_per_page', 'nomenclature_limit',
             'feature_taxa_count', 'feature_top_n',
             'feature_max_tree_depth', 'feature_min_df', 'feature_max_df',
+            'vocab_min_support',
             'default_experiment',
             'receive_admin_summary',
             'default_project_slugs',

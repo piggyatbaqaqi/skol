@@ -11,7 +11,6 @@ from django.utils import timezone
 from datetime import timedelta
 import random
 import re
-from typing import Optional, List
 
 
 class IdentifierType(models.Model):
@@ -25,7 +24,8 @@ class IdentifierType(models.Model):
     name = models.CharField(max_length=100)  # e.g., "iNaturalist"
     url_pattern = models.CharField(
         max_length=500,
-        help_text="URL pattern with {id} placeholder, e.g., https://www.inaturalist.org/observations/{id}"
+        help_text=("URL pattern with {id} placeholder, e.g., "
+                   "https://www.inaturalist.org/observations/{id}")
     )
     description = models.TextField(blank=True, default="")
     # Per-type UI action list — replaces the previous hardcoded
@@ -52,7 +52,7 @@ class IdentifierType(models.Model):
 
     def build_url(self, identifier_value: str) -> str:
         """Build the full URL for a given identifier value."""
-        return self.url_pattern.replace("{id}", identifier_value)
+        return str(self.url_pattern).replace("{id}", identifier_value)
 
 
 def generate_collection_id() -> int:
@@ -153,7 +153,7 @@ class Collection(models.Model):
         """Check if collection is currently embargoed (private)."""
         if self.embargo_until is None:
             return False
-        return self.embargo_until > timezone.now()
+        return bool(self.embargo_until > timezone.now())
 
     @property
     def is_public(self) -> bool:
@@ -268,7 +268,7 @@ class ExternalIdentifier(models.Model):
         """
         if self.identifier_type.code == 'fungarium' and self.fungarium_code:
             return self._build_fungarium_url()
-        return self.identifier_type.build_url(self.value)
+        return str(self.identifier_type.build_url(self.value))
 
     def _build_fungarium_url(self) -> str:
         """Build URL for fungarium identifier from Redis data."""
@@ -293,16 +293,21 @@ class ExternalIdentifier(models.Model):
                 # Check for collectionUrl (f-string with {id})
                 collection_url = contact.get('collectionUrl', '')
                 if collection_url and '{id}' in collection_url:
-                    return collection_url.replace('{id}', self.value)
+                    return str(collection_url).replace('{id}', self.value)
 
                 # Fall back to webUrl (no substitution)
                 web_url = contact.get('webUrl', '')
                 if web_url:
-                    return web_url
+                    return str(web_url)
 
             return ''
         except Exception:
             return ''
+
+
+# The vocabulary tree's build floor and the default per-user minimum
+# support (docs/plans/vocab-tree-narrowing.md, Proposal 1).
+VOCAB_MIN_SUPPORT_FLOOR = 2
 
 
 class UserSettings(models.Model):
@@ -334,8 +339,8 @@ class UserSettings(models.Model):
         help_text="Preferred embedding model for search"
     )
     default_k = models.PositiveIntegerField(
-        default=20,
-        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        default=200,
+        validators=[MinValueValidator(1), MaxValueValidator(200)],
         help_text="Default number of search results"
     )
     results_per_page = models.PositiveIntegerField(
@@ -374,6 +379,17 @@ class UserSettings(models.Model):
         default=1.0,
         validators=[MinValueValidator(0.1), MaxValueValidator(1.0)],
         help_text="Maximum document frequency fraction for feature terms"
+    )
+
+    # Vocabulary menu: entries found in fewer documents are hidden.  The
+    # floor is the build's --min-support default (bin/build_vocab_tree.py);
+    # entries below it are not stored, so a lower setting would show
+    # nothing more.
+    vocab_min_support = models.PositiveIntegerField(
+        default=VOCAB_MIN_SUPPORT_FLOOR,
+        validators=[MinValueValidator(VOCAB_MIN_SUPPORT_FLOOR),
+                    MaxValueValidator(10000)],
+        help_text="Hide vocabulary menu entries found in fewer documents"
     )
 
     # Experiment settings
@@ -441,7 +457,7 @@ class MeasurementUnit(models.Model):
         verbose_name_plural = "Measurement Units"
 
     def __str__(self) -> str:
-        return self.symbol
+        return str(self.symbol)
 
 
 class MeasurementSet(models.Model):

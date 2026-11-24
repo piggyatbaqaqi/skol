@@ -36,6 +36,8 @@ from .views import (
     # Classifier views
     TextClassifierView,
     JsonClassifierView,
+    StructuredSplitsView,
+    TextSplitsView,
     # Source context viewer
     SourceContextView,
     # User settings
@@ -91,10 +93,14 @@ urlpatterns = [
 
     # Collections
     path('collections/', CollectionListCreateView.as_view(), name='collection-list-create'),
-    path('collections/<int:collection_id>/', CollectionDetailView.as_view(), name='collection-detail'),
-    path('collections/user/<str:username>/', CollectionByUserView.as_view(), name='collection-by-user'),
-    path('collections/user-id/<int:user_id>/', CollectionByUserIdView.as_view(), name='collection-by-user-id'),
-    path('collections/import-guest/', GuestCollectionImportView.as_view(), name='collection-import-guest'),
+    path('collections/<int:collection_id>/', CollectionDetailView.as_view(),
+         name='collection-detail'),
+    path('collections/user/<str:username>/', CollectionByUserView.as_view(),
+         name='collection-by-user'),
+    path('collections/user-id/<int:user_id>/', CollectionByUserIdView.as_view(),
+         name='collection-by-user-id'),
+    path('collections/import-guest/', GuestCollectionImportView.as_view(),
+         name='collection-import-guest'),
     path('collections/<int:collection_id>/flag/',
          CollectionFlagView.as_view(), name='collection-flag'),
     path('collections/<int:collection_id>/hide/',
@@ -147,8 +153,14 @@ urlpatterns = [
     path('classifier/text/', TextClassifierView.as_view(), name='classifier-text'),
     path('classifier/json/', JsonClassifierView.as_view(), name='classifier-json'),
 
+    # Result-splitting tools (docs/plans/result-splitting-features.md, F2)
+    path('features/structured/', StructuredSplitsView.as_view(),
+         name='features-structured'),
+    path('features/text/', TextSplitsView.as_view(), name='features-text'),
+
     # Source context viewer endpoint
-    path('taxa/<str:treatment_id>/context/', SourceContextView.as_view(), name='treatments-context'),
+    path('taxa/<str:treatment_id>/context/', SourceContextView.as_view(),
+         name='treatments-context'),
 
     # User settings
     path('user-settings/', UserSettingsView.as_view(), name='user-settings'),

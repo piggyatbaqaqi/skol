@@ -291,6 +291,17 @@ class PublicationRegistry:
             'issn':      '0027-5514',
             'eissn':     '1557-2536',
         },
+        'mycological-writings-of-c-g-lloyd': {
+            # Lloyd's self-published serial (Mycological Notes, Letters,
+            # Synopses), Cincinnati 1898-1925; collected in 7 volumes.
+            'name':      'Mycological Writings of C. G. Lloyd',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/19766',
+            'publisher': 'C. G. Lloyd',
+            'doi':       '10.5962/bhl.title.19766',
+            'aliases': [
+                'Mycological writings of C. G. Lloyd',  # BHL ShortTitle
+            ],
+        },
         'mycology': {
             'name':      'Mycology: An International Journal on Fungal Biology',
             'address':   'https://www.tandfonline.com/journals/tmyc20',
@@ -456,7 +467,9 @@ class PublicationRegistry:
         'mykoweb-gsmnp': 'https://mykoweb.com/robots.txt',
         'mykoweb-pholiota': 'https://mykoweb.com/robots.txt',
         'mykoweb-misc': 'https://mykoweb.com/robots.txt',
+        'bhl': 'https://www.biodiversitylibrary.org/robots.txt',
         'mycosphere': 'https://mycosphere.org/robots.txt',
+        'naturalis': 'https://repository.naturalis.nl/robots.txt',
         'pensoft': 'https://pensoft.net/robots.txt',
         'mycology-taylor-francis': 'https://www.tandfonline.com/robots.txt',
         'internet-archive': 'https://archive.org/robots.txt',
@@ -677,6 +690,88 @@ class PublicationRegistry:
             'ingestor_class': 'IngentaIngestor',
             'mode': 'rss',
             'rss_url': 'https://api.ingentaconnect.com/content/wfbi/pimj?format=rss',
+        },
+        'lloyd-mycological-writings': {
+            # Whole volumes from each BHL item's Internet Archive copy,
+            # with BHL's article list stored as bhl_parts.  Needs
+            # BHL_API_KEY (environment or ~/.skol_env).
+            'name': 'Mycological Writings of C. G. Lloyd (BHL)',
+            'journal': 'mycological-writings-of-c-g-lloyd',
+            'address': 'https://www.biodiversitylibrary.org/api3',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'bibliography_id': '19766',
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'mcilvaine-bhl': {
+            # BHL creator 1905, Charles McIlvaine (1840-1909): One
+            # thousand American fungi: the 1900 first ed. (title 217265;
+            # public domain by date), the c1902 rev. ed. (1638) and the
+            # 1912 ed. revised by Millspaugh (26569).  Left out: 160110,
+            # a second scan of the 1912 ed. with no rights statement.
+            # No articles in BHL.
+            'name': 'Charles McIlvaine (BHL)',
+            'journal': None,  # an author
+            'address': 'https://www.biodiversitylibrary.org/creator/1905',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'creator_id': '1905',
+            'title_ids': ['217265', '1638', '26569'],
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'buller-bhl': {
+            # BHL creator 1881, A. H. R. Buller (1874-1944): Researches
+            # on fungi only (title 5397), plus the volumes holding his
+            # Annals of Botany articles.  Left out: three scans of Essays
+            # on wheat (17712, 48754, 57396), the Buller Memorial Library
+            # catalogue (59117) and Practical botany (221079).
+            'name': 'A. H. R. Buller (BHL)',
+            'journal': None,  # an author, across many journals
+            'address': 'https://www.biodiversitylibrary.org/creator/1881',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'creator_id': '1881',
+            'title_ids': ['5397'],
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'kauffman-bhl': {
+            # BHL creator 3484, C. H. Kauffman (1869-1931): his 3 titles
+            # and the volumes holding his 10 articles (Mycologia, Am. J.
+            # Bot., N. Am. Flora, ...), each stored whole under its own
+            # title.  Needs BHL_API_KEY.
+            'name': 'C. H. Kauffman (BHL)',
+            'journal': None,  # an author, across many journals
+            'address': 'https://www.biodiversitylibrary.org/creator/3484',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'creator_id': '3484',
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'persoonia-naturalis': {
+            # Full run 1959-present as per-article PDFs with Highwire
+            # metadata.  Overlaps persoonia-pmc (vol. 20+, 2008-) and the
+            # whole-issue mykoweb-journals PDFs; both kept by decision of
+            # 2026-11-23 — the per-article copies are preferred.
+            'name': 'Persoonia (Naturalis)',
+            'journal': 'persoonia',
+            'address': 'https://repository.naturalis.nl/search/query',
+            'source': 'naturalis',
+            'ingestor_class': 'NaturalisIngestor',
+            'mode': 'web',
+            'collection_id': '1',
+            'issn': '0031-5850',
+            'eissn': '1878-9080',
+            # robots.txt: Crawl-delay: 2
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 4000,
         },
         'ingenta-local': {
             'name': 'Ingenta Local BibTeX Files',

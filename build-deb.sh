@@ -72,7 +72,7 @@ fi
 echo "Pre-building outlines_core wheel against $PYTHON_BIN (Python $PY_VER, PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1)..."
 PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 "$PYTHON_BIN" -m pip wheel \
     'outlines_core==0.1.26' \
-    --no-deps --no-cache-dir \
+    --no-deps \
     --wheel-dir "staging${WHEEL_DIR}/"
 
 # Copy bin/*.py scripts to staging area
@@ -99,6 +99,33 @@ echo "Copying cron configuration..."
 mkdir -p staging/etc/cron.d
 cp debian/skol.cron staging/etc/cron.d/skol
 chmod ugo=r staging/etc/cron.d/skol
+
+# Shared read-only data (skol_share.py; Trello EMbuJc0r).  Paths are
+# relative to data/ and keep their subdirectories.  Installed under the
+# version's share/; postinst links /opt/skol/share to it beside
+# /opt/skol/bin.  tests/share_staging_test.py checks that every data/
+# file shipped code names is listed here.  Not shipped:
+# species/Export.csv (95 MB, nomenclature tokenizers only; user ruling
+# 2026-11-18).
+SHARE_FILES=(
+    feature_label_canonicalization.json
+    vocab_key_synonyms.json      # json_canonical, P2a: hand-curated
+    vocab_key_spellings.json     # json_canonical, P2a: generated
+    vocab_key_non_synonyms.json  # pairs no rule or entry may merge
+    approved_licenses.json       # content licence policy, see docs/approved-licenses.md
+    corpus_vocabulary.txt
+    corpus_vocabulary.CITATION.md
+    botanical_latin_wordlist.txt
+    botanical_latin_wordlist.CITATION.md  # its no-fee licence travels with it
+    personal_fungaria.json
+    LTWA_20160915.txt
+    authors/FungalNameAuthors.txt
+)
+echo "Copying shared data..."
+for share_file in "${SHARE_FILES[@]}"; do
+    mkdir -p "staging${VERSION_DIR}/share/$(dirname "$share_file")"
+    cp "data/$share_file" "staging${VERSION_DIR}/share/$share_file"
+done
 
 # Copy ontology files
 echo "Copying ontology files..."

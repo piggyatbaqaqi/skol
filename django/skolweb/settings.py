@@ -223,6 +223,15 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 # REST Framework settings
+# Tests may not reach real services: outbound connections fail the test
+# that made them, and the Collection -> CouchDB sync is off
+# (skolweb/test_runner.py).
+TEST_RUNNER = 'skolweb.test_runner.NetworkGuardRunner'
+
+# Sync Collections to CouchDB on save/delete (search/couchdb_sync.py).
+COUCHDB_SYNC_ENABLED = os.environ.get(
+    'COUCHDB_SYNC_ENABLED', 'true').lower() not in ('0', 'false', 'no')
+
 REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
@@ -414,9 +423,9 @@ LOGGING = {
             'formatter': 'verbose',
         },
         'file': {
-            'class': 'logging.handlers.RotatingFileHandler', # A common file handler
+            'class': 'logging.handlers.RotatingFileHandler',  # A common file handler
             'filename': LOG_FILE_PATH,
-            'maxBytes': 1024 * 1024 * 5, # 5 MB
+            'maxBytes': 1024 * 1024 * 5,  # 5 MB
             'backupCount': 5,
             'level': 'DEBUG',
             'formatter': 'verbose',

@@ -4,8 +4,11 @@ REST API views for SKOL semantic search.
 import logging
 import math
 import os
+import json
 import re
 import traceback
+import zipfile
+from urllib.parse import quote
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -18,7 +21,27 @@ import requests
 from requests.auth import HTTPBasicAuth
 
 from .deep_links import resolve_anchors
+from .export_service import export_user_data
 from .utils import get_redis_client
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from django.shortcuts import get_object_or_404
+from django.db import models
+from .models import (
+    Collection, SearchHistory, ExternalIdentifier,
+    IdentifierType, MeasurementSet, MeasurementUnit, UsageEvent,
+)
+from .serializers import (
+    CollectionListSerializer,
+    CollectionDetailSerializer,
+    CollectionCreateSerializer,
+    CollectionUpdateSerializer,
+    SearchHistorySerializer,
+    NomenclatureChangeSerializer,
+    ExternalIdentifierSerializer,
+    ExternalIdentifierCreateSerializer,
+    IdentifierTypeSerializer,
+    MeasurementSetSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +70,7 @@ def get_experiment_config(experiment_name):
             return resp.json()
     except Exception as e:
         logger.warning("Failed to load experiment '%s': %s",
-                        experiment_name, e)
+                       experiment_name, e)
     return None
 
 
@@ -116,6 +139,11 @@ class ExperimentListView(APIView):
 
     Per result, the response includes an ``approved`` boolean so the
     frontend can render a badge for the unfiltered view.
+
+    The user's current experiment (``get_user_experiment``) is always
+    listed, approved or not, and named in ``current``: choosing an
+    unapproved experiment reloads the page with the approved-only
+    listing, and the selector must still be able to show the choice.
     """
 
     def get(self, request):
@@ -143,6 +171,7 @@ class ExperimentListView(APIView):
             include_unapproved = request.GET.get(
                 'include_unapproved', ''
             ).lower() in ('1', 'true', 'yes')
+            current, _ = get_user_experiment(request)
 
             experiments = []
             for row in data.get('rows', []):
@@ -150,7 +179,8 @@ class ExperimentListView(APIView):
                 if doc.get('_id', '').startswith('_design/'):
                     continue
                 approved = doc.get('approved') is True
-                if not approved and not include_unapproved:
+                if (not approved and not include_unapproved
+                        and doc.get('_id') != current):
                     continue
                 experiments.append({
                     'name': doc.get('_id'),
@@ -167,6 +197,7 @@ class ExperimentListView(APIView):
                 'experiments': experiments,
                 'count': len(experiments),
                 'include_unapproved': include_unapproved,
+                'current': current,
             })
         except Exception as e:
             logger.error("Failed to list experiments: %s", e)
@@ -398,7 +429,8 @@ class BuildEmbeddingView(APIView):
                 # The lock will expire after TTL if process hangs
                 with open(log_file, 'a') as log_f:
                     log_f.write(f"\n{'='*70}\n")
-                    log_f.write(f"API-triggered build at {__import__('datetime').datetime.now()}\n")
+                    log_f.write(f"API-triggered build at "
+                                f"{__import__('datetime').datetime.now()}\n")
                     log_f.write(f"Command: {' '.join(cmd)}\n")
                     log_f.write(f"{'='*70}\n")
                     log_f.flush()
@@ -442,6 +474,83 @@ class BuildEmbeddingView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+def experiment_menus_key(request):
+    """(experiment name, its ``redis_keys.menus``) for the user.
+
+    ``redis_keys.menus`` names the Redis key holding the vocabulary
+    tree; the experiment record is its only source (see
+    docs/plans/experiment-record-canonical.md).  The key is None when
+    the record has none -- there is no shared fallback pointer.
+    """
+    name, exp = get_user_experiment(request)
+    key = ((exp or {}).get('redis_keys') or {}).get('menus') or None
+    return name, key
+
+
+VOCAB_COUNTS_SUFFIX = ':counts'
+
+
+def vocab_counts_key(menus_key):
+    """The path -> count hash stored beside the tree at ``menus_key``
+    (``counts_key`` in bin/build_vocab_tree.py): ``{<menus key>}:counts``,
+    hash-tagged into the tree key's Redis Cluster slot."""
+    return '{' + menus_key + '}' + VOCAB_COUNTS_SUFFIX
+
+
+VOCAB_ALSO_SUFFIX = ':also'
+
+
+def vocab_also_key(menus_key):
+    """The path -> synonyms hash beside the tree (``also_key`` in
+    bin/build_vocab_tree.py): ``{<menus key>}:also``.  Fields are
+    JSON-encoded display paths; values JSON lists of the synonyms renamed
+    into each (P2a, docs/plans/vocab-tree-narrowing.md).  Absent when no
+    synonym was applied."""
+    return '{' + menus_key + '}' + VOCAB_ALSO_SUFFIX
+
+
+def _tree_child(node, part):
+    """The key of ``node`` that path part ``part`` names: an exact match,
+    else the first that matches ignoring case, else None.  Trees built
+    from json_canonical keep case (``Pileus``)."""
+    if not isinstance(node, dict):
+        return None
+    if part in node:
+        return part
+    lowered = part.lower()
+    return next((k for k in node if k.lower() == lowered), None)
+
+
+def vocab_min_support(request):
+    """The user's vocabulary-menu minimum support: their
+    ``UserSettings.vocab_min_support``, else the build floor."""
+    from .models import UserSettings, VOCAB_MIN_SUPPORT_FLOOR
+
+    if not request.user.is_authenticated:
+        return VOCAB_MIN_SUPPORT_FLOOR
+    value = (UserSettings.objects.filter(user=request.user)
+             .values_list('vocab_min_support', flat=True).first())
+    return max(VOCAB_MIN_SUPPORT_FLOOR, value or VOCAB_MIN_SUPPORT_FLOOR)
+
+
+# Held by bin/build_vocab_tree while a build runs.
+VOCAB_BUILD_LOCK = 'skol:build:vocab_tree:lock'
+
+
+def vocab_tree_built(r, tree_key):
+    """A tree counts as built only with its counts hash beside it."""
+    return bool(tree_key and r.exists(tree_key)
+                and r.exists(vocab_counts_key(tree_key)))
+
+
+def _no_menus_key_response(experiment_name):
+    return Response(
+        {'error': f"Experiment '{experiment_name}' has no "
+                  f"redis_keys.menus"},
+        status=status.HTTP_404_NOT_FOUND,
+    )
+
+
 class BuildVocabTreeView(APIView):
     """
     API endpoint to trigger building vocabulary tree if it doesn't exist.
@@ -467,28 +576,20 @@ class BuildVocabTreeView(APIView):
         }
     """
 
-    def _get_menus_key(self, request):
-        """Get the menus Redis pointer key for the user's experiment."""
-        _, exp = get_user_experiment(request)
-        if exp:
-            return exp.get(
-                'redis_keys', {}
-            ).get('menus', 'skol:ui:menus_latest')
-        return 'skol:ui:menus_latest'
-
     def get(self, request):
         """Check if vocabulary tree exists."""
         try:
             r = get_redis_client(decode_responses=True)
 
-            # Check for latest pointer using experiment's menus key
-            menus_pointer = self._get_menus_key(request)
-            latest_key = r.get(menus_pointer)
+            # The tree lives at the experiment's menus key.
+            _, tree_key = experiment_menus_key(request)
 
-            if latest_key and r.exists(latest_key):
+            # A tree without its counts hash is not built: the widget
+            # POSTs here when children/ fails, and that must rebuild it.
+            if vocab_tree_built(r, tree_key):
                 # Get stats from the tree
                 import json
-                tree_json = r.get(latest_key)
+                tree_json = r.get(tree_key)
                 if tree_json:
                     data = json.loads(tree_json)
                     stats = data.get('stats', {})
@@ -496,11 +597,20 @@ class BuildVocabTreeView(APIView):
 
                     return Response({
                         'status': 'exists',
-                        'redis_key': latest_key,
+                        'redis_key': tree_key,
                         'version': version,
-                        'message': f'Vocabulary tree exists with {stats.get("total_nodes", 0)} nodes',
+                        'message': (f'Vocabulary tree exists with '
+                                    f'{stats.get("total_nodes", 0)} nodes'),
                         'stats': stats
                     })
+
+            # A build in progress holds the lock; the widget tells a
+            # running build from one that ended without a tree by this.
+            if r.exists(VOCAB_BUILD_LOCK):
+                return Response({
+                    'status': 'building',
+                    'message': 'A vocabulary tree build is in progress.'
+                })
 
             return Response({
                 'status': 'not_found',
@@ -528,21 +638,18 @@ class BuildVocabTreeView(APIView):
             # fallback chain (treatments_structured → treatments_full →
             # taxa_full) so a doc anywhere on the partial-migration
             # timeline still picks the right DB.
-            _, exp = get_user_experiment(request)
-            settings_default = getattr(
-                settings, 'VOCAB_TREE_DB', 'skol_treatments_full_dev',
-            )
-            default_db = resolve_treatments_structured_db(
-                exp, settings_default,
-            )
+            # The build reads the experiment's structured treatments
+            # and writes its redis_keys.menus; an admin may name a
+            # different source database.
+            experiment_name, tree_key = experiment_menus_key(request)
 
             if is_admin:
                 force = request.data.get('force', False)
-                db_name = request.data.get('db_name', default_db)
+                db_name = request.data.get('db_name')
             else:
                 # Non-admins can only trigger builds with defaults
                 force = False
-                db_name = default_db
+                db_name = None
                 # Log if they tried to use restricted parameters
                 if request.data.get('force') or request.data.get('db_name'):
                     logger.info(
@@ -553,21 +660,19 @@ class BuildVocabTreeView(APIView):
 
             r = get_redis_client(decode_responses=True)
 
-            # Check if already exists
-            menus_pointer = self._get_menus_key(request)
-            latest_key = r.get(menus_pointer)
-            exists = latest_key and r.exists(latest_key)
+            # Check if already exists (a tree without counts does not)
+            exists = vocab_tree_built(r, tree_key)
 
             if exists and not force:
                 import json
-                tree_json = r.get(latest_key)
+                tree_json = r.get(tree_key)
                 if tree_json:
                     data = json.loads(tree_json)
                     stats = data.get('stats', {})
 
                     return Response({
                         'status': 'exists',
-                        'redis_key': latest_key,
+                        'redis_key': tree_key,
                         'message': f'Vocabulary tree already exists with '
                                    f'{stats.get("total_nodes", 0)} nodes. '
                                    f'Use force=true to rebuild.',
@@ -575,10 +680,13 @@ class BuildVocabTreeView(APIView):
                     })
 
             # Trigger the vocab tree build as a background subprocess
-            logger.info(f"Starting vocab tree build from {db_name} (force={force})")
+            logger.info(
+                f"Starting vocab tree build for experiment "
+                f"{experiment_name} (db={db_name or 'from record'}, "
+                f"force={force})")
 
             # Check if a build is already in progress (lock managed by subprocess)
-            lock_key = 'skol:build:vocab_tree:lock'
+            lock_key = VOCAB_BUILD_LOCK
 
             if r.exists(lock_key):
                 logger.info("Vocab tree build already in progress (lock exists)")
@@ -607,7 +715,10 @@ class BuildVocabTreeView(APIView):
                         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
                 # Build command
-                cmd = [str(build_script), '--db', db_name, '--verbosity=2']
+                cmd = [str(build_script), '--experiment', experiment_name,
+                       '--verbosity=2']
+                if db_name:
+                    cmd += ['--db', db_name]
 
                 # Set environment variables
                 env = os.environ.copy()
@@ -626,7 +737,8 @@ class BuildVocabTreeView(APIView):
                 # Run in background with output to log file
                 with open(log_file, 'a') as log_f:
                     log_f.write(f"\n{'='*70}\n")
-                    log_f.write(f"API-triggered build at {__import__('datetime').datetime.now()}\n")
+                    log_f.write(f"API-triggered build at "
+                                f"{__import__('datetime').datetime.now()}\n")
                     log_f.write(f"Command: {' '.join(cmd)}\n")
                     log_f.write(f"{'='*70}\n")
                     log_f.flush()
@@ -968,14 +1080,16 @@ class SearchView(APIView):
 
         except ValueError as e:
             tb = traceback.format_exc()
-            logger.error(f"Embedding error for prompt='{prompt[:50]}...', embedding={embedding_name}: {e}\n{tb}")
+            logger.error(f"Embedding error for prompt='{prompt[:50]}...', "
+                         f"embedding={embedding_name}: {e}\n{tb}")
             return Response(
                 {'error': f'Embedding error: {str(e)}'},
                 status=status.HTTP_404_NOT_FOUND
             )
         except Exception as e:
             tb = traceback.format_exc()
-            logger.error(f"Search failed for prompt='{prompt[:50]}...', embedding={embedding_name}: {e}\n{tb}")
+            logger.error(f"Search failed for prompt='{prompt[:50]}...', "
+                         f"embedding={embedding_name}: {e}\n{tb}")
             return Response(
                 {'error': f'Search failed: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -1130,7 +1244,9 @@ class TreatmentsInfoView(APIView):
 
             # If not found and treatment_id doesn't have prefix, try with taxon_ prefix
             # This handles legacy embeddings that don't include the prefix
-            if response.status_code == 404 and not treatment_id.startswith('taxon_') and not treatment_id.startswith('collection_'):
+            if (response.status_code == 404
+                    and not treatment_id.startswith('taxon_')
+                    and not treatment_id.startswith('collection_')):
                 taxa_url_with_prefix = f"{couchdb_url}/{treatments_db}/taxon_{treatment_id}"
                 response = requests.get(taxa_url_with_prefix, auth=auth, timeout=30)
                 if response.status_code == 200:
@@ -1238,6 +1354,14 @@ class TreatmentsInfoView(APIView):
             )
 
 
+# The only attachments /api/pdf/ may serve.  The view is public, so any
+# other name (an annotation, extracted text, or a file kept for SKOL's
+# own use) must not be reachable through it; article.pdf is the copy the
+# pipeline licence-checks (docs/approved-licenses.md).  Database names:
+# Trello #491.
+SERVABLE_PDF_ATTACHMENTS = frozenset({'article.pdf'})
+
+
 class PDFAttachmentView(APIView):
     """
     API endpoint to retrieve PDF attachments from CouchDB documents.
@@ -1252,6 +1376,12 @@ class PDFAttachmentView(APIView):
     """
 
     def get(self, request, db_name, doc_id, attachment_name='article.pdf'):
+        if attachment_name not in SERVABLE_PDF_ATTACHMENTS:
+            # Same reply as a missing attachment; CouchDB is not asked.
+            return Response(
+                {'error': f'PDF attachment not found: {db_name}/{doc_id}/{attachment_name}'},
+                status=status.HTTP_404_NOT_FOUND
+            )
         UsageEvent.objects.create(
             user=request.user if request.user.is_authenticated else None,
             event_type='pdf_viewed',
@@ -1263,7 +1393,10 @@ class PDFAttachmentView(APIView):
             auth = HTTPBasicAuth(settings.COUCHDB_USERNAME, settings.COUCHDB_PASSWORD)
 
             # Fetch the attachment
-            attachment_url = f"{couchdb_url}/{db_name}/{doc_id}/{attachment_name}"
+            # Escaped: a '?' or '#' in an id must not end the CouchDB path.
+            attachment_url = (f"{couchdb_url}/{quote(db_name, safe='')}/"
+                              f"{quote(doc_id, safe='')}/"
+                              f"{quote(attachment_name, safe='')}")
             response = requests.get(attachment_url, auth=auth, timeout=60, stream=True)
 
             if response.status_code == 404:
@@ -1361,7 +1494,8 @@ class PDFFromTreatmentsView(APIView):
 
             if pdf_response.status_code == 404:
                 return Response(
-                    {'error': f'PDF attachment not found in ingest document: {ingest_db}/{ingest_doc_id}'},
+                    {'error': (f'PDF attachment not found in ingest document: '
+                               f'{ingest_db}/{ingest_doc_id}')},
                     status=status.HTTP_404_NOT_FOUND
                 )
 
@@ -1403,26 +1537,6 @@ class PDFFromTreatmentsView(APIView):
 # ============================================================================
 # Collection Views
 # ============================================================================
-
-from rest_framework.permissions import IsAuthenticated, AllowAny
-from django.shortcuts import get_object_or_404
-from django.db import models
-from .models import (
-    Collection, SearchHistory, ExternalIdentifier,
-    IdentifierType, MeasurementSet, MeasurementUnit, UsageEvent,
-)
-from .serializers import (
-    CollectionListSerializer,
-    CollectionDetailSerializer,
-    CollectionCreateSerializer,
-    CollectionUpdateSerializer,
-    SearchHistorySerializer,
-    NomenclatureChangeSerializer,
-    ExternalIdentifierSerializer,
-    ExternalIdentifierCreateSerializer,
-    IdentifierTypeSerializer,
-    MeasurementSetSerializer,
-)
 
 
 class IdentifierTypeListView(APIView):
@@ -2045,15 +2159,14 @@ class GuestCollectionImportView(APIView):
 # Vocabulary Tree Views
 # ============================================================================
 
-import json
-
 
 class VocabTreeView(APIView):
     """
     API endpoint to retrieve vocabulary trees from Redis.
 
     GET /api/vocab-tree/
-    Returns the latest vocabulary tree.
+    Returns the vocabulary tree named by the user's experiment
+    record's redis_keys.menus.
 
     Query parameters:
         - version: Specific version string (e.g., "2026_01_26_10_30")
@@ -2082,20 +2195,9 @@ class VocabTreeView(APIView):
             if version:
                 key = f"skol:ui:menus_{version}"
             else:
-                # Get the latest version using experiment's menus key
-                _, exp = get_user_experiment(request)
-                menus_pointer = 'skol:ui:menus_latest'
-                if exp:
-                    menus_pointer = exp.get(
-                        'redis_keys', {}
-                    ).get('menus', menus_pointer)
-                latest_key = r.get(menus_pointer)
-                if not latest_key:
-                    return Response(
-                        {'error': 'No vocabulary tree available'},
-                        status=status.HTTP_404_NOT_FOUND
-                    )
-                key = latest_key
+                experiment_name, key = experiment_menus_key(request)
+                if not key:
+                    return _no_menus_key_response(experiment_name)
 
             # Fetch the tree data
             tree_json = r.get(key)
@@ -2185,38 +2287,31 @@ class VocabTreeVersionsView(APIView):
             # including why count=100000 matters on large keyspaces).
             keys = list(r.scan_iter(match='skol:ui:menus_*', count=100000))
 
-            # Filter out the "latest" pointer
-            version_keys = [k for k in keys if k != 'skol:ui:menus_latest']
-
-            # Get metadata for each version
+            # Get metadata for each tree.  A key whose value is not a
+            # tree object (a leftover pointer) is not a version.
             versions = []
-            for key in sorted(version_keys, reverse=True):  # Newest first
+            for key in sorted(keys, reverse=True):  # Newest first
+                # A tree's counts hash matches the pattern too; GET on a
+                # hash raises WRONGTYPE.
+                if key.endswith(VOCAB_COUNTS_SUFFIX):
+                    continue
                 try:
-                    tree_json = r.get(key)
-                    if tree_json:
-                        data = json.loads(tree_json)
-                        versions.append({
-                            'key': key,
-                            'version': data.get('version'),
-                            'created_at': data.get('created_at'),
-                            'stats': data.get('stats', {})
-                        })
-                except (json.JSONDecodeError, TypeError):
-                    # Skip malformed entries
-                    versions.append({
-                        'key': key,
-                        'version': key.replace('skol:ui:menus_', ''),
-                        'created_at': None,
-                        'stats': {}
-                    })
-
-            # Get the current "latest" pointer
-            latest = r.get('skol:ui:menus_latest')
+                    data = json.loads(r.get(key) or '')
+                except (json.JSONDecodeError, TypeError,
+                        redis.exceptions.ResponseError):
+                    continue
+                if not isinstance(data, dict) or 'tree' not in data:
+                    continue
+                versions.append({
+                    'key': key,
+                    'version': data.get('version'),
+                    'created_at': data.get('created_at'),
+                    'stats': data.get('stats', {})
+                })
 
             return Response({
                 'versions': versions,
                 'count': len(versions),
-                'latest': latest
             })
 
         except Exception as e:
@@ -2237,12 +2332,19 @@ class VocabTreeChildrenView(APIView):
     Query parameters:
         - path: Dot-separated path (e.g., "pileus.shape")
                 If omitted, returns top-level keys.
-        - version: Specific version (default: latest)
+        - version: Specific version (default: the experiment's tree)
+
+    Children are ordered by descending document support (ties
+    alphabetical), read from the tree's ``{<key>}:counts`` hash, and those
+    found in fewer documents than the user's ``vocab_min_support``
+    (default 2) are left out.  A tree without its counts hash is a 500:
+    rebuild it.
 
     Response format:
         {
             "path": "pileus.shape",
             "children": ["convex", "flat", "umbonate", ...],
+            "counts": {"convex": 812, "flat": 301, ...},
             "count": 15,
             "has_grandchildren": {"convex": true, "flat": false, ...}
         }
@@ -2259,13 +2361,9 @@ class VocabTreeChildrenView(APIView):
             if version:
                 key = f"skol:ui:menus_{version}"
             else:
-                latest_key = r.get("skol:ui:menus_latest")
-                if not latest_key:
-                    return Response(
-                        {'error': 'No vocabulary tree available'},
-                        status=status.HTTP_404_NOT_FOUND
-                    )
-                key = latest_key
+                experiment_name, key = experiment_menus_key(request)
+                if not key:
+                    return _no_menus_key_response(experiment_name)
 
             # Fetch the tree
             tree_json = r.get(key)
@@ -2275,17 +2373,29 @@ class VocabTreeChildrenView(APIView):
                     status=status.HTTP_404_NOT_FOUND
                 )
 
+            counts_key = vocab_counts_key(key)
+            if not r.exists(counts_key):
+                message = (f'Vocabulary counts missing: {counts_key}. '
+                           f'Rebuild the vocabulary tree.')
+                logger.error(message)
+                return Response(
+                    {'error': message},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+
             data = json.loads(tree_json)
             tree = data.get('tree', {})
 
             # Navigate to path
             current = tree
+            found = []
             if path:
                 path_parts = path.split('.')
                 for part in path_parts:
-                    part_lower = part.lower()
-                    if isinstance(current, dict) and part_lower in current:
-                        current = current[part_lower]
+                    name = _tree_child(current, part)
+                    if name is not None:
+                        current = current[name]
+                        found.append(name)
                     else:
                         return Response(
                             {'error': f'Path not found: {path}'},
@@ -2297,20 +2407,28 @@ class VocabTreeChildrenView(APIView):
                 return Response({
                     'path': path or None,
                     'children': [],
+                    'counts': {},
                     'count': 0,
                     'has_grandchildren': {},
                     'is_leaf': True
                 })
 
-            children = sorted(current.keys())
+            counts = _child_counts(r, counts_key, found, current)
+            threshold = vocab_min_support(request)
+            children = sorted(
+                (c for c in current if counts[(c,)] >= threshold),
+                key=lambda c: (-counts[(c,)], c))
             has_grandchildren = {
-                child: isinstance(current[child], dict) and bool(current[child])
+                child: any(counts[(child, g)] >= threshold
+                           for g in (current[child] or {}))
                 for child in children
             }
 
             return Response({
                 'path': path or None,
                 'children': children,
+                'counts': {c: counts[(c,)] for c in children},
+                'also': _child_also(r, vocab_also_key(key), found, children),
                 'count': len(children),
                 'has_grandchildren': has_grandchildren,
                 'is_leaf': False
@@ -2328,6 +2446,32 @@ class VocabTreeChildrenView(APIView):
                 {'error': str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+def _child_counts(r, counts_key, found, current):
+    """Support of each child and grandchild of the node at display path
+    ``found``, keyed by the path below it: ``(child,)`` and
+    ``(child, grandchild)``.  Read with one HMGET; absent fields are 0."""
+    rel = []
+    for child, grandchildren in current.items():
+        rel.append((child,))
+        if isinstance(grandchildren, dict):
+            rel.extend((child, g) for g in grandchildren)
+    if not rel:
+        return {}
+    fields = [json.dumps(found + list(p), ensure_ascii=False) for p in rel]
+    values = r.hmget(counts_key, fields)
+    return {p: int(v) if v is not None else 0 for p, v in zip(rel, values)}
+
+
+def _child_also(r, also_key, found, children):
+    """The synonyms renamed into each child, for those that have any:
+    ``{child: [name, ...]}``.  One HMGET; an absent hash is no synonyms."""
+    if not children:
+        return {}
+    fields = [json.dumps(found + [c], ensure_ascii=False) for c in children]
+    values = r.hmget(also_key, fields)
+    return {c: json.loads(v) for c, v in zip(children, values) if v}
 
 
 class TextClassifierView(APIView):
@@ -2361,7 +2505,8 @@ class TextClassifierView(APIView):
             skol_root = settings.SKOL_ROOT_PATH
             if skol_root not in sys.path:
                 sys.path.insert(0, skol_root)
-            from treatments_classifier.treatments_decision_tree import TreatmentsDecisionTreeClassifier
+            from treatments_classifier.treatments_decision_tree import (
+                TreatmentsDecisionTreeClassifier)
 
             # Resolve treatments DB from the active experiment (post-Step-3
             # rename uses ``databases.treatments``, not ``databases.taxa``).
@@ -2601,6 +2746,132 @@ def _collect_ann_db_candidates(
     return candidates
 
 
+# ---------------------------------------------------------------------------
+# Result-splitting tools (docs/plans/result-splitting-features.md, F2):
+# Structured Splits and Text Splits.  Scoring is F1's
+# (treatments_classifier/result_splits.py).
+# ---------------------------------------------------------------------------
+
+SPLITS_DEFAULT_TOP_N = 30
+
+
+def _fetch_result_docs(db_name, ids):
+    """The documents with these ids from ``db_name``, in one
+    ``_all_docs`` request, in the order given; ids not found are left
+    out."""
+    auth = HTTPBasicAuth(settings.COUCHDB_USERNAME, settings.COUCHDB_PASSWORD)
+    url = f"{settings.COUCHDB_URL}/{db_name}/_all_docs?include_docs=true"
+    resp = requests.post(url, json={'keys': list(ids)}, auth=auth, timeout=30)
+    resp.raise_for_status()
+    return [row['doc'] for row in resp.json().get('rows', [])
+            if isinstance(row.get('doc'), dict)]
+
+
+def _splits_request(request):
+    """``(treatment_ids, top_n)`` from the body, or a 400 Response."""
+    treatment_ids = request.data.get('treatment_ids')
+    if not treatment_ids or not isinstance(treatment_ids, list):
+        return None, Response(
+            {'error': 'treatment_ids must be a non-empty list'},
+            status=status.HTTP_400_BAD_REQUEST)
+    top_n = request.data.get('top_n', SPLITS_DEFAULT_TOP_N)
+    if isinstance(top_n, bool) or not isinstance(top_n, int) or top_n < 1:
+        return None, Response(
+            {'error': 'top_n must be a positive integer'},
+            status=status.HTTP_400_BAD_REQUEST)
+    return (treatment_ids, top_n), None
+
+
+def _skol_path():
+    """Put the repo root on the path for the scoring modules."""
+    import sys
+    if settings.SKOL_ROOT_PATH not in sys.path:
+        sys.path.insert(0, settings.SKOL_ROOT_PATH)
+
+
+class StructuredSplitsView(APIView):
+    """POST /api/features/structured/ — how each part, attribute and
+    value of the results' structured descriptions splits them.
+
+    Body: ``{treatment_ids: [...], top_n: 30}``.  Each result's
+    ``json_canonical`` is used when it is fresh against the experiment's
+    ``vocab_canonical`` pin, else its ``json_annotated``.  Response: F1's
+    ``{n_results, parts}`` plus ``canonical_version`` (the pin),
+    ``n_missing`` (ids not found) and ``n_fallback``.
+    """
+
+    def post(self, request):
+        parsed, error = _splits_request(request)
+        if error is not None:
+            return error
+        treatment_ids, top_n = parsed
+        try:
+            _skol_path()
+            from treatments_classifier.result_splits import score_structured
+            from treatments_to_structured.vocab_canonical import (
+                is_fresh, parse_annotated)
+
+            _, exp = get_user_experiment(request)
+            db_name = resolve_treatments_structured_db(
+                exp, getattr(settings, 'VOCAB_TREE_DB',
+                             'skol_treatments_full_dev'))
+            pin = (exp or {}).get('vocab_canonical') or None
+            docs = _fetch_result_docs(db_name, treatment_ids)
+            structures = []
+            fallback = 0
+            for doc in docs:
+                if pin and is_fresh(doc, pin) and isinstance(
+                        doc.get('json_canonical'), dict):
+                    structures.append(doc['json_canonical'])
+                else:
+                    fallback += 1
+                    structures.append(parse_annotated(doc) or {})
+            result = score_structured(structures, top_n=top_n)
+            result.update({
+                'canonical_version': pin,
+                'n_missing': len(treatment_ids) - len(docs),
+                'n_fallback': fallback,
+            })
+            return Response(result)
+        except Exception as e:
+            logger.error(f"Structured splits error: {e}\n"
+                         f"{traceback.format_exc()}")
+            return Response({'error': str(e)},
+                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class TextSplitsView(APIView):
+    """POST /api/features/text/ — how each word and word pair of the
+    results' descriptions splits them.
+
+    Body: ``{treatment_ids: [...], top_n: 30}``.  Response: F1's
+    ``{n_results, features}`` plus ``n_missing`` (ids not found).
+    """
+
+    def post(self, request):
+        parsed, error = _splits_request(request)
+        if error is not None:
+            return error
+        treatment_ids, top_n = parsed
+        try:
+            _skol_path()
+            from treatments_classifier.result_splits import score_text
+
+            _, exp = get_user_experiment(request)
+            db_name = resolve_treatments_prose_db(
+                exp, getattr(settings, 'TREATMENTS_DB_NAME',
+                             'skol_treatments_dev'))
+            docs = _fetch_result_docs(db_name, treatment_ids)
+            result = score_text(
+                [str(doc.get('description') or '') for doc in docs],
+                top_n=top_n)
+            result['n_missing'] = len(treatment_ids) - len(docs)
+            return Response(result)
+        except Exception as e:
+            logger.error(f"Text splits error: {e}\n{traceback.format_exc()}")
+            return Response({'error': str(e)},
+                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 class SourceContextView(APIView):
     """
     Retrieve windowed source text with highlight markers for the Source Context Viewer.
@@ -2748,7 +3019,6 @@ class SourceContextView(APIView):
 
             text_response = None
             attachment_name = None
-            ann_db = None
             for candidate_db in ann_db_candidates:
                 for ann_name in attachment_names:
                     attachment_url = (
@@ -2760,7 +3030,6 @@ class SourceContextView(APIView):
                     )
                     if text_response.status_code == 200:
                         attachment_name = ann_name
-                        ann_db = candidate_db
                         break
                 if attachment_name is not None:
                     break
@@ -2812,7 +3081,9 @@ class SourceContextView(APIView):
             for start, end in highlights:
                 if merged_highlights and start <= merged_highlights[-1][1]:
                     # Overlapping or adjacent - merge
-                    merged_highlights[-1] = (merged_highlights[-1][0], max(end, merged_highlights[-1][1]))
+                    merged_highlights[-1] = (
+                        merged_highlights[-1][0],
+                        max(end, merged_highlights[-1][1]))
                 else:
                     merged_highlights.append((start, end))
 
@@ -3207,8 +3478,6 @@ class CommentCopyNomenclatureView(APIView):
 # Data Export
 # ============================================================================
 
-from .export_service import export_user_data
-
 
 class ExportMyDataView(APIView):
     """
@@ -3274,7 +3543,10 @@ class MeasurementSetListCreateView(APIView):
             except Exception as e:
                 if 'unique' in str(e).lower():
                     return Response(
-                        {'error': f'A measurement set for "{request.data.get("feature", "spores")}" already exists in this collection'},
+                        {'error': (
+                            f'A measurement set for '
+                            f'"{request.data.get("feature", "spores")}" '
+                            f'already exists in this collection')},
                         status=status.HTTP_409_CONFLICT
                     )
                 raise
@@ -3396,8 +3668,6 @@ class PostInatCommentView(APIView):
                 {'error': 'Collection has no description to post'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        comment_body = description
-
         nomenclature = (collection.nomenclature or '').strip()
         if nomenclature.lower() == 'unknown':
             nomenclature = ''
@@ -3597,7 +3867,6 @@ class ProjectListCreateView(APIView):
         })
 
     def post(self, request):
-        from .models import Project
         from .serializers import ProjectCreateSerializer, ProjectSerializer
 
         serializer = ProjectCreateSerializer(data=request.data)
@@ -3870,8 +4139,6 @@ class ImportView(APIView):
 
     def post(self, request):
         import io
-        import json
-        import zipfile
 
         uploaded = request.FILES.get('file')
         if not uploaded:
@@ -3915,9 +4182,8 @@ class ImportView(APIView):
     # ------------------------------------------------------------------
 
     def _import_project(self, request, zf: 'zipfile.ZipFile'):
-        import json
         from django.contrib.auth.models import User as DjangoUser
-        from .models import Collection, Project, CollectionProject
+        from .models import Project, CollectionProject
 
         project_data = json.loads(zf.read('project.json'))
 

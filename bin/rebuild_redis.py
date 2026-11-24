@@ -9,7 +9,8 @@ up a new environment.
 Keys rebuilt:
   - skol:classifier:model:*    (from train_classifier.py)
   - skol:embedding:*           (from embed_treatments.py)
-  - skol:ui:menus_*            (from build_vocab_tree.py)
+  - skol:ui:menus_*            (from build_vocab_tree.py; the tree, and
+                                its {<key>}:counts hash)
   - skol:fungaria              (from manage_fungaria.py)
 
 Usage:
@@ -32,19 +33,21 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-# Add bin directory to path for env_config
+# The repository root and bin/, for running from a checkout: env_config
+# imports root modules (skol_share, treatments_to_structured).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from env_config import get_env_config, create_redis_client
+from env_config import get_env_config, create_redis_client  # noqa: E402
 
 
 # ============================================================================
 # Component Definitions
 # ============================================================================
 
-COMPONENTS = {
+COMPONENTS: Dict[str, Dict[str, Any]] = {
     'classifier': {
         'name': 'Classifier Model',
         'keys': ['skol:classifier:model:*'],
@@ -120,7 +123,10 @@ COMPONENTS = {
     },
     'vocab_tree': {
         'name': 'Vocabulary Tree',
-        'keys': ['skol:ui:menus_*', 'skol:ui:menus_latest'],
+        # The tree, and its counts and synonyms hashes, hash-tagged into
+        # the tree's slot.
+        'keys': ['skol:ui:menus_*', '{skol:ui:menus_*}:counts',
+                 '{skol:ui:menus_*}:also'],
         'script': 'build_vocab_tree',
         'args': [],
         'verbosity_style': 'flag',  # --verbosity N
@@ -258,15 +264,16 @@ def run_component(
 
 def main():
     """Main entry point for the rebuild script."""
+    component_lines = '\n'.join(
+        f"  {name:12} - {config['description']}"
+        for name, config in COMPONENTS.items()
+    )
     parser = argparse.ArgumentParser(
         description='Rebuild all SKOL Redis keys',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Components:
-""" + '\n'.join([
-    f"  {name:12} - {config['description']}"
-    for name, config in COMPONENTS.items()
-]) + """
+""" + component_lines + """
 
 Examples:
   %(prog)s                          # Rebuild all
@@ -296,7 +303,8 @@ Examples:
         type=str,
         default=None,
         metavar='COMPONENTS',
-        help='Only rebuild specific components (comma-separated: classifier,embeddings,vocab_tree,fungaria)'
+        help='Only rebuild specific components (comma-separated: '
+             'classifier,embeddings,vocab_tree,fungaria)'
     )
     parser.add_argument(
         '--verbosity',

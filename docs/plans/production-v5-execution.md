@@ -20,7 +20,7 @@ top-level concerns motivated the plan:
    per-feature support.  (Heaps' Law analysis, see
    `jupyter/heaps_law_analysis.ipynb`.)
 2. Terminology equivalence dictionary
-   (`docs/feature_label_canonicalization.json`) needs 1+
+   (`data/feature_label_canonicalization.json`) needs 1+
    human passes.
 3. Treatment extractor problems — merged treatments (§6 in
    the memo, 12+ documented cases).
@@ -94,7 +94,7 @@ top-level concerns motivated the plan:
 
 * **Owner**: operator (human judgment call).
 * **Current state**: 26 drift entries in
-  `docs/feature_label_canonicalization.json`, curated
+  `data/feature_label_canonicalization.json`, curated
   ad-hoc during review passes.
 * **Target**: comprehensive pass identifying every
   Claude-emitted label variant that maps to a canonical
@@ -956,7 +956,7 @@ invented phrasings — was tested and does not hold.
   `Asterocystidia → pleurocystidia`.  Mycological morphology is built
   from a small set of morphemes, so string proximity says little about
   biological identity.  This is the hazard
-  `docs/feature_label_non_synonyms.md` exists to record; a similarity
+  `data/feature_label_non_synonyms.md` exists to record; a similarity
   sweep is a candidate *generator*, never a decider.
 * OCR damage reaches the spans (`Pyenidiospores`, `Lo wER SURFACE`)
   but **zero** hapax labels look OCR-damaged — the annotator repairs
@@ -1179,15 +1179,34 @@ Reasons to revise this plan:
   validation from pathology detection.
 * [docs/data_quality_production_v4_model.md](../data_quality_production_v4_model.md)
   — the failure-mode catalogue this plan responds to.
-* [docs/feature_label_canonicalization.json](../feature_label_canonicalization.json)
+* [data/feature_label_canonicalization.json](../../data/feature_label_canonicalization.json)
   — Track B's target artifact.
 * [jupyter/heaps_law_analysis.ipynb](../../jupyter/heaps_law_analysis.ipynb)
   — vocabulary-coverage curve; drives Track A's target
   volume.
 * [docs/schema_constrained_pipeline.md](../schema_constrained_pipeline.md)
   — Phase 1 context for the bootstrap annotator.
+* [experiment-record-canonical.md](experiment-record-canonical.md)
+  — how a deployed experiment drives production (menus, deploy,
+  cron); v5's deploy depends on it.
+* [vocab-tree-narrowing.md](vocab-tree-narrowing.md) and
+  [../vocab_tree_layer_rulings.md](../vocab_tree_layer_rulings.md)
+  — R5a's canonicalization measured on the production JSON keys.
+  Covers the synonym map in `data/`, pinned by the experiment record,
+  and the structural edits (drop a layer, move a subtree, insert a
+  layer, key to value) with per-layer rulings.
 
 ## Change log
+
+* **2026-11-16** — **R5a has a measured input.**  The Vocabulary tree
+  built from `production_v4_1`'s `json_annotated` has 1.89 M nodes;
+  80–96 % of each level occurs in one document.  The plan
+  [vocab-tree-narrowing.md](vocab-tree-narrowing.md) splits §3's
+  "canonicalize / merge paths / prune dead layers" into operations
+  that can be decided separately.  Renames (synonyms) and dropping
+  container layers can go ahead of R5a.  Moves and inserted layers
+  wait for its schema.  The work items themselves are still
+  enumerated only on Trello; this plan records their results.
 
 * **2026-09-11** — **R1 ran: per-clause is 2.9x slower, and the runtime
   is the real constraint.**  Full table in the M6 R1 result section

@@ -1,18 +1,23 @@
 /**
- * FeatureSelectionWidget - Tabbed widget with Vocabulary, Text Features, and JSON Features
+ * FeatureSelectionWidget - Tabbed widget of tools for the Description field
  *
- * Provides three modes for adding terms to the Description field:
  * - Vocabulary: existing VocabTreeWidget (cascading selector)
  * - Text Features: ranked features from TaxaDecisionTreeClassifier
  * - JSON Features: ranked features from TaxaJsonClassifier
+ * - Text Splits, Structured Splits: how features divide the search
+ *   results (docs/plans/result-splitting-features.md; ResultSplitsPanels)
+ * - Metrics: MetricsWidget
  *
  * Feature tabs show checkboxes ranked by decision tree importance.
  * Users select features and click "Add to Description" to append text
  * with trailing semicolons.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import Select from 'react-select';
 import VocabTreeWidget from './VocabTreeWidget';
 import MetricsWidget from './MetricsWidget';
+import { StructuredSplitsPanel, TextSplitsPanel } from './ResultSplitsPanels';
+import { fitTabs, useTabMeasurements } from './tabOverflow';
 import { insertIntoDescription } from './descriptionUtils';
 import './FeatureSelectionWidget.css';
 
@@ -167,10 +172,18 @@ const FeatureBrowserPanel = ({
 
 const TABS = [
   { id: 'vocabulary', label: 'Vocabulary' },
+  { id: 'structured-splits', label: 'Structured Splits' },
+  { id: 'text-splits', label: 'Text Splits' },
+  { id: 'metrics', label: 'Metrics' },
   { id: 'text-features', label: 'Text Features' },
   { id: 'json-features', label: 'JSON Features' },
-  { id: 'metrics', label: 'Metrics' },
 ];
+
+// The result-splitting tabs: tab id -> endpoint under apiBaseUrl.
+const SPLITS_ENDPOINTS = {
+  'text-splits': 'features/text/',
+  'structured-splits': 'features/structured/',
+};
 
 /**
  * FeatureSelectionWidget Component
@@ -183,6 +196,21 @@ const TABS = [
  * @param {string} props.settingsSelector - CSS selector for settings container to observe
  * @param {number|string|null} props.collectionId - Active collection ID for metrics
  */
+// Compact react-select styles for the "More" tab menu.
+const MORE_SELECT_STYLES = {
+  control: base => ({
+    ...base, minHeight: 32, border: 'none', boxShadow: 'none',
+    background: 'transparent', cursor: 'pointer',
+  }),
+  valueContainer: base => ({ ...base, padding: '0 4px' }),
+  placeholder: base => ({ ...base, fontSize: 13, color: '#6c757d' }),
+  indicatorSeparator: () => ({ display: 'none' }),
+  dropdownIndicator: base => ({ ...base, padding: 4 }),
+  menu: base => ({ ...base, width: 180, right: 0, zIndex: 20 }),
+  menuList: base => ({ ...base, maxHeight: 240 }),
+  option: base => ({ ...base, fontSize: 13 }),
+};
+
 const FeatureSelectionWidget = ({
   apiBaseUrl = '/api',
   onAddToDescription,
@@ -192,6 +220,15 @@ const FeatureSelectionWidget = ({
   collectionId,
 }) => {
   const [activeTab, setActiveTab] = useState('vocabulary');
+
+  // Tab overflow: tabs that do not fit go into the "More" menu.
+  const {
+    barRef, measureRef, available, widths, moreWidth,
+  } = useTabMeasurements();
+  const { visible: visibleTabIds, overflow: overflowTabIds } = fitTabs({
+    ids: TABS.map(t => t.id), widths, available, moreWidth, active: activeTab,
+  });
+  const tabById = Object.fromEntries(TABS.map(t => [t.id, t]));
 
   // Text features state
   const [textFeatures, setTextFeatures] = useState(null);
@@ -206,6 +243,14 @@ const FeatureSelectionWidget = ({
   const [jsonLoading, setJsonLoading] = useState(false);
   const [jsonError, setJsonError] = useState(null);
   const [jsonSelected, setJsonSelected] = useState(new Set());
+
+  // Result-splitting tabs, by tab id: response, loading, error
+  const emptySplits = () => ({
+    'text-splits': { data: null, loading: false, error: null },
+    'structured-splits': { data: null, loading: false, error: null },
+  });
+  const [splits, setSplits] = useState(emptySplits);
+  const splitsFetchedRef = useRef({});
 
   // Taxa IDs from search results
   const [taxaIds, setTaxaIds] = useState(null);
@@ -249,6 +294,8 @@ const FeatureSelectionWidget = ({
         setJsonMetadata(null);
         setJsonError(null);
         setJsonSelected(new Set());
+        splitsFetchedRef.current = {};
+        setSplits(emptySplits());
       }
     };
 
@@ -308,6 +355,39 @@ const FeatureSelectionWidget = ({
   }, [apiBaseUrl, readClassifierSettings]);
 
   /**
+   * Fetch one result-splitting tab's scores for these results.
+   */
+  const fetchSplits = useCallback(async (tabId, ids) => {
+    const update = (patch) => setSplits(prev => ({
+      ...prev, [tabId]: { ...prev[tabId], ...patch },
+    }));
+    splitsFetchedRef.current[tabId] = ids;
+    update({ loading: true, error: null });
+    try {
+      const response = await fetch(`${apiBaseUrl}/${SPLITS_ENDPOINTS[tabId]}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCSRFToken(),
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          treatment_ids: ids,
+          top_n: readClassifierSettings().top_n,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      update({ data, loading: false });
+    } catch (err) {
+      console.error(`Failed to fetch ${tabId}:`, err);
+      update({ loading: false, error: err.message });
+    }
+  }, [apiBaseUrl, readClassifierSettings]);
+
+  /**
    * Fetch features when switching to a feature tab (lazy loading)
    */
   useEffect(() => {
@@ -317,8 +397,23 @@ const FeatureSelectionWidget = ({
       fetchFeatures('text', taxaIds);
     } else if (activeTab === 'json-features' && fetchedForRef.current.json !== taxaIds) {
       fetchFeatures('json', taxaIds);
+    } else if (activeTab in SPLITS_ENDPOINTS
+               && splitsFetchedRef.current[activeTab] !== taxaIds) {
+      fetchSplits(activeTab, taxaIds);
     }
-  }, [activeTab, taxaIds, fetchFeatures]);
+  }, [activeTab, taxaIds, fetchFeatures, fetchSplits]);
+
+  /**
+   * Add text from a result-splitting tab, naming the tab as its source.
+   */
+  const addFromSplits = useCallback((text, source) => {
+    if (onAddToDescription) {
+      onAddToDescription(text, source);
+    }
+    if (descriptionRef?.current) {
+      insertIntoDescription(descriptionRef.current, text);
+    }
+  }, [onAddToDescription, descriptionRef]);
 
   /**
    * Toggle a feature selection
@@ -367,6 +462,15 @@ const FeatureSelectionWidget = ({
    * Handle tab keyboard navigation (arrow keys)
    */
   const tabRefs = useRef({});
+  // A tab chosen by keyboard may only appear in the bar on the next
+  // render (it was in "More"), so focus it once it is there.
+  const focusPendingRef = useRef(false);
+  useEffect(() => {
+    if (focusPendingRef.current) {
+      focusPendingRef.current = false;
+      tabRefs.current[activeTab]?.focus();
+    }
+  }, [activeTab]);
   const handleTabKeyDown = (e, tabId) => {
     const tabIds = TABS.map(t => t.id);
     const currentIndex = tabIds.indexOf(tabId);
@@ -387,15 +491,16 @@ const FeatureSelectionWidget = ({
     }
 
     if (newIndex >= 0) {
+      focusPendingRef.current = true;
       setActiveTab(tabIds[newIndex]);
-      tabRefs.current[tabIds[newIndex]]?.focus();
     }
   };
 
   return (
     <div className="feature-selection-widget">
+      <div className="feature-tabs-bar" ref={barRef}>
       <div role="tablist" aria-label="Feature selection mode" className="feature-tabs">
-        {TABS.map(tab => (
+        {visibleTabIds.map(id => tabById[id]).map(tab => (
           <button
             type="button"
             key={tab.id}
@@ -412,6 +517,33 @@ const FeatureSelectionWidget = ({
             {tab.label}
           </button>
         ))}
+      </div>
+      {/* Every label, measured off-screen, so the bar knows what fits;
+          before "More", whose menu should come last in the page. */}
+      <div className="feature-tabs-measure" ref={measureRef} aria-hidden="true">
+        {TABS.map(tab => (
+          <span key={tab.id} className="feature-tab feature-tab-measure">
+            {tab.label}
+          </span>
+        ))}
+        <span className="feature-tabs-more" data-more="true" />
+      </div>
+      {overflowTabIds.length > 0 && (
+        <div className="feature-tabs-more">
+          <Select
+            aria-label="More tabs"
+            placeholder="More"
+            value={null}
+            isSearchable={false}
+            options={overflowTabIds.map(id => ({
+              value: id, label: tabById[id].label,
+            }))}
+            onChange={option => option && setActiveTab(option.value)}
+            styles={MORE_SELECT_STYLES}
+            classNamePrefix="feature-more"
+          />
+        </div>
+      )}
       </div>
 
       {/* Vocabulary panel */}
@@ -462,6 +594,33 @@ const FeatureSelectionWidget = ({
           label="JSON features ranked by importance"
         />
       )}
+
+      {/* Result-splitting panels: kept mounted, so ticks survive a tab
+          switch, and hidden while another tab is active. */}
+      <div
+        id="panel-text-splits"
+        role="tabpanel"
+        aria-labelledby="tab-text-splits"
+        className="feature-panel"
+        hidden={activeTab !== 'text-splits'}
+      >
+        <TextSplitsPanel
+          {...splits['text-splits']}
+          onAddToDescription={(text) => addFromSplits(text, 'text-splits')}
+        />
+      </div>
+      <div
+        id="panel-structured-splits"
+        role="tabpanel"
+        aria-labelledby="tab-structured-splits"
+        className="feature-panel"
+        hidden={activeTab !== 'structured-splits'}
+      >
+        <StructuredSplitsPanel
+          {...splits['structured-splits']}
+          onAddToDescription={(text) => addFromSplits(text, 'structured-splits')}
+        />
+      </div>
 
       {/* Metrics panel */}
       {activeTab === 'metrics' && (

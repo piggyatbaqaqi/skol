@@ -26,12 +26,13 @@ class TestV3LogisticPipeline(unittest.TestCase):
         """The legacy list was: train, predict, annotate_jats,
         extract_treatments, embed, treatments_to_json, annotate_spans,
         evaluate, build_vocab, build_sources_stats.  Evaluate
-        splits into predict_golden + score_golden — everything
-        else stays."""
+        splits into predict_golden + score_golden, and
+        canonicalize_json follows treatments_to_json (P2a)."""
         names = tuple(s.name for s in self.pipeline)
         self.assertEqual(names, (
             'train', 'predict', 'annotate_jats', 'extract_treatments',
-            'embed', 'treatments_to_json', 'annotate_spans',
+            'embed', 'treatments_to_json', 'canonicalize_json',
+            'annotate_spans',
             'predict_golden', 'score_golden',
             'build_vocab', 'build_sources_stats',
         ))
@@ -44,7 +45,8 @@ class TestV3LogisticPipeline(unittest.TestCase):
         sequential = tuple(s.name for s in self.pipeline if s.sequential)
         self.assertEqual(sequential, (
             'train', 'predict', 'annotate_jats', 'extract_treatments',
-            'embed', 'treatments_to_json', 'annotate_spans',
+            'embed', 'treatments_to_json', 'canonicalize_json',
+            'annotate_spans',
         ))
 
     def test_train_step_renders_to_train_classifier_with_force(self):

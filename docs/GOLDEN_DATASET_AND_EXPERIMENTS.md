@@ -156,7 +156,7 @@ bin/curate_golden_dataset.py --all --verbosity 2
     "redis_keys": {
         "classifier_model": "skol:classifier:model:logistic_sections_v2.0",
         "embedding": "skol:embedding:v1.1",
-        "menus": "skol:ui:menus_latest"
+        "menus": "skol:ui:menus_production"
     },
     "evaluation": null,
     "created_at": "...",
@@ -218,7 +218,7 @@ The `run` subcommand assembles pipeline components:
 | `build-menus` | `build_vocab_tree.py` | `databases.taxa_full` | `redis_keys.menus` |
 | `evaluate` | `evaluate_golden.py` | predictions + golden | `evaluation` field |
 
-The `deploy` subcommand updates the `production` experiment record to point at this experiment's databases and Redis keys. It also updates `skol:ui:menus_latest` to alias the experiment's menus.
+The `deploy` subcommand updates the `production` experiment record to point at this experiment's databases, Redis keys and pipeline (`pipeline` and a copy of `pipeline_state`).  `redis_keys.menus` names the key holding the tree itself; there is no `skol:ui:menus_latest` pointer (see `docs/plans/experiment-record-canonical.md`).
 
 ### Modify: `bin/env_config.py`
 
@@ -334,6 +334,17 @@ Add new scripts to symlink loop: `extract_plaintext`, `curate_golden_dataset`, `
 
 ### Prerequisite
 Run golden dataset evaluation (Phase 4) first and confirm JATS annotations meet or exceed BioC quality on all metrics.
+
+### Status (2026-11-22)
+Done.  Steps 2 and 3 landed in `f095446` (2026-03-14), whose message
+does not mention them; steps 4, 5, 7 and 9 had landed by then too.  Step 8 was missed: the
+postinst still installed a `bioc_to_yedda` command, with a committed
+`bin/bioc_to_yedda` symlink, both pointing at nothing.  They were
+removed with the `PmcBiocIngestor` alias, which nothing used, in the
+commit that added this note.  Step 1 is `fixes/remove_bioc_fields.py`.
+For step 6, puchpuchobs has no `*bioc*` database; production was not
+checked.  `tests/postinst_commands_test.py` now fails on any installed
+command without its script.
 
 ---
 

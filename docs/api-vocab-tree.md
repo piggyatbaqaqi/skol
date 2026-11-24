@@ -4,7 +4,7 @@ The Vocabulary Tree API provides access to hierarchical vocabulary data extracte
 
 ## Overview
 
-Vocabulary trees are built by the `build_vocab_tree` command and stored in Redis. Each tree version is timestamped and accessible via the API. A "latest" pointer always references the most recent tree.
+Vocabulary trees are built by the `build_vocab_tree` command and stored in Redis. The tree a user sees is the one at the key named by their experiment record's `redis_keys.menus` (`build_vocab_tree --experiment <name>` writes it). There is no shared "latest" pointer; see `docs/plans/experiment-record-canonical.md`.
 
 ## Endpoints
 
@@ -16,7 +16,7 @@ Retrieve the vocabulary tree.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `version` | string | latest | Specific version string (e.g., `2026_01_26_10_30`) |
+| `version` | string | experiment's tree | Specific version string (e.g., `2026_01_26_10_30`) |
 | `path` | string | (root) | Dot-separated path to navigate to a subtree (e.g., `pileus.shape`) |
 | `depth` | integer | unlimited | Maximum depth to return; deeper levels show `{"...": "N children"}` |
 
@@ -108,8 +108,7 @@ List all available vocabulary tree versions with metadata.
             }
         }
     ],
-    "count": 2,
-    "latest": "skol:ui:menus_2026_01_26_12_38"
+    "count": 2
 }
 ```
 
@@ -130,7 +129,12 @@ Get the immediate children at a specific path in the vocabulary tree. This endpo
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `path` | string | (root) | Dot-separated path (e.g., `pileus.shape`). Omit for top-level terms. |
-| `version` | string | latest | Specific version string |
+| `version` | string | experiment's tree | Specific version string |
+
+Children are ordered by descending document support — how many
+treatments contain that path — with ties alphabetical.  Children found in
+fewer documents than the user's `vocab_min_support` setting (default 2,
+the build floor; anonymous users get 2) are left out.
 
 **Response:**
 
@@ -138,6 +142,8 @@ Get the immediate children at a specific path in the vocabulary tree. This endpo
 {
     "path": "pileus.shape",
     "children": ["convex", "flat", "umbonate", "campanulate"],
+    "counts": {"convex": 812, "flat": 301, "umbonate": 97, "campanulate": 44},
+    "also": {},
     "count": 4,
     "has_grandchildren": {
         "convex": false,
@@ -149,7 +155,24 @@ Get the immediate children at a specific path in the vocabulary tree. This endpo
 }
 ```
 
-The `has_grandchildren` field indicates whether each child has further descendants, useful for determining if a UI element should show an expansion indicator.
+The `has_grandchildren` field indicates whether each child has further descendants that meet the threshold, useful for determining if a UI element should show an expansion indicator.
+
+The `also` field maps a child to the synonyms the synonym map renamed
+into it, for the children that have any: at the top level, `{"Pileus":
+["Cap"]}`.  The widget shows `Pileus (3,097; also: Cap)`.  Spelling
+folds are not listed.  It is `{}` when the tree has no
+`{<tree key>}:also` hash.
+
+Since P2a the tree is built from each document's `json_canonical` and
+keeps case (`Pileus`, `Conidia`).  Each `path` part matches a key
+exactly, else ignoring case.  The build refuses, writing nothing, while
+any document's `json_canonical` is missing or stale; run the
+experiment's `canonicalize_json` step first.
+
+If the tree is stored without its counts hash (below), the endpoint
+returns a 500 naming the missing key.  That is a bug, not an old format:
+rebuild the tree.  `GET /api/vocab-tree/build/` reports such a tree as
+`not_found`, so the widget's build-and-retry path rebuilds it.
 
 **Examples:**
 
@@ -192,17 +215,17 @@ Vocabulary trees are built using the `build_vocab_tree` command:
 
 See `build_vocab_tree --help` for all options.
 
-### Singleton pruning
+### Minimum support
 
-Top-level menu items that occurred in only a single input JSON description
-are dropped from the tree before it is saved to Redis. These one-off terms
-(typically OCR noise or per-document idiosyncrasies) cluttered the cascading
-dropdowns without aiding navigation. The pruning runs automatically as part
-of `build_vocab_tree`; `--verbosity 2` lists the dropped terms.
-
-Singleton pruning only applies at the top level. Sub-level keys are still
-retained even when they appear only once, because the cascading menu
-already constrains the context in which they appear.
+Every node, at every level, found in fewer than `--min-support` documents
+(`$VOCAB_MIN_SUPPORT`, default 2) is dropped before the tree is saved,
+with its subtree.  A node's support never exceeds its parent's, so nothing
+is orphaned.  On `production_v4_1` a floor of 2 keeps 185,689 of 1,886,415
+nodes; the rest are mostly citations, OCR damage and one-off labels.
+Each user can raise the threshold the menus apply (Settings,
+`vocab_min_support`), never lower it below the floor.  This replaced
+top-level-only singleton pruning (docs/plans/vocab-tree-narrowing.md,
+Proposal 1).
 
 ---
 
@@ -212,8 +235,10 @@ Vocabulary trees are stored in Redis with the following key structure:
 
 | Key Pattern | Description |
 |-------------|-------------|
-| `skol:ui:menus_<version>` | The vocabulary tree data for a specific version |
-| `skol:ui:menus_latest` | Pointer to the most recent tree key |
+| `skol:ui:menus_<version>` | The vocabulary tree data for a specific version (a build without `--experiment`) |
+| `skol:ui:menus_<experiment>` | An experiment's tree, the key its record's `redis_keys.menus` names |
+| `{<tree key>}:counts` | A hash beside each tree, hash-tagged into the tree key's Redis Cluster slot so both are written in one transaction: field = JSON-encoded display path (e.g. `["pileus", "color"]`), value = documents containing it.  Written in the same transaction as the tree. |
+| `{<tree key>}:also` | A hash beside each tree, in the same slot and transaction: field = JSON-encoded display path, value = JSON list of the synonyms renamed into it (P2a).  Absent when no synonym applied. |
 
 Each tree is stored as a JSON object containing:
 - `tree`: The hierarchical vocabulary structure
