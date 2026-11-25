@@ -526,7 +526,8 @@ class TestBuildLockHolderIdentity(unittest.TestCase):
         self.r.delete(self.lock_key)
 
     def test_acquire_stores_hostname_and_pid(self):
-        import os, socket
+        import os
+        import socket
         ok = _acquire_lock(self.r, self.lock_key, verbosity=0)
         self.assertTrue(ok)
         value = self.r.get(self.lock_key)

@@ -22,7 +22,6 @@ django.setup()
 
 import pytest  # noqa: E402
 from django.contrib.auth.models import User  # noqa: E402
-from django.test import TestCase  # noqa: E402
 
 from search.models import Collection, SearchHistory, UserSettings  # noqa: E402
 
@@ -104,7 +103,8 @@ class TestSectionFlaggedCollections:
 @pytest.mark.django_db
 class TestSectionFlaggedComments:
     def test_couchdb_error_handled(self, since, site_url):
-        with patch('search.comment_service.get_comments_db', side_effect=Exception('conn refused')):
+        with patch('search.comment_service.get_comments_db',
+                   side_effect=Exception('conn refused')):
             result = daily_report.section_flagged_comments(since, site_url)
             assert 'CouchDB error' in result
 
