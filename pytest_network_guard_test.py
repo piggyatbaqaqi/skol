@@ -14,8 +14,6 @@ import pytest_network_guard as guard
 REPO = Path(__file__).resolve().parent
 DJANGO_DIR = REPO / 'django'
 
-NOT_YET = pytest.mark.xfail(strict=True, reason='pytest guard not implemented')
-
 
 def _connect(address: tuple, family: int = socket.AF_INET) -> None:
     sock = socket.socket(family, socket.SOCK_STREAM)
@@ -40,7 +38,6 @@ def _ipv6_loopback() -> bool:
 # This session: the root conftest loads the guard
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_this_session_blocks_inet_connect() -> None:
     # Port 9 refuses anyway, so only NetworkBlockedError (a subclass of
     # ConnectionRefusedError) shows the guard.
@@ -51,7 +48,6 @@ def test_this_session_blocks_inet_connect() -> None:
         guard.attempts.clear()   # this test's own attempt must not fail it
 
 
-@NOT_YET
 def test_this_session_blocks_localhost_by_name() -> None:
     try:
         with pytest.raises(guard.NetworkBlockedError):
@@ -60,7 +56,6 @@ def test_this_session_blocks_localhost_by_name() -> None:
         guard.attempts.clear()
 
 
-@NOT_YET
 def test_this_session_blocks_other_hosts_even_on_ephemeral_ports() -> None:
     # 192.0.2.1 is TEST-NET-1: nothing answers, so only the guard can
     # raise NetworkBlockedError (unguarded, the connect times out).
@@ -107,7 +102,6 @@ def test_this_session_leaves_unix_sockets_alone() -> None:
         b.close()
 
 
-@NOT_YET
 def test_this_session_turns_off_the_couchdb_sync() -> None:
     # Read by django/skolweb/settings.py when Django settings load,
     # which root-suite tests do at import time (bin/daily_report_test.py).
@@ -160,7 +154,6 @@ def _run(pytester: pytest.Pytester, *args: str) -> pytest.RunResult:
         '-p', 'pytest_network_guard', '-p', 'no:cacheprovider', *args)
 
 
-@NOT_YET
 def test_a_test_that_connected_fails_naming_the_address(
         isolated: pytest.Pytester) -> None:
     # The code under test swallows the error, as the Django views did.
@@ -190,7 +183,6 @@ def test_a_test_that_stays_off_the_network_passes(
     _run(isolated).assert_outcomes(passed=1)
 
 
-@NOT_YET
 def test_allow_network_exempts_one_test(isolated: pytest.Pytester) -> None:
     isolated.makepyfile('''
         import socket
@@ -219,7 +211,6 @@ def test_allow_network_exempts_one_test(isolated: pytest.Pytester) -> None:
 # The Django suite under pytest gets the guard too (django/conftest.py)
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_django_suite_under_pytest_is_guarded() -> None:
     # The two tests that check NetworkGuardRunner's session state; under
     # pytest they failed (2026-11-24).  Neither writes to CouchDB.
