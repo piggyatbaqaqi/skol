@@ -18,13 +18,11 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from unittest import mock
 
+import fakeredis
 import numpy as np
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from env_config import create_redis_client  # noqa: E402
 
 from embed_lines import (  # type: ignore[import]  # noqa: E402
     LineEmbedder,
@@ -41,15 +39,6 @@ from embed_lines import (  # type: ignore[import]  # noqa: E402
 # ---------------------------------------------------------------------------
 # Test helpers
 # ---------------------------------------------------------------------------
-
-
-def _redis_available() -> bool:
-    try:
-        r = create_redis_client(decode_responses=False)
-        r.ping()
-        return True
-    except Exception:
-        return False
 
 
 class FakeDb:
@@ -274,7 +263,6 @@ class TestResolveSkipExisting(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_redis_available(), 'Requires Redis (env_config)')
 class TestProcessDocIdempotent(unittest.TestCase):
     """Re-running on the same doc must not re-invoke the encoder.
     This also covers the silent-recompute failure mode behind the
@@ -282,7 +270,7 @@ class TestProcessDocIdempotent(unittest.TestCase):
 
     def setUp(self):
         self.prefix = _make_redis_namespace()
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         self.encoder = FakeEncoder(dim=768)
         self.embedder = LineEmbedder(
             model_tag='mpnet',
@@ -316,13 +304,12 @@ class TestProcessDocIdempotent(unittest.TestCase):
         )
 
 
-@unittest.skipUnless(_redis_available(), 'Requires Redis (env_config)')
 class TestProcessDocForce(unittest.TestCase):
     """--force replaces any pre-existing cached vector."""
 
     def setUp(self):
         self.prefix = _make_redis_namespace()
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         self.encoder = FakeEncoder(dim=768)
         self.embedder = LineEmbedder(
             model_tag='mpnet',
@@ -358,13 +345,12 @@ class TestProcessDocForce(unittest.TestCase):
         )
 
 
-@unittest.skipUnless(_redis_available(), 'Requires Redis (env_config)')
 class TestProcessDocEmptyLines(unittest.TestCase):
     """Empty / whitespace-only lines must never produce a Redis key."""
 
     def setUp(self):
         self.prefix = _make_redis_namespace()
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         self.encoder = FakeEncoder(dim=768)
         self.embedder = LineEmbedder(
             model_tag='mpnet',
@@ -393,14 +379,13 @@ class TestProcessDocEmptyLines(unittest.TestCase):
             )
 
 
-@unittest.skipUnless(_redis_available(), 'Requires Redis (env_config)')
 class TestModelNamespaceIsolation(unittest.TestCase):
     """Same line under different models -> different keys, different
     vectors. Confirms the dual-model design doesn't collide."""
 
     def setUp(self):
         self.prefix = _make_redis_namespace()
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
 
     def tearDown(self):
         for key in self.r.scan_iter(match=f'{self.prefix}*'):
@@ -435,13 +420,12 @@ class TestModelNamespaceIsolation(unittest.TestCase):
         self.assertEqual(minilm_vec.shape, (384,))
 
 
-@unittest.skipUnless(_redis_available(), 'Requires Redis (env_config)')
 class TestProcessDocPdfFallback(unittest.TestCase):
     """Path #2 of the fallback chain: article.pdf when no article.txt."""
 
     def setUp(self):
         self.prefix = _make_redis_namespace()
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         self.encoder = FakeEncoder(dim=768)
         self.embedder = LineEmbedder(
             model_tag='mpnet', redis_client=self.r, dim=768,
@@ -468,14 +452,13 @@ class TestProcessDocPdfFallback(unittest.TestCase):
             self.assertTrue(self.r.exists(key))
 
 
-@unittest.skipUnless(_redis_available(), 'Requires Redis (env_config)')
 class TestProcessDocYeddaFallback(unittest.TestCase):
     """Path #3 of the fallback chain: article.txt.ann only.  Covers
     the ~1724 JATS-derived docs in skol_training_v3_combined_no_golden."""
 
     def setUp(self):
         self.prefix = _make_redis_namespace()
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         self.encoder = FakeEncoder(dim=768)
         self.embedder = LineEmbedder(
             model_tag='mpnet', redis_client=self.r, dim=768,
@@ -508,9 +491,6 @@ class TestProcessDocYeddaFallback(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-# Reaches the local Redis (127.0.0.1:6380) on purpose; exempt from the
-# pytest network guard until Trello ihKDFXJv replaces it with a fake.
-@pytest.mark.allow_network
 class TestBuildLockHolderIdentity(unittest.TestCase):
     """The build-lock value carries ``<hostname>:<pid>`` so an
     operator who sees a stuck lock can immediately tell which
@@ -520,7 +500,7 @@ class TestBuildLockHolderIdentity(unittest.TestCase):
     codebase reads the value today."""
 
     def setUp(self):
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         # Distinct key per test so the suite is order-independent.
         self.lock_key = (
             f'skol:build:sbert:test-{uuid.uuid4().hex[:8]}:lock'
@@ -581,9 +561,6 @@ class TestBuildLockHolderIdentity(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-# Reaches the local Redis (127.0.0.1:6380) on purpose; exempt from the
-# pytest network guard until Trello ihKDFXJv replaces it with a fake.
-@pytest.mark.allow_network
 class TestBatchedRedisOperations(unittest.TestCase):
     """The cache-check (every doc's unique lines, mostly already-cached)
     and write (the new lines, rarely the majority) loops in
@@ -594,7 +571,7 @@ class TestBatchedRedisOperations(unittest.TestCase):
     idle waiting for I/O."""
 
     def setUp(self):
-        self.r = create_redis_client(decode_responses=False)
+        self.r = fakeredis.FakeRedis()
         # Per-test prefix so the suite is order-independent.
         self.prefix = f'test:embed:{uuid.uuid4().hex[:8]}:'
         # Fake-encoder LineEmbedder (no real SBERT load).

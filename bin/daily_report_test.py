@@ -208,11 +208,13 @@ class TestSectionSystemTotals:
 
 @pytest.mark.django_db
 class TestGenerateReport:
-    # Reaches the local CouchDB (127.0.0.1:5984); exempt from the pytest
-    # network guard until Trello ihKDFXJv patches the CouchDB access.
-    @pytest.mark.allow_network
     def test_report_has_header_and_footer(self):
-        with patch.dict(os.environ, {'SKOL_SITE_URL': 'https://test.com/skol'}):
+        # section_flagged_comments reads CouchDB; give it an empty db.
+        comments_db = MagicMock()
+        comments_db.view.return_value = []
+        with patch.dict(os.environ, {'SKOL_SITE_URL': 'https://test.com/skol'}), \
+                patch('search.comment_service.get_comments_db',
+                      return_value=comments_db):
             report = daily_report.generate_report(days=7)
             assert 'SKOL Daily Admin Report' in report
             assert 'Generated:' in report
