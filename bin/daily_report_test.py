@@ -208,6 +208,9 @@ class TestSectionSystemTotals:
 
 @pytest.mark.django_db
 class TestGenerateReport:
+    # Reaches the local CouchDB (127.0.0.1:5984); exempt from the pytest
+    # network guard until Trello ihKDFXJv patches the CouchDB access.
+    @pytest.mark.allow_network
     def test_report_has_header_and_footer(self):
         with patch.dict(os.environ, {'SKOL_SITE_URL': 'https://test.com/skol'}):
             report = daily_report.generate_report(days=7)

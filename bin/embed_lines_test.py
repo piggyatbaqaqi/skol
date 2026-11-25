@@ -19,6 +19,7 @@ from typing import Dict, List, Optional
 from unittest import mock
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -507,6 +508,9 @@ class TestProcessDocYeddaFallback(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
+# Reaches the local Redis (127.0.0.1:6380) on purpose; exempt from the
+# pytest network guard until Trello ihKDFXJv replaces it with a fake.
+@pytest.mark.allow_network
 class TestBuildLockHolderIdentity(unittest.TestCase):
     """The build-lock value carries ``<hostname>:<pid>`` so an
     operator who sees a stuck lock can immediately tell which
@@ -577,6 +581,9 @@ class TestBuildLockHolderIdentity(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
+# Reaches the local Redis (127.0.0.1:6380) on purpose; exempt from the
+# pytest network guard until Trello ihKDFXJv replaces it with a fake.
+@pytest.mark.allow_network
 class TestBatchedRedisOperations(unittest.TestCase):
     """The cache-check (every doc's unique lines, mostly already-cached)
     and write (the new lines, rarely the majority) loops in
