@@ -77,10 +77,47 @@ keep meaning what they meant.
 to the local CouchDB can run with `COUCHDB_SYNC_ENABLED=false`.  Search
 then misses the collections that server creates.
 
+## Under pytest
+
+`pytest_network_guard.py` at the repository root is a pytest plugin
+with the same two guarantees.  The root `conftest.py` and
+`django/conftest.py` load it, so it covers the root suite and any
+pytest run of the Django suite.  Before it existed (2026-11-24), both
+wrote test collections into the local CouchDB:
+
+* every root-suite run did, through `bin/daily_report_test.py`;
+* two pytest runs of the Django suite left about 300 test documents.
+
+`fixes/expunge_orphan_collections.py --apply` removed 1,789 documents
+that day.
+
+It differs from the runner in two ways:
+
+* **Loopback connections to ephemeral ports are allowed.** That means
+  `127.0.0.1`, `::1` and `localhost`, on a port in the kernel's
+  ephemeral range (`/proc/sys/net/ipv4/ip_local_port_range`, usually
+  32768–60999).
+  - PySpark talks to its own JVM there, and so does any test server
+    bound to port 0.
+  - Services listen below that range (CouchDB 5984, Redis 6380), so
+    they stay blocked.
+  - A local process that happens to listen on an ephemeral port is
+    reachable.
+* **`@pytest.mark.allow_network` exempts one test**, or a class.
+  - It's for deliberate integration tests.
+  - Every use should name the card that will remove it.
+  - Today the only users are the 17 root-suite tests on Trello
+    ihKDFXJv: `bin/embed_lines_test.py`'s Redis classes and one
+    `bin/daily_report_test.py` test.
+
+Connections attempted while modules are being collected are blocked,
+but no test is failed for them.  A module-level "is Redis up?" probe
+therefore reads the service as down.  For example, `_redis_available()`
+in `bin/embed_lines_test.py` now skips its tests.
+
 ## Scope
 
-* The guard covers the Django suite (`manage.py test`).  The pytest
-  suite at the repository root is not covered.
+* The runner covers `manage.py test`.  The plugin covers pytest.
 * Tests run under `--parallel` use Django's remote result class, which
   this runner does not wrap.  The socket block still applies there, but
   a leak would show only as the code's own error handling.
