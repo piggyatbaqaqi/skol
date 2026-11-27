@@ -106,14 +106,14 @@ It differs from the runner in two ways:
 * **`@pytest.mark.allow_network` exempts one test**, or a class.
   - It's for deliberate integration tests.
   - Every use should name the card that will remove it.
-  - Today the only users are the 17 root-suite tests on Trello
-    ihKDFXJv: `bin/embed_lines_test.py`'s Redis classes and one
-    `bin/daily_report_test.py` test.
+  - Nothing uses it today.  The 17 root-suite tests that once needed
+    it (Trello ihKDFXJv) now use `fakeredis` (`bin/embed_lines_test.py`)
+    or patch the CouchDB lookup (`bin/daily_report_test.py`).
 
 Connections attempted while modules are being collected are blocked,
 but no test is failed for them.  A module-level "is Redis up?" probe
-therefore reads the service as down.  For example, `_redis_available()`
-in `bin/embed_lines_test.py` now skips its tests.
+therefore reads the service as down and skips its tests.  Use
+`fakeredis.FakeRedis()` instead (in `requirements_dev.txt`).
 
 ## Scope
 
