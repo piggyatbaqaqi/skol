@@ -17,6 +17,7 @@ SKOL is a non-commercial, permanently free-access GPL-3.0 project
 | CC BY, CC BY-SA (any version) | yes | open |
 | CC BY-NC, CC BY-NC-SA (any version) | yes | SKOL is non-commercial |
 | CC BY-ND, CC BY-NC-ND (any version) | **no** | SKOL derives text (extraction, JSON) |
+| CDLA-Permissive-2.0 | yes | permissive data licence (operator, 2026-11-27) |
 | "No known copyright restrictions" | **no** | not positive evidence; BHL itself says "proceed with caution" |
 | Blank, "Not specified", "Other" | **no** | not positive evidence, although BHL counts them as public domain |
 | Anything unrecognised | **no** | recorded on the document so it can be added |
@@ -35,11 +36,6 @@ date rule beyond this.  The number lives in `approved_licenses.json`
 Share-alike licences bind what SKOL publishes from those texts to the
 same licence.
 
-The component rule is separate and stricter: software and models must
-be OSI-approved, and non-commercial model licences are rejected
-(`docs/plans/production-v5-execution.md`, "Model candidates are
-licence-constrained", 2026-09-14).
-
 **Operator assertions** (2026-11-24): a source may carry
 `license_assertion: {id, basis, decided_by}` for works whose rights
 statement establishes nothing but whose status the operator has
@@ -53,6 +49,23 @@ decides records it (`license_assertion`).  Current assertions:
 | Source | Licence | Basis |
 |---|---|---|
 | `phaeocollybia-norvell-bhl` | public-domain | US government work (BLM Salem District, 17 U.S.C. 105) |
+
+## Components (software and models)
+
+The component rule is separate and stricter: software and models must
+be OSI-approved, and non-commercial model licences are rejected
+(`docs/plans/production-v5-execution.md`, "Model candidates are
+licence-constrained", 2026-09-14).  `data/approved_component_licenses.json`
+records the rule and the operator's decisions under it.  Nothing reads
+it at run time, so it is not shipped in the deb.
+
+| Licence | Verdict | Decision | For |
+|---|---|---|---|
+| CDLA-Permissive-2.0 | approved (exception) | operator, 2026-11-27 | Docling TableFormer weights; a permissive data licence, which OSI does not review |
+| Modified AI Pubs OpenRAIL-M (`LicenseRef-AI-Pubs-OpenRAIL-M-modified`) | rejected | operator, 2026-11-27 | Marker, Surya and Indra weights: use restrictions, free only below $5M funding or revenue |
+
+The OCR bake-off's audit of each component's code and weights is on
+Trello JnXFTlbK (2026-11-27).
 
 ## Identity
 

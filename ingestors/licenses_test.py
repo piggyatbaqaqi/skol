@@ -91,8 +91,6 @@ class TestShippedPolicy:
         assert policy.evaluate([raw], year=1931, current_year=2026) == (
             None, raw, False)
 
-    @pytest.mark.xfail(strict=True, reason='CDLA-Permissive-2.0 not yet '
-                       'in approved_licenses.json (Trello JnXFTlbK)')
     @pytest.mark.parametrize('raw', [
         'https://cdla.dev/permissive-2-0/',
         'CDLA-Permissive-2.0',
@@ -292,8 +290,6 @@ class TestLoading:
 COMPONENTS = SHIPPED.parent / 'approved_component_licenses.json'
 
 
-@pytest.mark.xfail(strict=True, reason='approved_component_licenses.json '
-                   'not yet written (Trello JnXFTlbK)')
 class TestShippedComponentList:
     """Pins the component rule (software and models; docs/approved-licenses.md).
 

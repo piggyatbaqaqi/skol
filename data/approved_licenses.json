@@ -20,6 +20,14 @@
       "urls": ["creativecommons.org/publicdomain/zero/1.0"]
     },
     {
+      "id": "CDLA-Permissive-2.0",
+      "approved": true,
+      "strings": ["CDLA-Permissive-2.0", "CDLA Permissive 2.0",
+                  "Community Data License Agreement - Permissive - Version 2.0",
+                  "Community Data License Agreement – Permissive – Version 2.0"],
+      "urls": ["cdla.dev/permissive-2-0"]
+    },
+    {
       "id": "no-known-copyright",
       "approved": false,
       "strings": [
