@@ -91,6 +91,20 @@ class TestShippedPolicy:
         assert policy.evaluate([raw], year=1931, current_year=2026) == (
             None, raw, False)
 
+    @pytest.mark.xfail(strict=True, reason='CDLA-Permissive-2.0 not yet '
+                       'in approved_licenses.json (Trello JnXFTlbK)')
+    @pytest.mark.parametrize('raw', [
+        'https://cdla.dev/permissive-2-0/',
+        'CDLA-Permissive-2.0',
+        'Community Data License Agreement - Permissive - Version 2.0',
+    ])
+    def test_cdla_permissive_2_0_is_approved(self, policy: LicensePolicy,
+                                             raw: str) -> None:
+        # Operator, 2026-11-27: a permissive data licence with no use or
+        # field restriction; approved for content as well as components.
+        assert policy.classify(raw) == 'CDLA-Permissive-2.0'
+        assert policy.is_approved('CDLA-Permissive-2.0')
+
     def test_bhl_in_copyright_statement_is_unrecognised(
             self, policy: LicensePolicy) -> None:
         # BHL pairs this status with a LicenseUrl; the URL decides.
@@ -273,3 +287,54 @@ class TestLoading:
         assert policy.classify('Other') == 'unspecified'
         assert policy.classify(
             'https://creativecommons.org/licenses/by-sa/4.0/') is None
+
+
+COMPONENTS = SHIPPED.parent / 'approved_component_licenses.json'
+
+
+@pytest.mark.xfail(strict=True, reason='approved_component_licenses.json '
+                   'not yet written (Trello JnXFTlbK)')
+class TestShippedComponentList:
+    """Pins the component rule (software and models; docs/approved-licenses.md).
+
+    Nothing reads this file at run time yet; it is the machine-readable
+    record of the rule and of the operator's decisions under it.
+    """
+
+    @pytest.fixture
+    def components(self) -> Dict[str, Any]:
+        components: Dict[str, Any] = json.loads(COMPONENTS.read_text())
+        return components
+
+    def test_shape(self, components: Dict[str, Any]) -> None:
+        assert components['version'] == 1
+        assert components['osi_approved'] is True
+        assert components['reject_non_commercial'] is True
+        for key in ('exceptions', 'rejected'):
+            ids = [entry['id'] for entry in components[key]]
+            assert len(ids) == len(set(ids))
+            for entry in components[key]:
+                assert {'id', 'basis', 'decided_by', 'date'} <= set(entry)
+        approved = {e['id'] for e in components['exceptions']}
+        rejected = {e['id'] for e in components['rejected']}
+        assert not approved & rejected
+
+    def test_cdla_permissive_2_0_is_an_exception(
+            self, components: Dict[str, Any]) -> None:
+        # Operator, 2026-11-27: Docling's TableFormer weights
+        # (docling-project/docling-models).  OSI does not review data
+        # licences.
+        entry = {e['id']: e for e in components['exceptions']}[
+            'CDLA-Permissive-2.0']
+        assert entry['decided_by'] == 'operator'
+        assert entry['date'] == '2026-11-27'
+
+    def test_marker_weights_licence_is_rejected(
+            self, components: Dict[str, Any]) -> None:
+        # Operator, 2026-11-27: Marker, Surya and Indra weights carry a
+        # modified AI Pubs OpenRAIL-M (use restrictions; free only under
+        # $5M funding or revenue).
+        entry = {e['id']: e for e in components['rejected']}[
+            'LicenseRef-AI-Pubs-OpenRAIL-M-modified']
+        assert entry['decided_by'] == 'operator'
+        assert entry['date'] == '2026-11-27'
