@@ -26,7 +26,8 @@ from typing import IO, List, Optional, Sequence, Type
 
 # nvidia-smi query fields, in CSV column order.
 QUERY_FIELDS = ('timestamp', 'clocks.sm', 'clocks.mem', 'power.draw',
-                'utilization.gpu', 'temperature.gpu')
+                'utilization.gpu', 'temperature.gpu', 'memory.used',
+                'memory.total')
 # A sample counts as busy at or above this GPU utilisation (%).
 BUSY_UTILISATION = 50
 
@@ -40,19 +41,25 @@ class ClockSample:
     power_w: Optional[float]
     utilisation: float
     temperature_c: Optional[float]
+    vram_used_mib: Optional[float] = None
+    vram_total_mib: Optional[float] = None
 
 
 @dataclass
 class ClockSummary:
     """The samples taken while the GPU was busy, summarised.
 
-    ``mean_sm_mhz`` is None when no sample was busy.
+    ``mean_sm_mhz`` is None when no sample was busy.  The VRAM figures
+    cover every sample (a model loads before the GPU is busy) and are
+    None when nvidia-smi reported none.
     """
     samples: int
     busy_samples: int
     mean_sm_mhz: Optional[float]
     min_sm_mhz: Optional[float]
     max_sm_mhz: Optional[float]
+    peak_vram_mib: Optional[float] = None
+    vram_total_mib: Optional[float] = None
 
 
 def sampler_command(interval_ms: int) -> List[str]:
@@ -75,18 +82,19 @@ def parse_samples(csv_text: str) -> List[ClockSample]:
 
     Blank lines and lines with the wrong number of fields are skipped
     (the last line may be cut short when the sampler is stopped);
-    ``[N/A]`` power or temperature becomes None.
+    ``[N/A]`` power, temperature or memory becomes None.
     """
     samples: List[ClockSample] = []
     for line in csv_text.splitlines():
         fields = [f.strip() for f in line.split(',')]
         if len(fields) != len(QUERY_FIELDS):
             continue
-        timestamp, sm, mem, power, util, temp = fields
+        timestamp, sm, mem, power, util, temp, used, total = fields
         try:
             samples.append(ClockSample(
                 timestamp, float(sm), float(mem), _optional_float(power),
-                float(util), _optional_float(temp)))
+                float(util), _optional_float(temp), _optional_float(used),
+                _optional_float(total)))
         except ValueError:
             continue
     return samples
@@ -95,11 +103,17 @@ def parse_samples(csv_text: str) -> List[ClockSample]:
 def summarize(samples: Sequence[ClockSample],
               busy_utilisation: float = BUSY_UTILISATION) -> ClockSummary:
     """Summarise the core clock over the busy samples."""
+    used = [s.vram_used_mib for s in samples if s.vram_used_mib is not None]
+    total = [s.vram_total_mib for s in samples
+             if s.vram_total_mib is not None]
+    peak = max(used) if used else None
+    capacity = max(total) if total else None
     busy = [s.sm_mhz for s in samples if s.utilisation >= busy_utilisation]
     if not busy:
-        return ClockSummary(len(samples), 0, None, None, None)
+        return ClockSummary(len(samples), 0, None, None, None, peak,
+                            capacity)
     return ClockSummary(len(samples), len(busy), sum(busy) / len(busy),
-                        min(busy), max(busy))
+                        min(busy), max(busy), peak, capacity)
 
 
 def scale_metric(value: float, actual_mhz: float, expected_mhz: float,

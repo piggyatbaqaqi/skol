@@ -36,7 +36,6 @@ class TestSamplerCommand:
 
 
 class TestParseSamples:
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_parses_lines(self) -> None:
         samples = parse_samples(f'{IDLE}\n{BUSY}\n')
         assert samples == [
@@ -46,7 +45,6 @@ class TestParseSamples:
                         100.0, 48.0, 20664.0, 24463.0),
         ]
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_not_available_becomes_none(self) -> None:
         (s,) = parse_samples('t, 225, 11001, [N/A], 100, [N/A], [N/A], '
                              '[N/A]')
@@ -55,17 +53,14 @@ class TestParseSamples:
         assert s.vram_used_mib is None
         assert s.vram_total_mib is None
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_queries_vram(self) -> None:
         assert QUERY_FIELDS[-2:] == ('memory.used', 'memory.total')
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_skips_blank_and_truncated_lines(self) -> None:
         assert len(parse_samples(f'\n{BUSY}\n2026/11/28 21:35, 22')) == 1
 
 
 class TestSummarize:
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_busy_samples_only(self) -> None:
         summary = summarize([sample(180, 0), sample(225, 100),
                              sample(2400, 90), sample(3000, 49)])
@@ -75,13 +70,11 @@ class TestSummarize:
         assert summary.min_sm_mhz == 225
         assert summary.max_sm_mhz == 2400
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_threshold_is_inclusive_and_adjustable(self) -> None:
         assert summarize([sample(225, 50)]).busy_samples == 1
         assert summarize([sample(225, 50)],
                          busy_utilisation=60).busy_samples == 0
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_peak_vram_over_all_samples(self) -> None:
         # Operator, 2026-11-30: running out of VRAM can decide the
         # bake-off, so the peak counts idle samples too (a model loads
@@ -91,14 +84,12 @@ class TestSummarize:
         assert summary.peak_vram_mib == 21000
         assert summary.vram_total_mib == 24463
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_no_vram_readings(self) -> None:
         s = ClockSample('t', 225, 405, None, 100, None, None, None)
         summary = summarize([s])
         assert summary.peak_vram_mib is None
         assert summary.vram_total_mib is None
 
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_no_busy_samples(self) -> None:
         summary = summarize([sample(180, 0)])
         assert summary.busy_samples == 0
@@ -159,7 +150,6 @@ FAKE_SMI = (
 
 
 class TestGpuSampler:
-    @pytest.mark.xfail(strict=True, reason='VRAM fields not implemented yet (Trello JnXFTlbK)')
     def test_records_while_the_block_runs(self, tmp_path: Path) -> None:
         path = tmp_path / 'clock.csv'
         with GpuSampler(path, command=[sys.executable, '-c',

@@ -168,7 +168,6 @@ class TestParsePlainText:
 
 
 class TestHeadingScores:
-    @pytest.mark.xfail(strict=True, reason='at_line_start not implemented yet (Trello JnXFTlbK)')
     def test_as_heading_and_run_in(self, truth: Truth) -> None:
         out = parsed(Block('heading', '1. Introduction'),
                      Block('paragraph', 'Materials and methods\nSpecimens'),
@@ -180,7 +179,6 @@ class TestHeadingScores:
                               'at_block_start': 1, 'at_line_start': 1},
         }
 
-    @pytest.mark.xfail(strict=True, reason='at_line_start not implemented yet (Trello JnXFTlbK)')
     def test_line_start_inside_a_block(self, truth: Truth) -> None:
         # Operator, 2026-11-30: article.txt has a blank line only between
         # pages, so its titles start lines, not blocks.
@@ -192,7 +190,6 @@ class TestHeadingScores:
         assert scores['sec']['at_line_start'] == 1
         assert scores['treatment-sec']['at_line_start'] == 1
 
-    @pytest.mark.xfail(strict=True, reason='at_line_start not implemented yet (Trello JnXFTlbK)')
     def test_title_inside_a_block_does_not_count(self,
                                                  truth: Truth) -> None:
         out = parsed(Block('paragraph', 'See the Introduction above.'))

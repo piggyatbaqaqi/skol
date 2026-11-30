@@ -275,19 +275,25 @@ def _starts_with(text: str, prefix: str) -> bool:
 
 def heading_scores(truth: Truth, parsed: Parsed) -> Dict[str, Dict[str, int]]:
     """Per heading kind: ``total``, ``as_heading`` (a heading block
-    whose text is the title) and ``at_block_start`` (any block that
-    starts with the title, headings included)."""
+    whose text is the title), ``at_block_start`` (any block that
+    starts with the title, headings included) and ``at_line_start``
+    (any line of any block that starts with it)."""
     blocks = [(b.kind, normalize(b.text)) for b in parsed.blocks]
+    lines = [normalize(line) for b in parsed.blocks
+             for line in b.text.splitlines()]
     result: Dict[str, Dict[str, int]] = {}
     for heading in truth.headings:
         title = normalize(heading.text)
         counts = result.setdefault(
-            heading.kind, {'total': 0, 'as_heading': 0, 'at_block_start': 0})
+            heading.kind, {'total': 0, 'as_heading': 0, 'at_block_start': 0,
+                           'at_line_start': 0})
         counts['total'] += 1
         if any(kind == 'heading' and text == title for kind, text in blocks):
             counts['as_heading'] += 1
         if title and any(_starts_with(text, title) for _, text in blocks):
             counts['at_block_start'] += 1
+        if title and any(_starts_with(line, title) for line in lines):
+            counts['at_line_start'] += 1
     return result
 
 
