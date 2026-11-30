@@ -11,10 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ocr_bakeoff_manifest import Entry, load_manifest  # noqa: E402
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='ocr_bakeoff_manifest.py is a skeleton '
-    '(Trello JnXFTlbK)')
-
 
 def write(tmp_path: Path, documents: List[Dict[str, Any]],
           version: int = 1) -> Path:

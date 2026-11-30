@@ -43,12 +43,22 @@ Usage::
 """
 
 import argparse
+import dataclasses
+import hashlib
+import json
+import shutil
+import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from gpu_clock import ClockSummary
-from ocr_bakeoff_manifest import Entry
+from env_config import common_parser, get_env_config
+from gpu_clock import ClockSummary, GpuSampler, max_sm_clock, scale_metric
+from ocr_bakeoff_docling import pipeline_settings
+from ocr_bakeoff_manifest import Entry, load_manifest
+from ocr_bakeoff_score import (
+    load_taxpub_truth, parse_markdown, parse_plain_text, score)
 
 CONFIGS = ('baseline', 'docling', 'olmocr')
 DOCLING_ENV = 'docling3.14'
@@ -63,17 +73,32 @@ OLMOCR_SETTINGS: Dict[str, Any] = {
 def batch_dir(runs_dir: Path, started: datetime) -> Path:
     """Create and return ``runs_dir / <started as %Y%m%dT%H%M%S>``,
     adding ``-2``, ``-3`` ... when that directory already exists."""
-    raise NotImplementedError
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    name = started.strftime('%Y%m%dT%H%M%S')
+    suffix = 1
+    while True:
+        path = runs_dir / (name if suffix == 1 else f'{name}-{suffix}')
+        try:
+            path.mkdir()
+            return path
+        except FileExistsError:
+            suffix += 1
 
 
 def page_count(pdf: Path) -> int:
     """The number of pages in ``pdf`` (PyMuPDF)."""
-    raise NotImplementedError
+    import pymupdf
+    with pymupdf.open(str(pdf)) as doc:
+        return int(doc.page_count)
 
 
 def sha256(path: Path) -> str:
     """Hex sha256 of a file."""
-    raise NotImplementedError
+    digest = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def tool_command(config: str, manifest: Path, entries: List[Entry],
@@ -81,7 +106,26 @@ def tool_command(config: str, manifest: Path, entries: List[Entry],
     """The subprocess command line for ``config``; None for the
     baseline, which runs nothing.  olmOCR's workspace is
     ``out_dir / 'workspace'``."""
-    raise NotImplementedError
+    if config == 'baseline':
+        return None
+    if config == 'docling':
+        script = Path(__file__).resolve().parent / 'ocr_bakeoff_docling.py'
+        return ['conda', 'run', '-n', DOCLING_ENV, '--no-capture-output',
+                'python', str(script), '--manifest', str(manifest),
+                '--out-dir', str(out_dir)]
+    if config == 'olmocr':
+        return ['conda', 'run', '-n', OLMOCR_ENV, '--no-capture-output',
+                'python', '-m', 'olmocr.pipeline', str(out_dir / 'workspace'),
+                '--markdown', '--model', OLMOCR_SETTINGS['model'],
+                '--gpu-memory-utilization',
+                str(OLMOCR_SETTINGS['gpu_memory_utilization']),
+                '--pdfs', *[str(e.pdf) for e in entries]]
+    raise ValueError(f'unknown configuration {config!r}; one of {CONFIGS}')
+
+
+def _output_name(config: str, stem: str) -> str:
+    """The file a configuration's output for ``stem`` is collected to."""
+    return f'{stem}.txt' if config == 'baseline' else f'{stem}.md'
 
 
 def collect_outputs(config: str, entries: List[Entry],
@@ -93,7 +137,34 @@ def collect_outputs(config: str, entries: List[Entry],
     workspace; the baseline's ``text`` is copied.  A document with no
     output is left out.
     """
-    raise NotImplementedError
+    out_dir.mkdir(parents=True, exist_ok=True)
+    outputs: Dict[str, Path] = {}
+    markdown_dir = out_dir / 'workspace' / 'markdown'
+    for entry in entries:
+        target = out_dir / _output_name(config, entry.stem)
+        if config == 'baseline':
+            if entry.text is None or not entry.text.is_file():
+                continue
+            shutil.copyfile(entry.text, target)
+        elif config == 'olmocr':
+            found = sorted(markdown_dir.rglob(f'{entry.stem}.md'))
+            if not found:
+                continue
+            shutil.copyfile(found[0], target)
+        elif not target.is_file():
+            continue
+        outputs[entry.stem] = target
+    return outputs
+
+
+def _settings(config: str) -> Dict[str, Any]:
+    """What run.json records about how ``config`` was run."""
+    if config == 'docling':
+        return {'digital': pipeline_settings(False),
+                'scan': pipeline_settings(True)}
+    if config == 'olmocr':
+        return dict(OLMOCR_SETTINGS)
+    return {}
 
 
 def run_config(config: str, manifest: Path, entries: List[Entry],
@@ -108,29 +179,89 @@ def run_config(config: str, manifest: Path, entries: List[Entry],
     given the gpu.csv path) and ``now`` (default time.time) are
     replaceable for tests.  The baseline is not sampled
     and has no timing.  The estimates are None when no GPU sample was
-    busy or ``expected_sm_mhz`` is None.  Report keys: ``config``, ``settings``, ``returncode``,
-    ``seconds``, ``pages``, ``pages_per_min``, ``gpu`` (the summary),
-    ``expected_sm_mhz``, ``est_pages_per_min``, ``est_seconds``,
-    ``outputs`` (stem -> sha256) and ``missing`` (stems with no output).
+    busy or ``expected_sm_mhz`` is None.  Report keys: ``config``,
+    ``settings``, ``returncode``, ``seconds``, ``pages``,
+    ``pages_per_min``, ``gpu`` (the summary), ``expected_sm_mhz``,
+    ``est_pages_per_min``, ``est_seconds``, ``outputs`` (stem ->
+    sha256) and ``missing`` (stems with no output).
     """
-    raise NotImplementedError
+    run = run or subprocess.run
+    sampler = sampler or GpuSampler
+    now = now or time.time
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report: Dict[str, Any] = {
+        'config': config, 'settings': _settings(config), 'returncode': 0,
+        'seconds': None, 'pages': sum(page_count(e.pdf) for e in entries),
+        'pages_per_min': None, 'gpu': None,
+        'expected_sm_mhz': expected_sm_mhz, 'est_pages_per_min': None,
+        'est_seconds': None}
+    command = tool_command(config, manifest, entries, out_dir)
+    if command is not None:
+        with open(out_dir / 'tool.log', 'wb') as log:
+            with sampler(out_dir / 'gpu.csv') as gpu:
+                started = now()
+                done = run(command, stdout=log, stderr=subprocess.STDOUT)
+                seconds = now() - started
+        summary = gpu.summary()
+        report['returncode'] = done.returncode
+        report['seconds'] = seconds
+        if seconds > 0:
+            report['pages_per_min'] = report['pages'] * 60 / seconds
+        report['gpu'] = summary_dict(summary)
+        if expected_sm_mhz and summary.mean_sm_mhz:
+            report['est_seconds'] = scale_metric(
+                seconds, summary.mean_sm_mhz, expected_sm_mhz, False)
+            if report['pages_per_min'] is not None:
+                report['est_pages_per_min'] = scale_metric(
+                    report['pages_per_min'], summary.mean_sm_mhz,
+                    expected_sm_mhz, True)
+    outputs = collect_outputs(config, entries, out_dir)
+    report['outputs'] = {stem: sha256(path) for stem, path in outputs.items()}
+    report['missing'] = [e.stem for e in entries if e.stem not in outputs]
+    return report
 
 
 def summary_dict(summary: ClockSummary) -> Dict[str, Any]:
     """A ``ClockSummary`` as a JSON-ready dict."""
-    raise NotImplementedError
+    return dataclasses.asdict(summary)
 
 
 def score_outputs(config: str, entries: List[Entry],
                   outputs: Dict[str, Path]) -> Dict[str, Any]:
     """Score each output whose entry has a TaxPub XML.  The baseline is
     read as plain text, the others as markdown."""
-    raise NotImplementedError
+    scores: Dict[str, Any] = {}
+    for entry in entries:
+        if entry.xml is None or entry.stem not in outputs:
+            continue
+        truth = load_taxpub_truth(entry.xml.read_bytes())
+        text = outputs[entry.stem].read_text(encoding='utf-8',
+                                             errors='replace')
+        parsed = (parse_plain_text(text) if config == 'baseline'
+                  else parse_markdown(text))
+        scores[entry.stem] = score(truth, parsed)
+    return scores
 
 
 def build_parser() -> argparse.ArgumentParser:
     """The CLI parser (strict; see docs/bin-argparse-strict.md)."""
-    raise NotImplementedError
+    parser = argparse.ArgumentParser(
+        parents=[common_parser()],
+        description='Run OCR bake-off configurations and score them '
+                    '(Trello JnXFTlbK).')
+    parser.add_argument('--manifest', required=True, type=Path)
+    parser.add_argument('--config', required=True, nargs='+',
+                        choices=CONFIGS)
+    parser.add_argument('--runs-dir', required=True, type=Path,
+                        help='a new <start time> directory is made here')
+    parser.add_argument('--expected-sm-clock', type=float, default=None,
+                        help='MHz to scale speed to (default: the GPU '
+                             'rated maximum, clocks.max.sm)')
+    return parser
+
+
+def _write_json(path: Path, data: Any) -> None:
+    path.write_text(json.dumps(data, indent=1) + '\n', encoding='utf-8')
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -142,7 +273,36 @@ def main(argv: Optional[List[str]] = None) -> int:
     (``gpu_clock.max_sm_clock``); the baseline needs no clock, so it
     asks nvidia-smi nothing.
     """
-    raise NotImplementedError
+    args = build_parser().parse_args(argv)
+    get_env_config(cli_args=args)
+    entries = load_manifest(args.manifest)
+    started = datetime.now().astimezone()
+    batch = batch_dir(args.runs_dir, started)
+    expected = args.expected_sm_clock
+    if expected is None and any(c != 'baseline' for c in args.config):
+        expected = max_sm_clock()
+    info: Dict[str, Any] = {
+        'started': started.isoformat(), 'manifest': str(args.manifest),
+        'configs': list(args.config), 'expected_sm_mhz': expected,
+        'returncodes': {}}
+    _write_json(batch / 'batch.json', info)
+    for config in args.config:
+        out_dir = batch / config
+        out_dir.mkdir()
+        report = run_config(config, args.manifest, entries, out_dir,
+                            expected)
+        report['manifest'] = str(args.manifest)
+        _write_json(out_dir / 'run.json', report)
+        outputs = {stem: out_dir / _output_name(config, stem)
+                   for stem in report['outputs']}
+        _write_json(out_dir / 'scores.json',
+                    score_outputs(config, entries, outputs))
+        info['returncodes'][config] = report['returncode']
+        _write_json(batch / 'batch.json', info)
+        print(f'{config}: returncode {report["returncode"]}, '
+              f'{len(report["outputs"])} outputs, missing '
+              f'{report["missing"]} -> {out_dir}', flush=True)
+    return 0 if all(rc == 0 for rc in info['returncodes'].values()) else 1
 
 
 if __name__ == '__main__':

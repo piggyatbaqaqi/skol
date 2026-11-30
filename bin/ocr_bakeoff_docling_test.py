@@ -18,10 +18,6 @@ from ocr_bakeoff_docling import (  # noqa: E402
     build_converter, build_parser, convert_all, main, pipeline_settings)
 from ocr_bakeoff_manifest import Entry  # noqa: E402
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='ocr_bakeoff_docling.py is a skeleton '
-    '(Trello JnXFTlbK)')
-
 
 class FakeDocument:
     def __init__(self, name: str, pages: int) -> None:

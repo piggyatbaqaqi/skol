@@ -19,9 +19,12 @@ directory.  Standard library only: the Docling and olmOCR conda envs
 import it too.
 """
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
+
+VERSION = 1
 
 
 @dataclass
@@ -41,4 +44,29 @@ def load_manifest(path: Path) -> List[Entry]:
     Raises ValueError for an unknown version, a document without
     ``stem`` or ``pdf``, or a repeated stem.
     """
-    raise NotImplementedError
+    path = Path(path)
+    data: Dict[str, Any] = json.loads(path.read_text(encoding='utf-8'))
+    if data.get('version') != VERSION:
+        raise ValueError(f'{path}: manifest version {data.get("version")!r}'
+                         f', expected {VERSION}')
+    base = path.parent
+
+    def resolve(value: Optional[str]) -> Optional[Path]:
+        return None if value is None else base / value
+
+    entries: List[Entry] = []
+    seen: set = set()
+    for i, doc in enumerate(data.get('documents', [])):
+        stem = doc.get('stem')
+        if not stem or not doc.get('pdf'):
+            raise ValueError(f'{path}: document {i} needs stem and pdf')
+        if stem in seen:
+            raise ValueError(f'{path}: stem {stem!r} repeated')
+        seen.add(stem)
+        pdf = resolve(doc['pdf'])
+        assert pdf is not None
+        entries.append(Entry(stem, pdf, resolve(doc.get('xml')),
+                             resolve(doc.get('text')),
+                             bool(doc.get('scan', False)),
+                             doc.get('doc_id')))
+    return entries

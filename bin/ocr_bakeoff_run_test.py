@@ -24,10 +24,6 @@ from ocr_bakeoff_run import (  # noqa: E402
     page_count, run_config, score_outputs, sha256, summary_dict,
     tool_command)
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='ocr_bakeoff_run.py is a skeleton '
-    '(Trello JnXFTlbK)')
-
 PARA = ('Hygrocybe is a genus of brightly coloured waxcap mushrooms that '
         'fruit in grassland.')
 XML = (f'<article><body><sec><title>Introduction</title><p>{PARA}</p>'
