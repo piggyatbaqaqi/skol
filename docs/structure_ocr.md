@@ -128,3 +128,28 @@ if __name__ == "__main__":
     output_directory = "./taxonomy_corpus_output"
     process_taxonomic_pdf(sample_pdf, output_directory)
 ```
+
+---
+
+## 6. Decisions
+
+### Working format: the Docling document (2026-11-30)
+
+The operator decided (Trello JnXFTlbK):
+
+* **`<stem>.docling.json`, a Docling document saved as JSON, is the working format** for every tool in the pipeline.
+  * Docling writes it directly.
+  * The Granite Docling V2 script (`bin/ocr_bakeoff_granite.py`) builds it from the model's output.
+  * Other tools' output can be loaded into it.
+* **Granite's raw DocLang is kept alongside it, as `<stem>.doclang.xml`.** That's the record of what the model wrote, kept for audits and reruns. It's one `<doclang>` root element, with the pages separated by `<page_break/>`, and it reads back into the same document.
+* **Code reads the Docling document through docling-core's API**, never by walking the JSON itself. The schema changes often, items point to each other inside the file, and Docling's own boxes are measured from the bottom-left of the page.
+
+Why:
+
+* Every tool can produce the Docling document, while only Granite produces DocLang.
+* Each item has a type, and its page, box in PDF points and character range. The website needs those to place figures and highlight text.
+* DocLang is the model's exact output, but its coordinates are on a coarse 512 × 512 grid per page. Its specification is still at version 0.9.
+
+The cost: the JSON is bulky. The MycoKeys 2018 article's file is 703 KB, against 43 KB of markdown, and the figure images are now embedded in it as well.
+
+Neither format has given us italics so far. Docling leaves its `formatting` field empty, and Granite produced no inline formatting tags on the MycoKeys article.
