@@ -1,0 +1,127 @@
+"""Tests for bin/ocr_bakeoff_docling.py.
+
+Docling itself is not installed in skol3.14, so these tests use a fake
+converter; ``test_build_converter`` runs only where Docling is
+importable (the docling3.14 env).
+"""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from ocr_bakeoff_docling import (  # noqa: E402
+    build_converter, build_parser, convert_all, main, pipeline_settings)
+from ocr_bakeoff_manifest import Entry  # noqa: E402
+
+pytestmark = pytest.mark.xfail(
+    strict=True, reason='ocr_bakeoff_docling.py is a skeleton '
+    '(Trello JnXFTlbK)')
+
+
+class FakeDocument:
+    def __init__(self, name: str, pages: int) -> None:
+        self.name = name
+        self.pages = {i + 1: object() for i in range(pages)}
+
+    def export_to_markdown(self) -> str:
+        return f'# {self.name}\n'
+
+    def export_to_dict(self) -> Dict[str, Any]:
+        return {'name': self.name}
+
+
+class FakeConverter:
+    """Stands in for DocumentConverter; fails on PDFs named bad.pdf."""
+
+    def __init__(self, scan: bool, built: List[bool]) -> None:
+        self.scan = scan
+        built.append(scan)
+
+    def convert(self, source: Path) -> Any:
+        if Path(source).name == 'bad.pdf':
+            raise RuntimeError('cannot parse')
+
+        class Result:
+            document = FakeDocument(Path(source).stem, 3)
+        return Result()
+
+
+class TestPipelineSettings:
+    def test_digital(self) -> None:
+        assert pipeline_settings(False) == {
+            'do_ocr': True, 'ocr_engine': 'auto',
+            'do_table_structure': True}
+
+    def test_scan_forces_tesseract(self) -> None:
+        assert pipeline_settings(True) == {
+            'do_ocr': True, 'ocr_engine': 'tesseract',
+            'languages': ['eng', 'lat'], 'force_full_page_ocr': True,
+            'do_table_structure': True}
+
+
+class TestConvertAll:
+    def test_writes_markdown_json_and_timings(self, tmp_path: Path) -> None:
+        built: List[bool] = []
+        entries = [Entry('a', tmp_path / 'a.pdf'),
+                   Entry('b', tmp_path / 'b.pdf', scan=True),
+                   Entry('c', tmp_path / 'c.pdf')]
+        out = tmp_path / 'out'
+        result = convert_all(entries, out,
+                             lambda scan: FakeConverter(scan, built))
+        assert sorted(result) == ['a', 'b', 'c']
+        assert result['a']['pages'] == 3
+        assert result['a']['seconds'] >= 0
+        assert (out / 'a.md').read_text() == '# a\n'
+        assert json.loads((out / 'b.docling.json').read_text()) == {
+            'name': 'b'}
+        # One converter per scan value, built once.
+        assert sorted(built) == [False, True]
+
+    def test_one_failure_does_not_stop_the_rest(self,
+                                                tmp_path: Path) -> None:
+        entries = [Entry('bad', tmp_path / 'bad.pdf'),
+                   Entry('ok', tmp_path / 'ok.pdf')]
+        result = convert_all(entries, tmp_path,
+                             lambda scan: FakeConverter(scan, []))
+        assert result['bad'] == {'error': 'cannot parse'}
+        assert result['ok']['pages'] == 3
+
+
+class TestCli:
+    def test_parser_is_strict(self) -> None:
+        with pytest.raises(SystemExit):
+            build_parser().parse_args(['--manifest', 'm', '--out-dir', 'o',
+                                       '--nope'])
+
+    def test_main_writes_timings(self, tmp_path: Path,
+                                 monkeypatch: pytest.MonkeyPatch) -> None:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'a', 'pdf': 'a.pdf'}]}))
+        monkeypatch.setattr('ocr_bakeoff_docling.build_converter',
+                            lambda scan: FakeConverter(scan, []))
+        assert main(['--manifest', str(manifest),
+                     '--out-dir', str(tmp_path / 'out')]) == 0
+        timings = json.loads((tmp_path / 'out' / 'timings.json').read_text())
+        assert timings['a']['pages'] == 3
+
+    def test_main_fails_when_every_document_fails(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'bad', 'pdf': 'bad.pdf'}]}))
+        monkeypatch.setattr('ocr_bakeoff_docling.build_converter',
+                            lambda scan: FakeConverter(scan, []))
+        assert main(['--manifest', str(manifest),
+                     '--out-dir', str(tmp_path / 'out')]) == 1
+
+
+def test_build_converter() -> None:
+    pytest.importorskip('docling')
+    for scan in (False, True):
+        assert hasattr(build_converter(scan), 'convert')

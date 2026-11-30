@@ -1,0 +1,371 @@
+"""Tests for bin/ocr_bakeoff_run.py.
+
+No tool or GPU is touched: the subprocess runner, the GPU sampler and
+the clock are replaced by fakes.
+"""
+
+import hashlib
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Iterator, List, Optional
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import ocr_bakeoff_run  # noqa: E402
+from gpu_clock import ClockSummary  # noqa: E402
+from ocr_bakeoff_docling import pipeline_settings  # noqa: E402
+from ocr_bakeoff_manifest import Entry  # noqa: E402
+from ocr_bakeoff_run import (  # noqa: E402
+    OLMOCR_SETTINGS, batch_dir, build_parser, collect_outputs, main,
+    page_count, run_config, score_outputs, sha256, summary_dict,
+    tool_command)
+
+pytestmark = pytest.mark.xfail(
+    strict=True, reason='ocr_bakeoff_run.py is a skeleton '
+    '(Trello JnXFTlbK)')
+
+PARA = ('Hygrocybe is a genus of brightly coloured waxcap mushrooms that '
+        'fruit in grassland.')
+XML = (f'<article><body><sec><title>Introduction</title><p>{PARA}</p>'
+       '</sec></body></article>').encode()
+
+
+def make_pdf(path: Path, pages: int) -> Path:
+    import pymupdf
+    doc = pymupdf.open()
+    for _ in range(pages):
+        doc.new_page()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(str(path))
+    return path
+
+
+@pytest.fixture
+def entries(tmp_path: Path) -> List[Entry]:
+    """Two two-page PDFs; ``a`` has XML and baseline text."""
+    (tmp_path / 'a.xml').write_bytes(XML)
+    (tmp_path / 'a.txt').write_text('Introduction\n' + PARA + '\n')
+    return [Entry('a', make_pdf(tmp_path / 'pdfs' / 'a.pdf', 2),
+                  tmp_path / 'a.xml', tmp_path / 'a.txt'),
+            Entry('b', make_pdf(tmp_path / 'pdfs' / 'b.pdf', 2),
+                  scan=True)]
+
+
+class FakeSampler:
+    """GpuSampler stand-in with a fixed summary."""
+
+    def __init__(self, summary: ClockSummary) -> None:
+        self._summary = summary
+        self.paths: List[Path] = []
+
+    def __call__(self, path: Path) -> 'FakeSampler':
+        self.paths.append(path)
+        return self
+
+    def __enter__(self) -> 'FakeSampler':
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        pass
+
+    def summary(self) -> ClockSummary:
+        return self._summary
+
+
+THROTTLED = ClockSummary(10, 8, 225.0, 225.0, 225.0, 20000.0, 24463.0)
+IDLE_ONLY = ClockSummary(10, 0, None, None, None, 15.0, 24463.0)
+
+
+def clock(*times: float) -> Any:
+    ticks: Iterator[float] = iter(times)
+    return lambda: next(ticks)
+
+
+class FakeRun:
+    """subprocess.run stand-in that writes Docling-style outputs."""
+
+    def __init__(self, returncode: int = 0,
+                 stems: tuple = ('a', 'b')) -> None:
+        self.returncode = returncode
+        self.stems = stems
+        self.commands: List[List[str]] = []
+
+    def __call__(self, cmd: List[str], **kwargs: Any) -> Any:
+        self.commands.append(cmd)
+        out = Path(cmd[cmd.index('--out-dir') + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        for stem in self.stems:
+            (out / f'{stem}.md').write_text(f'## Introduction\n\n{PARA}\n')
+
+        class Done:
+            returncode = self.returncode
+        return Done()
+
+
+class TestBatchDir:
+    def test_named_by_start_time(self, tmp_path: Path) -> None:
+        started = datetime(2026, 11, 30, 14, 15, 2)
+        path = batch_dir(tmp_path / 'runs', started)
+        assert path == tmp_path / 'runs' / '20261130T141502'
+        assert path.is_dir()
+
+    def test_never_reuses_a_directory(self, tmp_path: Path) -> None:
+        started = datetime(2026, 11, 30, 14, 15, 2)
+        first = batch_dir(tmp_path, started)
+        (first / 'keep').write_text('earlier run')
+        second = batch_dir(tmp_path, started)
+        third = batch_dir(tmp_path, started)
+        assert second.name == '20261130T141502-2'
+        assert third.name == '20261130T141502-3'
+        assert (first / 'keep').read_text() == 'earlier run'
+
+
+class TestHelpers:
+    def test_page_count(self, tmp_path: Path) -> None:
+        assert page_count(make_pdf(tmp_path / 'x.pdf', 3)) == 3
+
+    def test_sha256(self, tmp_path: Path) -> None:
+        (tmp_path / 'f').write_bytes(b'abc')
+        assert sha256(tmp_path / 'f') == hashlib.sha256(b'abc').hexdigest()
+
+    def test_summary_dict(self) -> None:
+        assert summary_dict(THROTTLED) == {
+            'samples': 10, 'busy_samples': 8, 'mean_sm_mhz': 225.0,
+            'min_sm_mhz': 225.0, 'max_sm_mhz': 225.0,
+            'peak_vram_mib': 20000.0, 'vram_total_mib': 24463.0}
+
+
+class TestToolCommand:
+    def test_docling(self, tmp_path: Path, entries: List[Entry]) -> None:
+        cmd = tool_command('docling', tmp_path / 'm.json', entries,
+                           tmp_path / 'out')
+        assert cmd is not None
+        assert cmd[:6] == ['conda', 'run', '-n', 'docling3.14',
+                           '--no-capture-output', 'python']
+        assert cmd[6].endswith('ocr_bakeoff_docling.py')
+        assert Path(cmd[6]).is_file()
+        assert cmd[7:] == ['--manifest', str(tmp_path / 'm.json'),
+                           '--out-dir', str(tmp_path / 'out')]
+
+    def test_olmocr(self, tmp_path: Path, entries: List[Entry]) -> None:
+        cmd = tool_command('olmocr', tmp_path / 'm.json', entries,
+                           tmp_path / 'out')
+        assert cmd == [
+            'conda', 'run', '-n', 'olmocr3.13', '--no-capture-output',
+            'python', '-m', 'olmocr.pipeline',
+            str(tmp_path / 'out' / 'workspace'), '--markdown',
+            '--model', OLMOCR_SETTINGS['model'],
+            '--gpu-memory-utilization', '0.85',
+            '--pdfs', str(entries[0].pdf), str(entries[1].pdf)]
+
+    def test_baseline_runs_nothing(self, tmp_path: Path,
+                                   entries: List[Entry]) -> None:
+        assert tool_command('baseline', tmp_path / 'm.json', entries,
+                            tmp_path / 'out') is None
+
+    def test_unknown_config(self, tmp_path: Path,
+                            entries: List[Entry]) -> None:
+        with pytest.raises(ValueError):
+            tool_command('marker', tmp_path / 'm.json', entries, tmp_path)
+
+
+class TestCollectOutputs:
+    def test_docling_outputs_are_in_place(self, tmp_path: Path,
+                                          entries: List[Entry]) -> None:
+        out = tmp_path / 'out'
+        out.mkdir()
+        (out / 'a.md').write_text('x')
+        assert collect_outputs('docling', entries, out) == {
+            'a': out / 'a.md'}
+
+    def test_olmocr_markdown_is_copied_out_of_the_workspace(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        out = tmp_path / 'out'
+        nested = out / 'workspace' / 'markdown' / 'deep' / 'path'
+        nested.mkdir(parents=True)
+        (nested / 'b.md').write_text('olm')
+        assert collect_outputs('olmocr', entries, out) == {
+            'b': out / 'b.md'}
+        assert (out / 'b.md').read_text() == 'olm'
+
+    def test_baseline_text_is_copied(self, tmp_path: Path,
+                                     entries: List[Entry]) -> None:
+        out = tmp_path / 'out'
+        result = collect_outputs('baseline', entries, out)
+        assert result == {'a': out / 'a.txt'}
+        assert (out / 'a.txt').read_text().startswith('Introduction')
+
+
+class TestRunConfig:
+    def test_docling_report(self, tmp_path: Path,
+                            entries: List[Entry]) -> None:
+        sampler = FakeSampler(THROTTLED)
+        fake = FakeRun()
+        out = tmp_path / 'out'
+        report = run_config('docling', tmp_path / 'm.json', entries, out,
+                            2250.0, run=fake, sampler=sampler,
+                            now=clock(100.0, 160.0))
+        assert len(fake.commands) == 1
+        assert sampler.paths == [out / 'gpu.csv']
+        assert report['config'] == 'docling'
+        assert report['settings'] == {'digital': pipeline_settings(False),
+                                      'scan': pipeline_settings(True)}
+        assert report['returncode'] == 0
+        assert report['seconds'] == 60.0
+        assert report['pages'] == 4
+        assert report['pages_per_min'] == pytest.approx(4.0)
+        assert report['gpu'] == summary_dict(THROTTLED)
+        assert report['expected_sm_mhz'] == 2250.0
+        assert report['est_pages_per_min'] == pytest.approx(40.0)
+        assert report['est_seconds'] == pytest.approx(6.0)
+        assert report['outputs'] == {
+            'a': sha256(out / 'a.md'), 'b': sha256(out / 'b.md')}
+        assert report['missing'] == []
+        json.dumps(report)
+
+    def test_olmocr_settings(self, tmp_path: Path,
+                             entries: List[Entry]) -> None:
+        def no_output(cmd: List[str], **kwargs: Any) -> Any:
+            class Done:
+                returncode = 0
+            return Done()
+        report = run_config('olmocr', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=no_output,
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0))
+        assert report['settings'] == OLMOCR_SETTINGS
+        assert report['missing'] == ['a', 'b']
+
+    def test_no_busy_samples_means_no_estimate(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=FakeRun(),
+                            sampler=FakeSampler(IDLE_ONLY),
+                            now=clock(0.0, 60.0))
+        assert report['est_pages_per_min'] is None
+        assert report['est_seconds'] is None
+        assert report['gpu']['peak_vram_mib'] == 15.0
+
+    def test_failure_and_missing_output_are_recorded(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0,
+                            run=FakeRun(returncode=2, stems=('a',)),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0))
+        assert report['returncode'] == 2
+        assert report['missing'] == ['b']
+
+    def test_baseline_runs_and_samples_nothing(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        def never(*args: Any, **kwargs: Any) -> Any:
+            raise AssertionError('baseline must not run a tool')
+        report = run_config('baseline', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=never,
+                            sampler=never, now=clock())
+        assert report['returncode'] == 0
+        assert report['seconds'] is None
+        assert report['pages_per_min'] is None
+        assert report['gpu'] is None
+        assert report['est_pages_per_min'] is None
+        assert report['settings'] == {}
+        assert list(report['outputs']) == ['a']
+        assert report['missing'] == ['b']
+
+
+class TestScoreOutputs:
+    def test_only_documents_with_xml(self, tmp_path: Path,
+                                     entries: List[Entry]) -> None:
+        md = tmp_path / 'a.md'
+        md.write_text(f'## Introduction\n\n{PARA}\n')
+        other = tmp_path / 'b.md'
+        other.write_text('x')
+        scores = score_outputs('docling', entries, {'a': md, 'b': other})
+        assert list(scores) == ['a']
+        assert scores['a']['headings']['sec']['as_heading'] == 1
+
+    def test_baseline_is_read_as_plain_text(self, tmp_path: Path,
+                                            entries: List[Entry]) -> None:
+        txt = tmp_path / 'a.txt'
+        txt.write_text('## Introduction\n\n' + PARA)
+        scores = score_outputs('baseline', entries, {'a': txt})
+        # Plain text: '##' is not markup, so no heading block.
+        assert scores['a']['headings']['sec']['as_heading'] == 0
+
+
+class TestCli:
+    def test_parser_is_strict(self) -> None:
+        with pytest.raises(SystemExit):
+            build_parser().parse_args(['--manifest', 'm', '--config',
+                                       'baseline', '--runs-dir', 'o', '--x'])
+
+    def test_config_choices(self) -> None:
+        with pytest.raises(SystemExit):
+            build_parser().parse_args(['--manifest', 'm', '--config',
+                                       'marker', '--runs-dir', 'o'])
+
+    def test_several_configs(self) -> None:
+        args = build_parser().parse_args([
+            '--manifest', 'm', '--config', 'baseline', 'docling',
+            '--runs-dir', 'o'])
+        assert args.config == ['baseline', 'docling']
+
+    def test_main_writes_batch_run_and_scores(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'a', 'pdf': 'pdfs/a.pdf', 'xml': 'a.xml',
+             'text': 'a.txt'}]}))
+        runs = tmp_path / 'runs'
+        assert main(['--manifest', str(manifest), '--config', 'baseline',
+                     '--runs-dir', str(runs)]) == 0
+        (batch,) = list(runs.iterdir())
+        info = json.loads((batch / 'batch.json').read_text())
+        assert info['manifest'] == str(manifest)
+        assert info['configs'] == ['baseline']
+        assert info['returncodes'] == {'baseline': 0}
+        datetime.fromisoformat(info['started'])
+        out = batch / 'baseline'
+        run = json.loads((out / 'run.json').read_text())
+        assert run['config'] == 'baseline'
+        assert run['manifest'] == str(manifest)
+        # The baseline needs no clock, so nvidia-smi is not asked.
+        assert run['expected_sm_mhz'] is None
+        scores = json.loads((out / 'scores.json').read_text())
+        assert scores['a']['reading_order']['found'] == 1
+
+    def test_each_invocation_gets_a_new_batch(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'a', 'pdf': 'pdfs/a.pdf', 'text': 'a.txt'}]}))
+        runs = tmp_path / 'runs'
+        for _ in range(2):
+            assert main(['--manifest', str(manifest), '--config',
+                         'baseline', '--runs-dir', str(runs)]) == 0
+        assert len(list(runs.iterdir())) == 2
+
+    def test_main_reports_a_tool_failure(
+            self, tmp_path: Path, entries: List[Entry],
+            monkeypatch: pytest.MonkeyPatch) -> None:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'a', 'pdf': 'pdfs/a.pdf'}]}))
+        seen: List[Optional[float]] = []
+
+        def failed(config: str, manifest: Path, entries: List[Entry],
+                   out_dir: Path, expected_sm_mhz: Optional[float],
+                   **kwargs: Any) -> Any:
+            seen.append(expected_sm_mhz)
+            return {'config': config, 'returncode': 3, 'outputs': {},
+                    'missing': ['a']}
+        monkeypatch.setattr(ocr_bakeoff_run, 'run_config', failed)
+        assert main(['--manifest', str(manifest), '--config', 'docling',
+                     'olmocr', '--runs-dir', str(tmp_path / 'runs'),
+                     '--expected-sm-clock', '2250']) == 1
+        # A failed configuration does not stop the next one.
+        assert seen == [2250.0, 2250.0]
