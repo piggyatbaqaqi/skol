@@ -9,7 +9,8 @@ page is rendered at 144 DPI and sent alone to the model with the prompt
 the same output.  The pages' DocLang is read into one DoclingDocument.
 
 For each document it writes ``<stem>.md`` (the markdown the scorer
-reads), ``<stem>.doclang.json`` (the raw DocLang, one string per page),
+reads), ``<stem>.doclang.xml`` (the raw DocLang: one ``<doclang>`` root,
+pages separated by ``<page_break/>``),
 ``<stem>.docling.json``, and the figure crops with their index (see
 ``ocr_bakeoff_figures``); and ``timings.json`` with pages and seconds per
 document.  Scans are treated like any other PDF: the model reads the
@@ -44,6 +45,9 @@ MODELS = (DEFAULT_MODEL, 'ibm-granite/granite-docling-v2-500m')
 DPI = 144
 PROMPT = '<doclang>'
 MAX_NEW_TOKENS = 16384
+DOCLANG_OPEN = '<doclang>'
+DOCLANG_CLOSE = '</doclang>'
+PAGE_BREAK = '<page_break/>'
 
 # A page image in, the model's DocLang out.
 Generate = Callable[[Any], str]
@@ -113,7 +117,13 @@ def join_doclang(pages: List[str]) -> str:
     """The pages' DocLang as one document: a single ``<doclang>`` root,
     pages separated by ``<page_break/>``.  ValueError for a page that
     is not wrapped in ``<doclang>``…``</doclang>``."""
-    raise NotImplementedError
+    inner: List[str] = []
+    for number, page in enumerate(pages, start=1):
+        if not (page.startswith(DOCLANG_OPEN)
+                and page.endswith(DOCLANG_CLOSE)):
+            raise ValueError(f'page {number}: not a <doclang> document')
+        inner.append(page[len(DOCLANG_OPEN):-len(DOCLANG_CLOSE)])
+    return DOCLANG_OPEN + PAGE_BREAK.join(inner) + DOCLANG_CLOSE
 
 
 def granite_figures(document: Any, page_images: List[Any]) -> List[Figure]:
@@ -150,8 +160,8 @@ def convert_all(entries: List[Entry], out_dir: Path, generate: Generate,
             stem = entry.stem
             (out_dir / f'{stem}.md').write_text(
                 document.export_to_markdown(), encoding='utf-8')
-            (out_dir / f'{stem}.doclang.json').write_text(
-                json.dumps(doclangs), encoding='utf-8')
+            (out_dir / f'{stem}.doclang.xml').write_text(
+                join_doclang(doclangs), encoding='utf-8')
             (out_dir / f'{stem}.docling.json').write_text(
                 json.dumps(document.export_to_dict()), encoding='utf-8')
             write_figures(stem, out_dir, granite_figures(document, images))

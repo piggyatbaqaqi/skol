@@ -95,7 +95,6 @@ class TestSettings:
             'model'] == 'ibm-granite/granite-docling-v2-500m'
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestJoinDoclang:
     def test_one_root_with_page_breaks(self) -> None:
         joined = join_doclang(['<doclang><text>a</text></doclang>',
@@ -133,7 +132,6 @@ class TestGraniteFigures:
 
 
 class TestConvertAll:
-    @pytest.mark.xfail(strict=True, reason='doclang.xml not written yet')
     def test_writes_outputs(self, tmp_path: Path) -> None:
         entries = [Entry('one', tmp_path / 'one.pdf'),
                    Entry('two', tmp_path / 'two.pdf', scan=True)]
