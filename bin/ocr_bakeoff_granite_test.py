@@ -8,6 +8,7 @@ run only in the docling3.14 env.
 import json
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 from typing import Any, Dict, List
 
 import pytest
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ocr_bakeoff_figures import Figure  # noqa: E402
 from ocr_bakeoff_granite import (  # noqa: E402
     DEFAULT_MODEL, build_parser, convert_all, deserialize, granite_figures,
-    granite_settings, main, render_pages)
+    granite_settings, join_doclang, main, render_pages)
 from ocr_bakeoff_manifest import Entry  # noqa: E402
 
 
@@ -94,6 +95,26 @@ class TestSettings:
             'model'] == 'ibm-granite/granite-docling-v2-500m'
 
 
+@pytest.mark.xfail(strict=True, reason='skeleton')
+class TestJoinDoclang:
+    def test_one_root_with_page_breaks(self) -> None:
+        joined = join_doclang(['<doclang><text>a</text></doclang>',
+                               '<doclang><text>b</text></doclang>'])
+        assert joined == ('<doclang><text>a</text><page_break/>'
+                          '<text>b</text></doclang>')
+        assert ElementTree.fromstring(joined).tag == 'doclang'
+
+    def test_single_page(self) -> None:
+        assert join_doclang(['<doclang>x</doclang>']) == '<doclang>x</doclang>'
+
+    def test_no_pages(self) -> None:
+        assert join_doclang([]) == '<doclang></doclang>'
+
+    def test_rejects_a_page_without_its_root(self) -> None:
+        with pytest.raises(ValueError):
+            join_doclang(['<text>truncated'])
+
+
 class TestGraniteFigures:
     def test_crops_in_page_units(self) -> None:
         page2 = Image.new('RGB', (1024, 1024))
@@ -112,6 +133,7 @@ class TestGraniteFigures:
 
 
 class TestConvertAll:
+    @pytest.mark.xfail(strict=True, reason='doclang.xml not written yet')
     def test_writes_outputs(self, tmp_path: Path) -> None:
         entries = [Entry('one', tmp_path / 'one.pdf'),
                    Entry('two', tmp_path / 'two.pdf', scan=True)]
@@ -122,8 +144,9 @@ class TestConvertAll:
         assert result['two']['seconds'] >= 0
         assert (tmp_path / 'two.md').read_text() == (
             '<doclang>page 0</doclang>\n\n<doclang>page 1</doclang>')
-        assert json.loads((tmp_path / 'two.doclang.json').read_text()) == [
-            '<doclang>page 0</doclang>', '<doclang>page 1</doclang>']
+        assert (tmp_path / 'two.doclang.xml').read_text() == (
+            '<doclang>page 0<page_break/>page 1</doclang>')
+        assert not (tmp_path / 'two.doclang.json').exists()
         assert json.loads((tmp_path / 'two.docling.json').read_text()) == {
             'pages': 2}
         assert len(json.loads(

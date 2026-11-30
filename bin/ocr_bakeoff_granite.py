@@ -109,6 +109,13 @@ def deserialize(doclangs: List[str]) -> Any:
     return DoclingDocument.concatenate(pages)
 
 
+def join_doclang(pages: List[str]) -> str:
+    """The pages' DocLang as one document: a single ``<doclang>`` root,
+    pages separated by ``<page_break/>``.  ValueError for a page that
+    is not wrapped in ``<doclang>``…``</doclang>``."""
+    raise NotImplementedError
+
+
 def granite_figures(document: Any, page_images: List[Any]) -> List[Figure]:
     """Crop each picture of ``document`` out of its page image."""
     figures: List[Figure] = []
