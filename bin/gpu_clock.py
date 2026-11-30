@@ -18,10 +18,11 @@ work scales less, so treat it as an upper bound on the gain.
 interval, and summarises the samples taken while the GPU was busy.
 """
 
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import List, Optional, Sequence, Type
+from typing import IO, List, Optional, Sequence, Type
 
 # nvidia-smi query fields, in CSV column order.
 QUERY_FIELDS = ('timestamp', 'clocks.sm', 'clocks.mem', 'power.draw',
@@ -57,7 +58,16 @@ class ClockSummary:
 def sampler_command(interval_ms: int) -> List[str]:
     """The nvidia-smi command line that prints one CSV sample per
     ``interval_ms`` (no header, no units)."""
-    raise NotImplementedError
+    return ['nvidia-smi', f'--query-gpu={",".join(QUERY_FIELDS)}',
+            '--format=csv,noheader,nounits', '-lms', str(interval_ms)]
+
+
+def _optional_float(field: str) -> Optional[float]:
+    """A number, or None for nvidia-smi's ``[N/A]``."""
+    try:
+        return float(field)
+    except ValueError:
+        return None
 
 
 def parse_samples(csv_text: str) -> List[ClockSample]:
@@ -67,13 +77,29 @@ def parse_samples(csv_text: str) -> List[ClockSample]:
     (the last line may be cut short when the sampler is stopped);
     ``[N/A]`` power or temperature becomes None.
     """
-    raise NotImplementedError
+    samples: List[ClockSample] = []
+    for line in csv_text.splitlines():
+        fields = [f.strip() for f in line.split(',')]
+        if len(fields) != len(QUERY_FIELDS):
+            continue
+        timestamp, sm, mem, power, util, temp = fields
+        try:
+            samples.append(ClockSample(
+                timestamp, float(sm), float(mem), _optional_float(power),
+                float(util), _optional_float(temp)))
+        except ValueError:
+            continue
+    return samples
 
 
 def summarize(samples: Sequence[ClockSample],
               busy_utilisation: float = BUSY_UTILISATION) -> ClockSummary:
     """Summarise the core clock over the busy samples."""
-    raise NotImplementedError
+    busy = [s.sm_mhz for s in samples if s.utilisation >= busy_utilisation]
+    if not busy:
+        return ClockSummary(len(samples), 0, None, None, None)
+    return ClockSummary(len(samples), len(busy), sum(busy) / len(busy),
+                        min(busy), max(busy))
 
 
 def scale_metric(value: float, actual_mhz: float, expected_mhz: float,
@@ -82,7 +108,13 @@ def scale_metric(value: float, actual_mhz: float, expected_mhz: float,
 
     Raises ValueError unless both clocks are positive.
     """
-    raise NotImplementedError
+    if actual_mhz <= 0 or expected_mhz <= 0:
+        raise ValueError(
+            f'clocks must be positive: actual {actual_mhz}, '
+            f'expected {expected_mhz}')
+    if higher_is_better:
+        return value * expected_mhz / actual_mhz
+    return value * actual_mhz / expected_mhz
 
 
 def max_sm_clock(command: Optional[Sequence[str]] = None) -> float:
@@ -90,7 +122,11 @@ def max_sm_clock(command: Optional[Sequence[str]] = None) -> float:
 
     ``command`` replaces the nvidia-smi command line, for tests.
     """
-    raise NotImplementedError
+    cmd = list(command) if command is not None else [
+        'nvidia-smi', '--query-gpu=clocks.max.sm',
+        '--format=csv,noheader,nounits']
+    done = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    return float(done.stdout.strip().splitlines()[0])
 
 
 class GpuSampler:
@@ -100,22 +136,46 @@ class GpuSampler:
     must print CSV lines in ``QUERY_FIELDS`` order until terminated.
     """
 
+    path: Path
+    command: List[str]
+    _process: Optional['subprocess.Popen[bytes]']
+    _out: Optional[IO[bytes]]
+
     def __init__(self, path: Path, interval_ms: int = 1000,
                  command: Optional[Sequence[str]] = None) -> None:
-        raise NotImplementedError
+        self.path = Path(path)
+        self.command = (list(command) if command is not None
+                        else sampler_command(interval_ms))
+        self._process = None
+        self._out = None
 
     def __enter__(self) -> 'GpuSampler':
-        raise NotImplementedError
+        self._out = open(self.path, 'wb')
+        self._process = subprocess.Popen(
+            self.command, stdout=self._out, stderr=subprocess.DEVNULL)
+        return self
 
     def __exit__(self, exc_type: Optional[Type[BaseException]],
                  exc: Optional[BaseException],
                  traceback: Optional[TracebackType]) -> None:
-        raise NotImplementedError
+        if self._process is not None:
+            self._process.terminate()
+            try:
+                self._process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
+                self._process.wait()
+            self._process = None
+        if self._out is not None:
+            self._out.close()
+            self._out = None
 
     def samples(self) -> List[ClockSample]:
         """The samples written so far."""
-        raise NotImplementedError
+        if not self.path.exists():
+            return []
+        return parse_samples(self.path.read_text(errors='replace'))
 
     def summary(self) -> ClockSummary:
         """``summarize(self.samples())``."""
-        raise NotImplementedError
+        return summarize(self.samples())

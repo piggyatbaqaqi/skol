@@ -13,9 +13,6 @@ from gpu_clock import (  # noqa: E402
     QUERY_FIELDS, ClockSample, GpuSampler, max_sm_clock, parse_samples,
     sampler_command, scale_metric, summarize)
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='gpu_clock.py is a skeleton (Trello JnXFTlbK)')
-
 # Lines in nvidia-smi's --format=csv,noheader,nounits form, as seen on
 # the throttled RTX 5090 on 2026-11-28.
 IDLE = '2026/11/28 21:34:53.195, 187, 405, 77.21, 1, 46'

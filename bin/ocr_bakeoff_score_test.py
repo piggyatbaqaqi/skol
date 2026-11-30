@@ -14,10 +14,6 @@ from ocr_bakeoff_score import (  # noqa: E402
     parse_markdown, parse_plain_text, reading_order, score, table_scores,
     word_scores)
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='ocr_bakeoff_score.py is a skeleton '
-    '(Trello JnXFTlbK)')
-
 P1 = ('Hygrocybe is a genus of brightly coloured waxcap mushrooms that '
       'fruit in grassland.')
 P2 = ('Specimens were dried and deposited in the herbarium of the '
