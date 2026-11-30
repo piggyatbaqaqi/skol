@@ -48,7 +48,6 @@ class FakeConverter:
         return Result()
 
 
-@pytest.mark.xfail(strict=True, reason='figure extraction not implemented')
 class TestPipelineSettings:
     def test_digital(self) -> None:
         assert pipeline_settings(False) == {
@@ -65,7 +64,6 @@ class TestPipelineSettings:
 
 
 class TestConvertAll:
-    @pytest.mark.xfail(strict=True, reason='figure extraction not implemented')
     def test_writes_markdown_json_and_timings(self, tmp_path: Path) -> None:
         built: List[bool] = []
         entries = [Entry('a', tmp_path / 'a.pdf'),

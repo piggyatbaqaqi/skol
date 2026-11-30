@@ -16,6 +16,8 @@ Figures are not scored yet; they are kept for a later web-site feature
 standard library.
 """
 
+import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -35,13 +37,48 @@ class Figure:
 def write_figures(stem: str, out_dir: Path,
                   figures: Iterable[Figure]) -> List[Dict[str, Any]]:
     """Save ``figures`` and their index under ``out_dir``; return the index."""
-    raise NotImplementedError
+    index: List[Dict[str, Any]] = []
+    folder = f'{stem}.figures'
+    for number, figure in enumerate(figures, start=1):
+        (out_dir / folder).mkdir(parents=True, exist_ok=True)
+        name = f'{folder}/fig{number:03d}.png'
+        figure.image.save(out_dir / name, format='PNG')
+        width, height = figure.image.size
+        index.append({
+            'file': name, 'page': figure.page,
+            'bbox': None if figure.bbox is None else list(figure.bbox),
+            'caption': figure.caption, 'width': width, 'height': height,
+            'sha256': hashlib.sha256(
+                (out_dir / name).read_bytes()).hexdigest()})
+    (out_dir / f'{stem}.figures.json').write_text(
+        json.dumps(index, indent=1), encoding='utf-8')
+    return index
 
 
 def docling_figures(document: Any) -> List[Figure]:
     """The pictures of a DoclingDocument converted with
     ``generate_picture_images``; pictures without an image are skipped."""
-    raise NotImplementedError
+    figures: List[Figure] = []
+    for picture in document.pictures:
+        image = picture.get_image(document)
+        if image is None:
+            continue
+        page, bbox = _page_and_bbox(document, picture)
+        figures.append(Figure(image, page, bbox,
+                              picture.caption_text(document)))
+    return figures
+
+
+def _page_and_bbox(document: Any,
+                   item: Any) -> Tuple[int, Optional[BBox]]:
+    """An item's first page and its box, top-left origin; (0, None)
+    when it has no provenance."""
+    if not item.prov:
+        return 0, None
+    prov = item.prov[0]
+    height = document.pages[prov.page_no].size.height
+    box = prov.bbox.to_top_left_origin(height)
+    return prov.page_no, (box.l, box.t, box.r, box.b)
 
 
 def crop_box(image: Any, bbox: BBox,
@@ -49,9 +86,20 @@ def crop_box(image: Any, bbox: BBox,
     """Crop ``bbox`` (page units, top-left origin) out of ``image``, a
     render of a page of ``page_size`` (width, height); clamped to the
     image."""
-    raise NotImplementedError
+    width, height = image.size
+    sx, sy = width / page_size[0], height / page_size[1]
+    left, top, right, bottom = bbox
+
+    def clamp(value: float, limit: int) -> int:
+        return max(0, min(limit, round(value)))
+
+    return image.crop((clamp(left * sx, width), clamp(top * sy, height),
+                       clamp(right * sx, width), clamp(bottom * sy, height)))
 
 
 def figure_count(out_dir: Path, stem: str) -> Optional[int]:
     """How many figures ``<stem>.figures.json`` lists; None without one."""
-    raise NotImplementedError
+    path = out_dir / f'{stem}.figures.json'
+    if not path.is_file():
+        return None
+    return len(json.loads(path.read_text(encoding='utf-8')))

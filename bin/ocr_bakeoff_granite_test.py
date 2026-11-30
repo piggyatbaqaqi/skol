@@ -83,7 +83,6 @@ def fake_generate(image: Any) -> str:
     return f'<doclang>page {image.getpixel((0, 0))[0]}</doclang>'
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestSettings:
     def test_defaults(self) -> None:
         assert granite_settings() == {
@@ -95,7 +94,6 @@ class TestSettings:
             'model'] == 'ibm-granite/granite-docling-v2-500m'
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestGraniteFigures:
     def test_crops_in_page_units(self) -> None:
         page2 = Image.new('RGB', (1024, 1024))
@@ -113,7 +111,6 @@ class TestGraniteFigures:
                                [Image.new('RGB', (8, 8))]) == []
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestConvertAll:
     def test_writes_outputs(self, tmp_path: Path) -> None:
         entries = [Entry('one', tmp_path / 'one.pdf'),
@@ -143,7 +140,6 @@ class TestConvertAll:
         assert result['one']['pages'] == 1
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestCli:
     def test_parser(self) -> None:
         args = build_parser().parse_args(['--manifest', 'm',
@@ -179,7 +175,6 @@ class TestCli:
                      '--out-dir', str(tmp_path / 'out')]) == 1
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 def test_deserialize_numbers_pages() -> None:
     pytest.importorskip('docling_core')
     page = ('<doclang><text><location value="10"/><location value="10"/>'
@@ -191,7 +186,6 @@ def test_deserialize_numbers_pages() -> None:
     assert markdown.index('first') < markdown.index('second')
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 def test_render_pages() -> None:
     pytest.importorskip('pypdfium2')
     pdf = Path('/data/skol/ocr-bakeoff/smoke/pdfs/taxpub_mycokeys2018.pdf')
@@ -200,8 +194,9 @@ def test_render_pages() -> None:
     pages = render_pages(pdf)
     assert len(pages) == 18
     assert pages[0].mode == 'RGB'
-    # The page is 467.7 x 680.3 pt: 935 x 1361 px at 144 DPI.
-    assert (pages[0].width, pages[0].height) == (935, 1361)
+    # The page is 467.7 x 680.3 pt: 935.4 x 1360.6 px at 144 DPI, which
+    # pdfium rounds up.
+    assert (pages[0].width, pages[0].height) == (936, 1361)
 
 
 def test_figure_is_shared() -> None:

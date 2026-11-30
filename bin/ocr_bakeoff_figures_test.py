@@ -19,7 +19,6 @@ def image(width: int = 4, height: int = 3) -> Any:
     return Image.new('RGB', (width, height), (200, 10, 10))
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestWriteFigures:
     def test_writes_pngs_and_index(self, tmp_path: Path) -> None:
         index = write_figures('doc', tmp_path, [
@@ -88,7 +87,6 @@ class FakeDocument:
         self.pages = {1: FakePage(), 3: FakePage()}
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestDoclingFigures:
     def test_converts_pictures(self) -> None:
         img = image()
@@ -102,7 +100,6 @@ class TestDoclingFigures:
             FakePicture(None, 1, 'x')])) == []
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestCropBox:
     def test_scales_page_units_to_pixels(self) -> None:
         page = Image.new('RGB', (200, 400))
@@ -117,7 +114,6 @@ class TestCropBox:
             100, 10)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestFigureCount:
     def test_counts_the_index(self, tmp_path: Path) -> None:
         write_figures('doc', tmp_path, [Figure(image(), 1)] * 3)

@@ -6,11 +6,13 @@ Runs inside the ``docling3.14`` conda env (Trello JnXFTlbK); the
 bake-off runner, ``bin/ocr_bakeoff_run.py``, starts it there.  For each
 document it writes ``<stem>.md`` (the markdown the scorer reads) and
 ``<stem>.docling.json`` (Docling's native document, which keeps the page
-and bounding box of every item), and it writes ``timings.json`` with the
-pages and seconds per document.
+and bounding box of every item) and the figure crops with their index
+(``<stem>.figures/``, ``<stem>.figures.json``; see
+``ocr_bakeoff_figures``), and it writes ``timings.json`` with the pages
+and seconds per document.
 
 Settings: OCR on, with Docling's automatic engine choice (RapidOCR on
-this machine) and table structure on.  A document the manifest marks as
+this machine), table structure on, and picture images at 144 DPI.  A document the manifest marks as
 a scan is OCRed in full with Tesseract (``eng`` + ``lat``), so its old
 text layer is ignored.
 
@@ -31,19 +33,25 @@ from typing import Any, Callable, Dict, List, Optional
 
 from env_config import common_parser, get_env_config
 # The manifest reader is shared with the runner.
+from ocr_bakeoff_figures import docling_figures, write_figures
 from ocr_bakeoff_manifest import Entry, load_manifest
 
 TESSERACT_LANGUAGES = ['eng', 'lat']
+# Figure crops at 144 DPI (Docling renders pages at 72 DPI x scale).
+IMAGES_SCALE = 2.0
 
 
 def pipeline_settings(scan: bool) -> Dict[str, Any]:
     """The Docling settings for one document, as recorded in run.json."""
+    figures = {'generate_picture_images': True,
+               'images_scale': IMAGES_SCALE}
     if scan:
         return {'do_ocr': True, 'ocr_engine': 'tesseract',
                 'languages': list(TESSERACT_LANGUAGES),
-                'force_full_page_ocr': True, 'do_table_structure': True}
+                'force_full_page_ocr': True, 'do_table_structure': True,
+                **figures}
     return {'do_ocr': True, 'ocr_engine': 'auto',
-            'do_table_structure': True}
+            'do_table_structure': True, **figures}
 
 
 def build_converter(scan: bool) -> Any:
@@ -58,6 +66,8 @@ def build_converter(scan: bool) -> Any:
     options = PdfPipelineOptions()
     options.do_ocr = settings['do_ocr']
     options.do_table_structure = settings['do_table_structure']
+    options.generate_picture_images = settings['generate_picture_images']
+    options.images_scale = settings['images_scale']
     if settings['ocr_engine'] == 'tesseract':
         options.ocr_options = TesseractOcrOptions(
             lang=settings['languages'],
@@ -88,6 +98,7 @@ def convert_all(entries: List[Entry], out_dir: Path,
                 document.export_to_markdown(), encoding='utf-8')
             (out_dir / f'{entry.stem}.docling.json').write_text(
                 json.dumps(document.export_to_dict()), encoding='utf-8')
+            write_figures(entry.stem, out_dir, docling_figures(document))
         except Exception as exc:  # one bad PDF must not stop the run
             results[entry.stem] = {'error': str(exc)}
             print(f'{entry.stem}: FAILED {exc}', flush=True)
