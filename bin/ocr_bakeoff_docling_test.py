@@ -23,6 +23,7 @@ class FakeDocument:
     def __init__(self, name: str, pages: int) -> None:
         self.name = name
         self.pages = {i + 1: object() for i in range(pages)}
+        self.pictures: List[Any] = []
 
     def export_to_markdown(self) -> str:
         return f'# {self.name}\n'
@@ -47,20 +48,24 @@ class FakeConverter:
         return Result()
 
 
+@pytest.mark.xfail(strict=True, reason='figure extraction not implemented')
 class TestPipelineSettings:
     def test_digital(self) -> None:
         assert pipeline_settings(False) == {
             'do_ocr': True, 'ocr_engine': 'auto',
-            'do_table_structure': True}
+            'do_table_structure': True,
+            'generate_picture_images': True, 'images_scale': 2.0}
 
     def test_scan_forces_tesseract(self) -> None:
         assert pipeline_settings(True) == {
             'do_ocr': True, 'ocr_engine': 'tesseract',
             'languages': ['eng', 'lat'], 'force_full_page_ocr': True,
-            'do_table_structure': True}
+            'do_table_structure': True,
+            'generate_picture_images': True, 'images_scale': 2.0}
 
 
 class TestConvertAll:
+    @pytest.mark.xfail(strict=True, reason='figure extraction not implemented')
     def test_writes_markdown_json_and_timings(self, tmp_path: Path) -> None:
         built: List[bool] = []
         entries = [Entry('a', tmp_path / 'a.pdf'),
@@ -75,6 +80,8 @@ class TestConvertAll:
         assert (out / 'a.md').read_text() == '# a\n'
         assert json.loads((out / 'b.docling.json').read_text()) == {
             'name': 'b'}
+        # Every converted document gets a figure index, even an empty one.
+        assert json.loads((out / 'a.figures.json').read_text()) == []
         # One converter per scan value, built once.
         assert sorted(built) == [False, True]
 
