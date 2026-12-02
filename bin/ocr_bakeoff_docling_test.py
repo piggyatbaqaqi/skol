@@ -122,6 +122,45 @@ class TestCli:
                      '--out-dir', str(tmp_path / 'out')]) == 1
 
 
+@pytest.mark.xfail(strict=True, reason='skeleton')
+class TestVramLimit:
+    def _manifest(self, tmp_path: Path) -> Path:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'a', 'pdf': 'a.pdf'}]}))
+        return manifest
+
+    def test_limit_is_set_before_converting(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        events: List[Any] = []
+
+        def limit(gib: float) -> float:
+            events.append(('limit', gib))
+            return 0.5
+        monkeypatch.setattr('ocr_bakeoff_docling.limit_torch_vram', limit)
+
+        def converter(scan: bool) -> FakeConverter:
+            events.append('converter')
+            return FakeConverter(scan, [])
+        monkeypatch.setattr('ocr_bakeoff_docling.build_converter', converter)
+        assert main(['--manifest', str(self._manifest(tmp_path)),
+                     '--out-dir', str(tmp_path / 'out'),
+                     '--vram-limit-gib', '22']) == 0
+        assert events == [('limit', 22.0), 'converter']
+
+    def test_no_limit_by_default(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        def never(gib: float) -> float:
+            raise AssertionError('no limit was asked for')
+        monkeypatch.setattr('ocr_bakeoff_docling.limit_torch_vram', never)
+        monkeypatch.setattr('ocr_bakeoff_docling.build_converter',
+                            lambda scan: FakeConverter(scan, []))
+        assert main(['--manifest', str(self._manifest(tmp_path)),
+                     '--out-dir', str(tmp_path / 'out')]) == 0
+        assert build_parser().parse_args(
+            ['--manifest', 'm', '--out-dir', 'o']).vram_limit_gib is None
+
+
 def test_build_converter() -> None:
     pytest.importorskip('docling')
     for scan in (False, True):

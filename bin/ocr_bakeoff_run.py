@@ -102,10 +102,20 @@ def sha256(path: Path) -> str:
 
 
 def tool_command(config: str, manifest: Path, entries: List[Entry],
-                 out_dir: Path) -> Optional[List[str]]:
+                 out_dir: Path, env_root: Optional[Path] = None,
+                 vram_limit_gib: Optional[float] = None,
+                 total_vram_mib: Optional[float] = None,
+                 ) -> Optional[List[str]]:
     """The subprocess command line for ``config``; None for the
     baseline, which runs nothing.  olmOCR's workspace is
-    ``out_dir / 'workspace'``."""
+    ``out_dir / 'workspace'``.
+
+    A tool runs in its conda env, or, given ``env_root``, with
+    ``env_root / <env> / bin / python`` (the Modal image's venvs).
+    ``vram_limit_gib`` caps the tool's VRAM: Docling gets
+    ``--vram-limit-gib``, olmOCR a ``--gpu-memory-utilization`` of
+    ``vram_fraction(vram_limit_gib, total_vram_mib)`` (both needed).
+    """
     if config == 'baseline':
         return None
     if config == 'docling':
@@ -157,8 +167,11 @@ def collect_outputs(config: str, entries: List[Entry],
     return outputs
 
 
-def _settings(config: str) -> Dict[str, Any]:
-    """What run.json records about how ``config`` was run."""
+def _settings(config: str,
+              olmocr_utilization: Optional[float] = None) -> Dict[str, Any]:
+    """What run.json records about how ``config`` was run;
+    ``olmocr_utilization`` replaces olmOCR's default
+    ``gpu_memory_utilization``."""
     if config == 'docling':
         return {'digital': pipeline_settings(False),
                 'scan': pipeline_settings(True)}
@@ -172,8 +185,16 @@ def run_config(config: str, manifest: Path, entries: List[Entry],
                run: Optional[Callable[..., Any]] = None,
                sampler: Optional[Callable[[Path], Any]] = None,
                now: Optional[Callable[[], float]] = None,
+               env_root: Optional[Path] = None,
+               vram_limit_gib: Optional[float] = None,
+               total_vram_mib: Optional[float] = None,
                ) -> Dict[str, Any]:
     """Run ``config`` and return the run.json report.
+
+    ``env_root``, ``vram_limit_gib`` and ``total_vram_mib`` are passed
+    to ``tool_command``.  The report adds ``vram_limit_gib`` and
+    ``vram_limit_exceeded`` (``vram_limit.limit_exceeded`` of the
+    sampled peak).
 
     ``run`` (default subprocess.run), ``sampler`` (default GpuSampler,
     given the gpu.csv path) and ``now`` (default time.time) are

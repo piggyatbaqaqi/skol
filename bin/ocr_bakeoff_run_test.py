@@ -23,6 +23,7 @@ from ocr_bakeoff_run import (  # noqa: E402
     OLMOCR_SETTINGS, batch_dir, build_parser, collect_outputs, main,
     page_count, run_config, score_outputs, sha256, summary_dict,
     tool_command)
+from vram_limit import vram_fraction  # noqa: E402
 
 PARA = ('Hygrocybe is a genus of brightly coloured waxcap mushrooms that '
         'fruit in grassland.')
@@ -74,6 +75,9 @@ class FakeSampler:
 
 THROTTLED = ClockSummary(10, 8, 225.0, 225.0, 225.0, 20000.0, 24463.0)
 IDLE_ONLY = ClockSummary(10, 0, None, None, None, 15.0, 24463.0)
+# An L40S: 30 GB in use is over a 22 GiB limit.
+L40S_MIB = 46068.0
+L40S_OVER = ClockSummary(10, 8, 2400.0, 2300.0, 2500.0, 30000.0, L40S_MIB)
 
 
 def clock(*times: float) -> Any:
@@ -167,6 +171,54 @@ class TestToolCommand:
                             entries: List[Entry]) -> None:
         with pytest.raises(ValueError):
             tool_command('marker', tmp_path / 'm.json', entries, tmp_path)
+
+
+@pytest.mark.xfail(strict=True, reason='skeleton')
+class TestToolCommandOnModal:
+    """``env_root`` and ``vram_limit_gib``, as the Modal wrapper uses
+    them."""
+
+    def test_docling_with_env_root(self, tmp_path: Path,
+                                   entries: List[Entry]) -> None:
+        cmd = tool_command('docling', tmp_path / 'm.json', entries,
+                           tmp_path / 'out', env_root=Path('/opt/envs'))
+        assert cmd is not None
+        assert cmd[0] == '/opt/envs/docling3.14/bin/python'
+        assert cmd[1].endswith('ocr_bakeoff_docling.py')
+        assert cmd[2:] == ['--manifest', str(tmp_path / 'm.json'),
+                           '--out-dir', str(tmp_path / 'out')]
+
+    def test_olmocr_with_env_root(self, tmp_path: Path,
+                                  entries: List[Entry]) -> None:
+        cmd = tool_command('olmocr', tmp_path / 'm.json', entries,
+                           tmp_path / 'out', env_root=Path('/opt/envs'))
+        assert cmd is not None
+        assert cmd[:3] == ['/opt/envs/olmocr3.13/bin/python', '-m',
+                           'olmocr.pipeline']
+
+    def test_docling_vram_limit(self, tmp_path: Path,
+                                entries: List[Entry]) -> None:
+        cmd = tool_command('docling', tmp_path / 'm.json', entries,
+                           tmp_path / 'out', vram_limit_gib=22.0,
+                           total_vram_mib=L40S_MIB)
+        assert cmd is not None
+        assert cmd[-2:] == ['--vram-limit-gib', '22.0']
+
+    def test_olmocr_vram_limit_is_a_fraction_of_the_gpu(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        cmd = tool_command('olmocr', tmp_path / 'm.json', entries,
+                           tmp_path / 'out', vram_limit_gib=22.0,
+                           total_vram_mib=L40S_MIB)
+        assert cmd is not None
+        utilization = cmd[cmd.index('--gpu-memory-utilization') + 1]
+        assert float(utilization) == pytest.approx(
+            vram_fraction(22.0, L40S_MIB), abs=1e-4)
+
+    def test_limit_without_total_is_an_error(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        with pytest.raises(ValueError):
+            tool_command('olmocr', tmp_path / 'm.json', entries,
+                         tmp_path / 'out', vram_limit_gib=22.0)
 
 
 class TestCollectOutputs:
@@ -273,6 +325,46 @@ class TestRunConfig:
         assert report['missing'] == ['b']
 
 
+@pytest.mark.xfail(strict=True, reason='skeleton')
+class TestRunConfigVramLimit:
+    def test_limit_recorded_and_exceeded(self, tmp_path: Path,
+                                         entries: List[Entry]) -> None:
+        fake = FakeRun()
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2520.0, run=fake,
+                            sampler=FakeSampler(L40S_OVER),
+                            now=clock(0.0, 60.0), env_root=Path('/opt/envs'),
+                            vram_limit_gib=22.0, total_vram_mib=L40S_MIB)
+        assert fake.commands[0][0] == '/opt/envs/docling3.14/bin/python'
+        assert fake.commands[0][-2:] == ['--vram-limit-gib', '22.0']
+        assert report['vram_limit_gib'] == 22.0
+        assert report['vram_limit_exceeded'] is True
+
+    def test_olmocr_settings_record_the_utilization(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        def no_output(cmd: List[str], **kwargs: Any) -> Any:
+            class Done:
+                returncode = 0
+            return Done()
+        report = run_config('olmocr', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2520.0, run=no_output,
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), vram_limit_gib=22.0,
+                            total_vram_mib=L40S_MIB)
+        assert report['settings']['gpu_memory_utilization'] == (
+            pytest.approx(vram_fraction(22.0, L40S_MIB), abs=1e-4))
+        assert report['settings']['model'] == OLMOCR_SETTINGS['model']
+        assert report['vram_limit_exceeded'] is False
+
+    def test_no_limit(self, tmp_path: Path, entries: List[Entry]) -> None:
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=FakeRun(),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0))
+        assert report['vram_limit_gib'] is None
+        assert report['vram_limit_exceeded'] is None
+
+
 class TestScoreOutputs:
     def test_only_documents_with_xml(self, tmp_path: Path,
                                      entries: List[Entry]) -> None:
@@ -365,3 +457,49 @@ class TestCli:
                      '--expected-sm-clock', '2250']) == 1
         # A failed configuration does not stop the next one.
         assert seen == [2250.0, 2250.0]
+
+
+@pytest.mark.xfail(strict=True, reason='skeleton')
+class TestCliOnModal:
+    def test_env_root_and_vram_limit_options(self) -> None:
+        args = build_parser().parse_args([
+            '--manifest', 'm', '--config', 'docling', '--runs-dir', 'o',
+            '--env-root', '/opt/envs', '--vram-limit-gib', '22'])
+        assert args.env_root == Path('/opt/envs')
+        assert args.vram_limit_gib == 22.0
+
+    def test_defaults(self) -> None:
+        args = build_parser().parse_args([
+            '--manifest', 'm', '--config', 'docling', '--runs-dir', 'o'])
+        assert args.env_root is None
+        assert args.vram_limit_gib is None
+
+    def test_main_passes_the_limit_and_the_gpu_total(
+            self, tmp_path: Path, entries: List[Entry],
+            monkeypatch: pytest.MonkeyPatch) -> None:
+        manifest = tmp_path / 'm.json'
+        manifest.write_text(json.dumps({'version': 1, 'documents': [
+            {'stem': 'a', 'pdf': 'pdfs/a.pdf'}]}))
+        seen: List[Any] = []
+
+        def recorded(config: str, manifest: Path, entries: List[Entry],
+                     out_dir: Path, expected_sm_mhz: Optional[float],
+                     **kwargs: Any) -> Any:
+            seen.append(kwargs)
+            return {'config': config, 'returncode': 0, 'outputs': {},
+                    'missing': []}
+        monkeypatch.setattr(ocr_bakeoff_run, 'run_config', recorded)
+        monkeypatch.setattr(ocr_bakeoff_run, 'total_vram_mib',
+                            lambda: L40S_MIB)
+        runs = tmp_path / 'runs'
+        assert main(['--manifest', str(manifest), '--config', 'olmocr',
+                     '--runs-dir', str(runs), '--expected-sm-clock',
+                     '2520', '--env-root', '/opt/envs',
+                     '--vram-limit-gib', '22']) == 0
+        assert seen == [{'env_root': Path('/opt/envs'),
+                         'vram_limit_gib': 22.0,
+                         'total_vram_mib': L40S_MIB}]
+        (batch,) = list(runs.iterdir())
+        info = json.loads((batch / 'batch.json').read_text())
+        assert info['vram_limit_gib'] == 22.0
+        assert info['vram_total_mib'] == L40S_MIB
