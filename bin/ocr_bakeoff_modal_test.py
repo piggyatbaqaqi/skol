@@ -226,6 +226,13 @@ class TestBuildImage:
         (run_args, _), = image.named('run_commands')
         assert list(run_args) == env_commands()
 
+    @pytest.mark.xfail(strict=True, reason='skeleton: fra and deu')
+    def test_tesseract_has_every_docling_language(self) -> None:
+        from ocr_bakeoff_docling import TESSERACT_LANGUAGES
+        assert {'fra', 'deu'} <= set(TESSERACT_LANGUAGES)
+        for language in TESSERACT_LANGUAGES:
+            assert f'tesseract-ocr-{language}' in APT_PACKAGES
+
     def test_caches_and_pythonpath(self) -> None:
         image = build_image(FakeModal(), REPO)
         (env_args, _), = image.named('env')
