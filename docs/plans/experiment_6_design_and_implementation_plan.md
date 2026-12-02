@@ -318,8 +318,8 @@ current tree; the sample is a read of production, 2026-11-23.
   (`bin/pipelines/v4_crf.py:47-64`).  Both write `article.txt.ann`
   into the same database with `--skip-existing`, so a TaxPub document
   that has a PDF keeps whichever step ran first.  In a sample of 30 of
-  the 912 production ingest documents that carry both a PDF and TaxPub
-  XML, 27 had the JATS-derived annotation and 3 had CRF labels on PDF
+  the 912 production ingest documents that then carried both a PDF and
+  TaxPub XML (1,274 on 2026-12-02; see below), 27 had the JATS-derived annotation and 3 had CRF labels on PDF
   text.
 * The one attempt to use JATS for training, `production_v3_jats`,
   scored macro F1 0.132 against 0.459 for hand-trained
@@ -371,8 +371,11 @@ current tree; the sample is a read of production, 2026-11-23.
    `sec_type_to_tag` and `JATS_EMIT_TAGS` map publisher vocabulary into
    SKOL labels, so they are a projection like v4's, and the `Biology`
    split (§8.3) changes them.
-6. **Evaluation data for free.**  The 912 production documents that
-   carry both a PDF and TaxPub XML let the OCR path run on the PDF and
+6. **Evaluation data for free.**  The 1,274 production documents that
+   carry both a PDF and TaxPub XML (counted 2026-12-02 with
+   `ingestors.xml_formats.detect`: only 212 are stored with
+   `xml_format: taxpub`, and another 1,061 PDF-plus-XML documents hold
+   Internet Archive DjVuXML, a scan's OCR layer, not markup) let the OCR path run on the PDF and
    be scored against the XML's assertions, on the same documents: §4's
    per-layer evaluation sets for article segmentation, treatment
    detection and block labels, with no new labelling.  Publisher markup
@@ -489,7 +492,7 @@ the block, which must exist before labelling.
    * For structural OCR, which already emits paragraphs, it is a repair
      pass: join paragraphs split by page or column breaks or by
      figures, and split ones the OCR ran together.
-   * **Training data:** the 912 PDF-plus-TaxPub documents (§8.8,
+   * **Training data:** the 1,274 PDF-plus-TaxPub documents (§8.8,
      item 6) give silver join/break labels for free, by aligning the
      XML's paragraphs with the PDF's lines.  This replaces §3.5's
      silver source.
@@ -525,10 +528,10 @@ spot-check (§4).
 
 | Layer | Model | Status | Training labels |
 |---|---|---|---|
-| Structural OCR (§8.1) | layout-aware OCR | off the shelf (`structure_ocr.md`); not trained here | evaluated only, on the 912 PDF + TaxPub pairs |
+| Structural OCR (§8.1) | layout-aware OCR | off the shelf (`structure_ocr.md`); not trained here | evaluated only, on the 1,274 PDF + TaxPub pairs |
 | Markdown and JATS readers (§8.8) | none | deterministic | — |
 | Layout filter (§3.1) | small classifier plus a repetition heuristic | new, small; may shrink to almost nothing if OCR output is clean | the hand set's `Page-header` (5 443 spans) and `Figure` (451) |
-| Typographic grouping (§8.10 pass 1) | join/break classifier, block kind, run-in-head split | new | silver from aligning the 912 XML/PDF pairs; Claude only for damaged OCR with no XML copy |
+| Typographic grouping (§8.10 pass 1) | join/break classifier, block kind, run-in-head split | new | silver from aligning the 1,274 XML/PDF pairs; Claude only for damaged OCR with no XML copy |
 | Article segmenter (§3.2) | sequence classifier: article boundaries and article parts | new | JATS `front`/`body`/`back` (asserted); **Claude** for whole-volume scans, where nothing is asserted |
 | Document dedup (§8.9) | matching rules plus a similarity threshold | rules | **Claude** judges a sample of near-duplicate pairs to set the threshold |
 | Treatment detector (§3.3) | house-style pattern matcher with an ML fallback | new; the largest | TaxPub `tp:taxon-treatment` (asserted); **Claude** for plain JATS and OCR journals |

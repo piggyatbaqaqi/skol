@@ -69,7 +69,7 @@ pass once every consumer is verified on the new names.
 | DB | Docs | Size | Role |
 |---|---:|---:|---|
 | **Source / ingest** | | | |
-| `skol_dev` | 30,967 | 79.7 GB | Primary ingest database. Article metadata plus `article.txt` and `article.pdf` attachments. `article.txt` files are extracted from `article.pdf` either directly or via OCR. Some articles have only `article.xml` which are JATS XML TaxPub.|
+| `skol_dev` | 49,368 | 149.1 GB | _(Count and size as of 2026-12-02, production.)_ Primary ingest database. Article metadata plus `article.txt` and `article.pdf` attachments. `article.txt` files are extracted from `article.pdf` either directly or via OCR. Some articles have only `article.xml` which are JATS XML TaxPub.  On 2026-12-02, 2,335 docs carried both `article.pdf` and `article.xml`: 1,274 are TaxPub by `ingestors.xml_formats.detect` (only 212 of them say so in `xml_format`; 1,062 are stored as `jats`, and 150 of those have `is_taxpub: false`), and 1,061 have no `xml_format` and hold Internet Archive DjVuXML, the OCR text layer of a scan, not publisher markup.|
 | **Training corpora** | | | |
 | `skol_training` | 190 | 6.8 GB | Hand-curated training set. Each doc carries `article.txt`, `article.pdf`, and a hand-edited `article.txt.ann`. `skol_dev_id` cross-links to the matching ingest doc. |
 | `skol_training_v2` | 190 | 0.2 MB | New hand-labelled training dataset. CouchDB-replicated from `skol_ann_merged` on 2026-05-19 to serve as the v2 training source. Each doc carries `is_golden`, `publication_metadata`, and (by design) only `*.ann` attachments — `article.txt` and `article.pdf` live in `skol_dev`. |
