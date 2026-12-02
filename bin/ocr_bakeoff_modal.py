@@ -74,11 +74,11 @@ REPO_FILES = ('skol_share.py',)
 # Not shipped to the container (dockerignore patterns: '*' stays at the
 # top of the directory, '**' reaches below it).
 UPLOAD_IGNORE = ('*_test.py', '**/*_test.py', '**/__pycache__', '**/*.pyc')
-# Tesseract (eng + lat) for Docling's scans; poppler and the fonts
+# Tesseract with every language Docling's scans use; poppler and the fonts
 # olmOCR's README asks for; GL and GLib for OpenCV.
 APT_PACKAGES = ('tesseract-ocr', 'tesseract-ocr-eng', 'tesseract-ocr-lat',
-                'libtesseract-dev', 'poppler-utils',
-                'fonts-crosextra-caladea', 'fonts-crosextra-carlito',
+                'tesseract-ocr-fra', 'tesseract-ocr-deu', 'libtesseract-dev',
+                'poppler-utils', 'fonts-crosextra-caladea', 'fonts-crosextra-carlito',
                 'gsfonts', 'lcdf-typetools', 'libgl1', 'libglib2.0-0')
 DRIVER_PACKAGES = ('pymupdf', 'uv')
 # Debian's Tesseract 5 language data.

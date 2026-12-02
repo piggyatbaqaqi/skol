@@ -12,9 +12,10 @@ and bounding box of every item) and the figure crops with their index
 and seconds per document.
 
 Settings: OCR on, with Docling's automatic engine choice (RapidOCR on
-this machine), table structure on, and picture images at 144 DPI.  A document the manifest marks as
-a scan is OCRed in full with Tesseract (``eng`` + ``lat``), so its old
-text layer is ignored.
+this machine), table structure on, and picture images at 144 DPI.  A
+document the manifest marks as a scan is OCRed in full with Tesseract
+(``eng``, ``lat``, ``fra`` and ``deu``), so its old text layer is
+ignored.
 
 ``--vram-limit-gib`` caps PyTorch's share of the GPU (see
 ``vram_limit``); the runner passes it on.
@@ -40,7 +41,8 @@ from ocr_bakeoff_figures import docling_figures, write_figures
 from ocr_bakeoff_manifest import Entry, load_manifest
 from vram_limit import limit_torch_vram
 
-TESSERACT_LANGUAGES = ['eng', 'lat']
+# Sydowia and Annales Mycologici are largely German and French.
+TESSERACT_LANGUAGES = ['eng', 'lat', 'fra', 'deu']
 # Figure crops at 144 DPI (Docling renders pages at 72 DPI x scale).
 IMAGES_SCALE = 2.0
 

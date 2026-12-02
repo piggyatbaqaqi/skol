@@ -53,7 +53,7 @@ Options:
      after the local conda envs.  The runner is given
      `--env-root /opt/envs`, so it calls `/opt/envs/<env>/bin/python`
      instead of `conda run -n <env>`.
-   * Tesseract with `eng` and `lat`, poppler, and the fonts olmOCR asks for.
+   * Tesseract with `eng`, `lat`, `fra` and `deu`, poppler, and the fonts olmOCR asks for.
    * `bin/`, `treatments_to_structured/` and `skol_share.py` from your
      checkout, without tests, added when the container starts.  Editing
      the source does not rebuild the image.

@@ -108,7 +108,6 @@ def corpus() -> Dict[str, Dict[str, Any]]:
     }
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestCouch:
     def test_get_json_sends_basic_auth(self) -> None:
         opener = FakeUrlopen(b'{"db_name": "skol_dev"}')
@@ -144,7 +143,6 @@ class TestCouch:
         assert len(couch.attachment('db', 'd', 'article.pdf')) == 5000
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestDraw:
     def test_candidates_need_pdf_xml_and_text(self) -> None:
         couch = FakeCouch(corpus())
@@ -186,7 +184,6 @@ class TestDraw:
                            detect=lambda header: 'taxpub') == ['aaaa0003']
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestStems:
     def test_slug(self) -> None:
         assert slug('Contr. Univ. Mich. Herb.') == 'contrunivmichherb'
@@ -203,7 +200,6 @@ class TestStems:
         assert stem_for({'_id': 'dddd0001'}, 'scan') == 'scan_doc_dddd0001'
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestFetchDocument:
     def test_taxpub_gets_pdf_xml_and_text(self, tmp_path: Path) -> None:
         couch = FakeCouch(corpus())
@@ -244,7 +240,6 @@ class TestFetchDocument:
                            tmp_path, scan=False)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestWriteManifest:
     def test_loads_back(self, tmp_path: Path) -> None:
         couch = FakeCouch(corpus())
@@ -262,7 +257,6 @@ class TestWriteManifest:
         assert loaded[0].doc_id == 'aaaa0001'
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestCli:
     def test_parser(self) -> None:
         args = build_parser().parse_args([

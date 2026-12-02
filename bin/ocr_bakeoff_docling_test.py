@@ -55,7 +55,6 @@ class TestPipelineSettings:
             'do_table_structure': True,
             'generate_picture_images': True, 'images_scale': 2.0}
 
-    @pytest.mark.xfail(strict=True, reason='skeleton: fra and deu')
     def test_scan_forces_tesseract(self) -> None:
         # Sydowia and Annales Mycologici are largely German and French
         # (operator, 2026-12-02).
