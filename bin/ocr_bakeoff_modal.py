@@ -138,9 +138,11 @@ def build_image(modal: Any, repo: Path) -> Any:
              .apt_install(*APT_PACKAGES)
              .pip_install(*DRIVER_PACKAGES)
              .run_commands(*env_commands())
+             # No XDG_CACHE_HOME: Modal's own build step runs uv, which
+             # would fill CACHE_MOUNT, and a Volume will not mount on a
+             # non-empty path.
              .env({'HF_HOME': f'{CACHE_MOUNT}/huggingface',
                    'VLLM_CACHE_ROOT': f'{CACHE_MOUNT}/vllm',
-                   'XDG_CACHE_HOME': f'{CACHE_MOUNT}/xdg',
                    'TESSDATA_PREFIX': TESSDATA,
                    'PYTHONUNBUFFERED': '1',
                    'PYTHONPATH': f'{REMOTE_REPO}:{REMOTE_REPO}/bin'}))

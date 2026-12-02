@@ -61,9 +61,12 @@ Options:
    Volume, timing each tool and sampling `nvidia-smi` as it does locally.
 4. The new batches are downloaded.
 
-Model weights (Hugging Face, Docling's models) and vLLM's compile cache are
-kept on a second Volume, `skol-ocr-bakeoff-cache`, so they are downloaded
-once.
+Model weights (Hugging Face, including Docling's layout and table models)
+and vLLM's compile cache are kept on a second Volume,
+`skol-ocr-bakeoff-cache`, so they are downloaded once.  Nothing may write
+to `/cache` while the image is built: Modal will not mount a Volume on a
+non-empty path.  (`XDG_CACHE_HOME` once pointed there, and Modal's own
+build step filled it with uv's cache.)
 
 The function is sent to Modal serialized, so your local Python must match
 the image's (3.14, `DRIVER_PYTHON`).
