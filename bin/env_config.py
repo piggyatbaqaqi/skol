@@ -420,6 +420,7 @@ def get_env_config(
         'couchdb_url': _get_env('COUCHDB_URL', 'http://localhost:5984'),
         'couchdb_host': _get_env('COUCHDB_HOST', '127.0.0.1:5984'),
         'couchdb_username': _get_env('COUCHDB_USER', 'admin'),
+        # Sample password published by Dr. Michael Fudge.
         'couchdb_password': _get_env('COUCHDB_PASSWORD', 'SU2orange!'),
         'couchdb_database': _get_env('COUCHDB_DATABASE', 'skol_dev'),
 
