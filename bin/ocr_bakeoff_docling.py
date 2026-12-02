@@ -16,6 +16,9 @@ this machine), table structure on, and picture images at 144 DPI.  A document th
 a scan is OCRed in full with Tesseract (``eng`` + ``lat``), so its old
 text layer is ignored.
 
+``--vram-limit-gib`` caps PyTorch's share of the GPU (see
+``vram_limit``); the runner passes it on.
+
 Docling is imported only when a converter is built, so the module can be
 imported (and tested) without it.
 
@@ -35,6 +38,7 @@ from env_config import common_parser, get_env_config
 # The manifest reader is shared with the runner.
 from ocr_bakeoff_figures import docling_figures, write_figures
 from ocr_bakeoff_manifest import Entry, load_manifest
+from vram_limit import limit_torch_vram
 
 TESSERACT_LANGUAGES = ['eng', 'lat']
 # Figure crops at 144 DPI (Docling renders pages at 72 DPI x scale).
@@ -118,15 +122,21 @@ def build_parser() -> argparse.ArgumentParser:
                     '(Trello JnXFTlbK).')
     parser.add_argument('--manifest', required=True, type=Path)
     parser.add_argument('--out-dir', required=True, type=Path)
+    parser.add_argument('--vram-limit-gib', type=float, default=None,
+                        help="cap PyTorch's VRAM at this many GiB "
+                             '(default no cap)')
     return parser
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     """Convert the manifest's documents and write ``timings.json``;
-    0 unless every document failed."""
+    0 unless every document failed.  ``--vram-limit-gib`` is set before
+    Docling loads a model."""
     args = build_parser().parse_args(argv)
     get_env_config(cli_args=args)
     entries = load_manifest(args.manifest)
+    if args.vram_limit_gib:
+        limit_torch_vram(args.vram_limit_gib)
     results = convert_all(entries, args.out_dir, build_converter)
     (args.out_dir / 'timings.json').write_text(
         json.dumps(results, indent=1), encoding='utf-8')

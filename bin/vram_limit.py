@@ -21,6 +21,7 @@ Torch is imported only by ``limit_torch_vram``, so the module can be
 imported (and tested) without it.
 """
 
+import subprocess
 from typing import Any, Optional, Sequence
 
 MIB_PER_GIB = 1024
@@ -31,7 +32,11 @@ def total_vram_mib(command: Optional[Sequence[str]] = None) -> float:
 
     ``command`` replaces the nvidia-smi command line, for tests.
     """
-    raise NotImplementedError
+    cmd = list(command) if command is not None else [
+        'nvidia-smi', '--query-gpu=memory.total',
+        '--format=csv,noheader,nounits']
+    done = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    return float(done.stdout.strip().splitlines()[0])
 
 
 def vram_fraction(limit_gib: float, total_mib: float) -> float:
@@ -39,7 +44,10 @@ def vram_fraction(limit_gib: float, total_mib: float) -> float:
 
     Raises ValueError unless both are positive.
     """
-    raise NotImplementedError
+    if limit_gib <= 0 or total_mib <= 0:
+        raise ValueError(f'limit {limit_gib} GiB and total {total_mib} MiB '
+                         'must be positive')
+    return min(1.0, limit_gib * MIB_PER_GIB / total_mib)
 
 
 def limit_torch_vram(limit_gib: float, total_mib: Optional[float] = None,
@@ -50,11 +58,20 @@ def limit_torch_vram(limit_gib: float, total_mib: Optional[float] = None,
     ``total_mib`` defaults to ``total_vram_mib()``; ``torch_module``
     replaces ``torch``, for tests.
     """
-    raise NotImplementedError
+    if torch_module is None:
+        import torch
+        torch_module = torch
+    if total_mib is None:
+        total_mib = total_vram_mib()
+    fraction = vram_fraction(limit_gib, total_mib)
+    torch_module.cuda.set_per_process_memory_fraction(fraction, 0)
+    return fraction
 
 
 def limit_exceeded(peak_mib: Optional[float],
                    limit_gib: Optional[float]) -> Optional[bool]:
     """Whether nvidia-smi's ``peak_mib`` went over ``limit_gib``; None
     when there is no limit or no peak."""
-    raise NotImplementedError
+    if peak_mib is None or not limit_gib:
+        return None
+    return peak_mib > limit_gib * MIB_PER_GIB

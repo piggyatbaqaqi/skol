@@ -35,22 +35,25 @@ Modal is imported only when a run starts, so the module can be imported
 (and tested) without it.  Needs a Modal token (``modal token new``,
 kept in ``~/.modal.toml``, never in git).
 
-Usage::
+See docs/ocr_bakeoff_modal.md.  Usage::
 
-    ocr_bakeoff_modal.py --manifest /data/skol/ocr-bakeoff/smoke/manifest.json \\
+    PYTHONPATH=.:bin python bin/ocr_bakeoff_modal.py \\
+        --manifest /data/skol/ocr-bakeoff/smoke/manifest.json \\
         --config baseline docling olmocr \\
         --runs-dir /data/skol/ocr-bakeoff/smoke/runs
 """
 
 import argparse
+import shlex
+import subprocess
+import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-# Skeleton: main and build_parser will use these.
-from env_config import common_parser, get_env_config  # noqa: F401
-from ocr_bakeoff_manifest import Entry, load_manifest  # noqa: F401
-from ocr_bakeoff_run import CONFIGS, DOCLING_ENV, OLMOCR_ENV  # noqa: F401
+from env_config import common_parser, get_env_config
+from ocr_bakeoff_manifest import Entry, load_manifest
+from ocr_bakeoff_run import CONFIGS, DOCLING_ENV, OLMOCR_ENV
 
 APP_NAME = 'skol-ocr-bakeoff'
 DATA_VOLUME = 'skol-ocr-bakeoff'
@@ -68,8 +71,9 @@ DEFAULT_TIMEOUT_MINUTES = 180
 # What the runner imports, relative to the repository root.
 REPO_DIRS = ('bin', 'treatments_to_structured')
 REPO_FILES = ('skol_share.py',)
-# Not shipped to the container.
-UPLOAD_IGNORE = ('*_test.py', '__pycache__', '*.pyc')
+# Not shipped to the container (dockerignore patterns: '*' stays at the
+# top of the directory, '**' reaches below it).
+UPLOAD_IGNORE = ('*_test.py', '**/*_test.py', '**/__pycache__', '**/*.pyc')
 # Tesseract (eng + lat) for Docling's scans; poppler and the fonts
 # olmOCR's README asks for; GL and GLib for OpenCV.
 APT_PACKAGES = ('tesseract-ocr', 'tesseract-ocr-eng', 'tesseract-ocr-lat',
@@ -77,6 +81,11 @@ APT_PACKAGES = ('tesseract-ocr', 'tesseract-ocr-eng', 'tesseract-ocr-lat',
                 'fonts-crosextra-caladea', 'fonts-crosextra-carlito',
                 'gsfonts', 'lcdf-typetools', 'libgl1', 'libglib2.0-0')
 DRIVER_PACKAGES = ('pymupdf', 'uv')
+# Debian's Tesseract 5 language data.
+TESSDATA = '/usr/share/tesseract-ocr/5/tessdata'
+REPO = Path(__file__).resolve().parent.parent
+# modal.volume.FileEntryType.FILE
+VOLUME_FILE = 1
 
 
 @dataclass(frozen=True)
@@ -88,11 +97,15 @@ class EnvSpec:
     extra_index_urls: Tuple[str, ...] = ()
 
 
+# Floors, so a resolver that cannot meet them fails the build instead of
+# backtracking to an old release (uv once fell back to olmOCR 0.1.58,
+# from before vLLM, when PyTorch's index shadowed PyPI's vllm).  PyPI's
+# torch wheels are built for CUDA 12.8, so no extra index is needed.
 ENVS = (
     EnvSpec(DOCLING_ENV, '3.14',
-            ('docling', 'tesserocr', 'transformers>=5.23', 'pypdfium2')),
-    EnvSpec(OLMOCR_ENV, '3.13', ('olmocr[gpu]',),
-            ('https://download.pytorch.org/whl/cu128',)),
+            ('docling>=2.156', 'tesserocr', 'transformers>=5.23',
+             'pypdfium2')),
+    EnvSpec(OLMOCR_ENV, '3.13', ('olmocr[gpu]>=0.4.27',)),
 )
 
 # The remote function: runner argv and remote runs directory in, the
@@ -103,14 +116,43 @@ RemoteRun = Callable[[List[str], str], Dict[str, Any]]
 def env_commands(envs: Sequence[EnvSpec] = ENVS) -> List[str]:
     """Shell commands that build each tool's venv under ``ENV_ROOT``
     with uv (``uv venv`` then ``uv pip install``)."""
-    raise NotImplementedError
+    commands: List[str] = []
+    for env in envs:
+        root = f'{ENV_ROOT}/{env.name}'
+        commands.append(shlex.join(['uv', 'venv', '--python', env.python,
+                                    root]))
+        extra: List[str] = []
+        for url in env.extra_index_urls:
+            extra += ['--extra-index-url', url]
+        commands.append(shlex.join(['uv', 'pip', 'install', '--python',
+                                    f'{root}/bin/python', *extra,
+                                    *env.packages]))
+    return commands
 
 
 def build_image(modal: Any, repo: Path) -> Any:
     """The container image: apt packages, the driver's packages, the
     tool venvs, cache locations and ``PYTHONPATH``, and the runner's
     source from ``repo`` (tests left out)."""
-    raise NotImplementedError
+    image = (modal.Image.debian_slim(python_version=DRIVER_PYTHON)
+             .apt_install(*APT_PACKAGES)
+             .pip_install(*DRIVER_PACKAGES)
+             .run_commands(*env_commands())
+             .env({'HF_HOME': f'{CACHE_MOUNT}/huggingface',
+                   'VLLM_CACHE_ROOT': f'{CACHE_MOUNT}/vllm',
+                   'XDG_CACHE_HOME': f'{CACHE_MOUNT}/xdg',
+                   'TESSDATA_PREFIX': TESSDATA,
+                   'PYTHONUNBUFFERED': '1',
+                   'PYTHONPATH': f'{REMOTE_REPO}:{REMOTE_REPO}/bin'}))
+    # Local files last: Modal adds them at container start, so editing
+    # the source does not rebuild the layers above.
+    for directory in REPO_DIRS:
+        image = image.add_local_dir(repo / directory,
+                                    f'{REMOTE_REPO}/{directory}',
+                                    ignore=list(UPLOAD_IGNORE))
+    for name in REPO_FILES:
+        image = image.add_local_file(repo / name, f'{REMOTE_REPO}/{name}')
+    return image
 
 
 def upload_plan(manifest: Path,
@@ -119,13 +161,32 @@ def upload_plan(manifest: Path,
     manifest's directory): the manifest, then each entry's PDF, XML and
     text.  Raises ValueError for a file outside that directory (the
     remote copy keeps the layout)."""
-    raise NotImplementedError
+    base = manifest.resolve().parent
+    files: List[Path] = [manifest]
+    for entry in entries:
+        files += [p for p in (entry.pdf, entry.xml, entry.text)
+                  if p is not None]
+    plan: List[Tuple[Path, str]] = []
+    seen: Set[str] = set()
+    for path in files:
+        try:
+            relative = path.resolve().relative_to(base).as_posix()
+        except ValueError:
+            raise ValueError(f'{path} is outside the manifest directory '
+                             f'{base}') from None
+        if relative not in seen:
+            seen.add(relative)
+            plan.append((path, relative))
+    return plan
 
 
 def upload(volume: Any, plan: List[Tuple[Path, str]], name: str) -> int:
     """Put ``plan``'s files on ``volume`` under ``inputs/<name>/``,
     replacing older copies; return how many."""
-    raise NotImplementedError
+    with volume.batch_upload(force=True) as batch:
+        for local, relative in plan:
+            batch.put_file(str(local), f'/{INPUTS}/{name}/{relative}')
+    return len(plan)
 
 
 def runner_argv(name: str, manifest_name: str, configs: Sequence[str],
@@ -133,12 +194,20 @@ def runner_argv(name: str, manifest_name: str, configs: Sequence[str],
                 expected_sm_clock: Optional[float]) -> List[str]:
     """``ocr_bakeoff_run.py``'s arguments inside the container.  A
     ``vram_limit_gib`` of None or 0 means no limit."""
-    raise NotImplementedError
+    argv = ['--manifest', f'{DATA_MOUNT}/{INPUTS}/{name}/{manifest_name}',
+            '--config', *configs,
+            '--runs-dir', f'{DATA_MOUNT}/{RUNS}/{name}',
+            '--env-root', ENV_ROOT]
+    if vram_limit_gib:
+        argv += ['--vram-limit-gib', str(float(vram_limit_gib))]
+    if expected_sm_clock is not None:
+        argv += ['--expected-sm-clock', str(float(expected_sm_clock))]
+    return argv
 
 
 def new_batches(before: Set[str], after: Set[str]) -> List[str]:
     """The batch directories the run made, sorted."""
-    raise NotImplementedError
+    return sorted(after - before)
 
 
 def remote_run(argv: List[str], runs_dir: str,
@@ -148,7 +217,19 @@ def remote_run(argv: List[str], runs_dir: str,
     ``returncode`` and ``batches`` (the new directories in
     ``runs_dir``).  ``run`` (default subprocess.run) and ``python``
     (default sys.executable) are replaceable for tests."""
-    raise NotImplementedError
+    runs = Path(runs_dir)
+
+    def listing() -> Set[str]:
+        if not runs.is_dir():
+            return set()
+        return {path.name for path in runs.iterdir() if path.is_dir()}
+
+    before = listing()
+    done = (run or subprocess.run)(
+        [python or sys.executable, f'{REMOTE_REPO}/bin/ocr_bakeoff_run.py',
+         *argv])
+    return {'returncode': done.returncode,
+            'batches': new_batches(before, listing())}
 
 
 def build_app(modal: Any, image: Any, data: Any, cache: Any, gpu: str,
@@ -156,25 +237,108 @@ def build_app(modal: Any, image: Any, data: Any, cache: Any, gpu: str,
     """The Modal app and its GPU function (``remote_run``, then the
     Volumes committed), with ``data`` at ``DATA_MOUNT`` and ``cache`` at
     ``CACHE_MOUNT``."""
-    raise NotImplementedError
+    app = modal.App(APP_NAME, image=image)
+
+    # serialized: the function travels with the call, so the container
+    # need not import this module.  Local and remote Python must match
+    # (DRIVER_PYTHON).
+    @app.function(image=image, gpu=gpu, timeout=timeout_minutes * 60,
+                  volumes={DATA_MOUNT: data, CACHE_MOUNT: cache},
+                  serialized=True)
+    def run_bakeoff(argv: List[str], runs_dir: str) -> Dict[str, Any]:
+        result = remote_run(argv, runs_dir)
+        data.commit()
+        cache.commit()
+        return result
+
+    return app, run_bakeoff
 
 
 def download_tree(volume: Any, prefix: str, local_dir: Path) -> List[Path]:
     """Copy every file under ``prefix`` on ``volume`` to the same
     relative path in ``local_dir``; return the local paths.  Raises
     ValueError for a path that would land outside ``local_dir``."""
-    raise NotImplementedError
+    prefix = prefix.strip('/')
+    paths: List[Path] = []
+    for entry in volume.listdir(prefix, recursive=True):
+        if entry.type != VOLUME_FILE:
+            continue
+        remote = entry.path.lstrip('/')
+        if not remote.startswith(prefix + '/'):
+            continue
+        relative = PurePosixPath(remote[len(prefix) + 1:])
+        if relative.is_absolute() or '..' in relative.parts:
+            raise ValueError(f'{remote} would land outside {local_dir}')
+        target = local_dir.joinpath(*relative.parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, 'wb') as f:
+            volume.read_file_into_fileobj(remote, f)
+        paths.append(target)
+    return paths
 
 
 def build_parser() -> argparse.ArgumentParser:
     """The CLI parser (strict; see docs/bin-argparse-strict.md)."""
-    raise NotImplementedError
+    parser = argparse.ArgumentParser(
+        parents=[common_parser()],
+        description='Run the OCR bake-off on a Modal GPU '
+                    '(Trello JnXFTlbK).')
+    parser.add_argument('--manifest', required=True, type=Path)
+    parser.add_argument('--config', required=True, nargs='+',
+                        choices=CONFIGS)
+    parser.add_argument('--runs-dir', required=True, type=Path,
+                        help='each new batch is downloaded to '
+                             '<runs-dir>/<start time>/')
+    parser.add_argument('--name', default=None,
+                        help="the run's folder on the Volume (default: "
+                             "the manifest directory's name)")
+    parser.add_argument('--gpu', default=DEFAULT_GPU,
+                        help=f'Modal GPU type (default {DEFAULT_GPU})')
+    parser.add_argument('--vram-limit-gib', type=float,
+                        default=DEFAULT_VRAM_LIMIT_GIB,
+                        help='cap each tool at this much VRAM (default '
+                             f'{DEFAULT_VRAM_LIMIT_GIB:g}; 0 for none)')
+    parser.add_argument('--expected-sm-clock', type=float, default=None,
+                        help='MHz to scale speed to (default: the '
+                             "remote GPU's rated maximum)")
+    parser.add_argument('--timeout-minutes', type=int,
+                        default=DEFAULT_TIMEOUT_MINUTES,
+                        help='stop the GPU container after this long '
+                             f'(default {DEFAULT_TIMEOUT_MINUTES})')
+    return parser
 
 
 def main(argv: Optional[List[str]] = None, modal: Any = None) -> int:
     """Upload, run on Modal, download; 0 unless the runner failed.
     ``modal`` replaces the ``modal`` package, for tests."""
-    raise NotImplementedError
+    args = build_parser().parse_args(argv)
+    get_env_config(cli_args=args)
+    entries = load_manifest(args.manifest)
+    name = args.name or args.manifest.resolve().parent.name
+    plan = upload_plan(args.manifest, entries)
+    if modal is None:
+        import modal as modal_package
+        modal = modal_package
+    data = modal.Volume.from_name(DATA_VOLUME, create_if_missing=True)
+    cache = modal.Volume.from_name(CACHE_VOLUME, create_if_missing=True)
+    print(f'uploading {len(plan)} files to {DATA_VOLUME}:/{INPUTS}/{name}',
+          flush=True)
+    upload(data, plan, name)
+    app, function = build_app(modal, build_image(modal, REPO), data, cache,
+                              args.gpu, args.timeout_minutes)
+    remote_argv = runner_argv(name, args.manifest.name, args.config,
+                              args.vram_limit_gib or None,
+                              args.expected_sm_clock)
+    with modal.enable_output():
+        with app.run():
+            result = function.remote(remote_argv,
+                                     f'{DATA_MOUNT}/{RUNS}/{name}')
+    for batch in result['batches']:
+        local = args.runs_dir / batch
+        files = download_tree(data, f'{RUNS}/{name}/{batch}', local)
+        print(f'{batch}: {len(files)} files -> {local}', flush=True)
+    print(f'runner returncode {result["returncode"]}', flush=True)
+    return 0 if result['returncode'] == 0 else 1
 
 
 if __name__ == '__main__':

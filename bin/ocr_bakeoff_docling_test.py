@@ -122,7 +122,6 @@ class TestCli:
                      '--out-dir', str(tmp_path / 'out')]) == 1
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestVramLimit:
     def _manifest(self, tmp_path: Path) -> Path:
         manifest = tmp_path / 'm.json'

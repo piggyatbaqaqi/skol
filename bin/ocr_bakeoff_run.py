@@ -35,6 +35,11 @@ configuration's directory the runner writes:
 Raw outputs stay outside git (operator, 2026-11-30); ``run.json`` holds
 the hashes and settings that go into git.
 
+``--vram-limit-gib`` holds each tool to a VRAM budget (see
+``vram_limit``), and ``--env-root`` runs the tools from plain venvs
+named after the conda envs; ``bin/ocr_bakeoff_modal.py`` uses both to
+run the bake-off on a Modal GPU.
+
 Usage::
 
     ocr_bakeoff_run.py --manifest /data/skol/ocr-bakeoff/smoke/manifest.json \\
@@ -59,6 +64,7 @@ from ocr_bakeoff_docling import pipeline_settings
 from ocr_bakeoff_manifest import Entry, load_manifest
 from ocr_bakeoff_score import (
     load_taxpub_truth, parse_markdown, parse_plain_text, score)
+from vram_limit import limit_exceeded, total_vram_mib, vram_fraction
 
 CONFIGS = ('baseline', 'docling', 'olmocr')
 DOCLING_ENV = 'docling3.14'
@@ -118,19 +124,41 @@ def tool_command(config: str, manifest: Path, entries: List[Entry],
     """
     if config == 'baseline':
         return None
+    if config not in CONFIGS:
+        raise ValueError(
+            f'unknown configuration {config!r}; one of {CONFIGS}')
+
+    def python(env: str) -> List[str]:
+        if env_root is not None:
+            return [str(Path(env_root) / env / 'bin' / 'python')]
+        return ['conda', 'run', '-n', env, '--no-capture-output', 'python']
+
     if config == 'docling':
         script = Path(__file__).resolve().parent / 'ocr_bakeoff_docling.py'
-        return ['conda', 'run', '-n', DOCLING_ENV, '--no-capture-output',
-                'python', str(script), '--manifest', str(manifest),
-                '--out-dir', str(out_dir)]
-    if config == 'olmocr':
-        return ['conda', 'run', '-n', OLMOCR_ENV, '--no-capture-output',
-                'python', '-m', 'olmocr.pipeline', str(out_dir / 'workspace'),
-                '--markdown', '--model', OLMOCR_SETTINGS['model'],
-                '--gpu-memory-utilization',
-                str(OLMOCR_SETTINGS['gpu_memory_utilization']),
-                '--pdfs', *[str(e.pdf) for e in entries]]
-    raise ValueError(f'unknown configuration {config!r}; one of {CONFIGS}')
+        command = [*python(DOCLING_ENV), str(script),
+                   '--manifest', str(manifest), '--out-dir', str(out_dir)]
+        if vram_limit_gib:
+            command += ['--vram-limit-gib', str(float(vram_limit_gib))]
+        return command
+    utilization = _olmocr_utilization(vram_limit_gib, total_vram_mib)
+    return [*python(OLMOCR_ENV), '-m', 'olmocr.pipeline',
+            str(out_dir / 'workspace'), '--markdown',
+            '--model', OLMOCR_SETTINGS['model'],
+            '--gpu-memory-utilization', str(utilization),
+            '--pdfs', *[str(e.pdf) for e in entries]]
+
+
+def _olmocr_utilization(vram_limit_gib: Optional[float],
+                        total_vram_mib: Optional[float]) -> float:
+    """vLLM's ``--gpu-memory-utilization``: the default, or the limit as
+    a fraction of the GPU (rounded down to 4 places, so never over).
+    ValueError for a limit without the GPU's total."""
+    if not vram_limit_gib:
+        return float(OLMOCR_SETTINGS['gpu_memory_utilization'])
+    if not total_vram_mib:
+        raise ValueError('a VRAM limit needs the GPU total (MiB)')
+    fraction = vram_fraction(vram_limit_gib, total_vram_mib)
+    return int(fraction * 10000) / 10000
 
 
 def _output_name(config: str, stem: str) -> str:
@@ -176,7 +204,10 @@ def _settings(config: str,
         return {'digital': pipeline_settings(False),
                 'scan': pipeline_settings(True)}
     if config == 'olmocr':
-        return dict(OLMOCR_SETTINGS)
+        settings = dict(OLMOCR_SETTINGS)
+        if olmocr_utilization is not None:
+            settings['gpu_memory_utilization'] = olmocr_utilization
+        return settings
     return {}
 
 
@@ -210,13 +241,18 @@ def run_config(config: str, manifest: Path, entries: List[Entry],
     sampler = sampler or GpuSampler
     now = now or time.time
     out_dir.mkdir(parents=True, exist_ok=True)
+    utilization = (_olmocr_utilization(vram_limit_gib, total_vram_mib)
+                   if config == 'olmocr' and vram_limit_gib else None)
     report: Dict[str, Any] = {
-        'config': config, 'settings': _settings(config), 'returncode': 0,
+        'config': config, 'settings': _settings(config, utilization),
+        'returncode': 0,
         'seconds': None, 'pages': sum(page_count(e.pdf) for e in entries),
         'pages_per_min': None, 'gpu': None,
         'expected_sm_mhz': expected_sm_mhz, 'est_pages_per_min': None,
-        'est_seconds': None}
-    command = tool_command(config, manifest, entries, out_dir)
+        'est_seconds': None, 'vram_limit_gib': vram_limit_gib or None,
+        'vram_limit_exceeded': None}
+    command = tool_command(config, manifest, entries, out_dir, env_root,
+                           vram_limit_gib, total_vram_mib)
     if command is not None:
         with open(out_dir / 'tool.log', 'wb') as log:
             with sampler(out_dir / 'gpu.csv') as gpu:
@@ -229,6 +265,8 @@ def run_config(config: str, manifest: Path, entries: List[Entry],
         if seconds > 0:
             report['pages_per_min'] = report['pages'] * 60 / seconds
         report['gpu'] = summary_dict(summary)
+        report['vram_limit_exceeded'] = limit_exceeded(
+            summary.peak_vram_mib, vram_limit_gib)
         if expected_sm_mhz and summary.mean_sm_mhz:
             report['est_seconds'] = scale_metric(
                 seconds, summary.mean_sm_mhz, expected_sm_mhz, False)
@@ -278,6 +316,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--expected-sm-clock', type=float, default=None,
                         help='MHz to scale speed to (default: the GPU '
                              'rated maximum, clocks.max.sm)')
+    parser.add_argument('--env-root', type=Path, default=None,
+                        help='run each tool with <env-root>/<env>/bin/'
+                             'python instead of conda run (Modal image)')
+    parser.add_argument('--vram-limit-gib', type=float, default=None,
+                        help='cap each tool at this much VRAM (GiB; '
+                             'default no cap)')
     return parser
 
 
@@ -292,7 +336,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     ``--expected-sm-clock`` defaults to the GPU's rated maximum
     (``gpu_clock.max_sm_clock``); the baseline needs no clock, so it
-    asks nvidia-smi nothing.
+    asks nvidia-smi nothing.  ``--vram-limit-gib`` asks nvidia-smi for
+    the GPU's total, which olmOCR's fraction needs.
     """
     args = build_parser().parse_args(argv)
     get_env_config(cli_args=args)
@@ -300,18 +345,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     started = datetime.now().astimezone()
     batch = batch_dir(args.runs_dir, started)
     expected = args.expected_sm_clock
-    if expected is None and any(c != 'baseline' for c in args.config):
+    uses_gpu = any(c != 'baseline' for c in args.config)
+    if expected is None and uses_gpu:
         expected = max_sm_clock()
+    limit = args.vram_limit_gib or None
+    total = total_vram_mib() if limit and uses_gpu else None
     info: Dict[str, Any] = {
         'started': started.isoformat(), 'manifest': str(args.manifest),
         'configs': list(args.config), 'expected_sm_mhz': expected,
+        'vram_limit_gib': limit, 'vram_total_mib': total,
         'returncodes': {}}
     _write_json(batch / 'batch.json', info)
     for config in args.config:
         out_dir = batch / config
         out_dir.mkdir()
         report = run_config(config, args.manifest, entries, out_dir,
-                            expected)
+                            expected, env_root=args.env_root,
+                            vram_limit_gib=limit, total_vram_mib=total)
         report['manifest'] = str(args.manifest)
         _write_json(out_dir / 'run.json', report)
         outputs = {stem: out_dir / _output_name(config, stem)

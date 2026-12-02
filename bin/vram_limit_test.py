@@ -33,7 +33,6 @@ class FakeTorch:
         self.cuda = FakeCuda()
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestTotalVram:
     def test_first_gpu(self) -> None:
         assert total_vram_mib(['printf', '46068\n24463\n']) == L40S_MIB
@@ -43,7 +42,6 @@ class TestTotalVram:
             total_vram_mib(['false'])
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestVramFraction:
     def test_22_gib_of_an_l40s(self) -> None:
         assert vram_fraction(22.0, L40S_MIB) == pytest.approx(
@@ -60,7 +58,6 @@ class TestVramFraction:
             vram_fraction(limit, total)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestLimitTorchVram:
     def test_sets_the_fraction_on_gpu_0(self) -> None:
         torch = FakeTorch()
@@ -82,7 +79,6 @@ class TestLimitTorchVram:
         assert fraction == vram_fraction(22.0, 24463.0)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestLimitExceeded:
     def test_under_and_over(self) -> None:
         assert limit_exceeded(20000.0, 22.0) is False

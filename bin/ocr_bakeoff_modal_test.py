@@ -181,7 +181,6 @@ def write_manifest(base: Path) -> Path:
     return manifest
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestEnvCommands:
     def test_one_venv_per_tool_with_its_python(self) -> None:
         commands = env_commands([
@@ -205,12 +204,13 @@ class TestEnvCommands:
         names = [env.name for env in ENVS]
         assert names == ['docling3.14', 'olmocr3.13']
         packages = {env.name: env.packages for env in ENVS}
-        assert 'docling' in packages['docling3.14']
-        assert 'olmocr[gpu]' in packages['olmocr3.13']
+        assert any(p.startswith('docling>=')
+                   for p in packages['docling3.14'])
+        assert any(p.startswith('olmocr[gpu]>=')
+                   for p in packages['olmocr3.13'])
         assert len(env_commands()) == 2 * len(ENVS)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestBuildImage:
     def test_layers(self) -> None:
         modal = FakeModal()
@@ -254,7 +254,6 @@ class TestBuildImage:
             assert Path(local[0]).is_dir()
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestUpload:
     def test_plan_keeps_the_manifest_layout(self, tmp_path: Path) -> None:
         manifest = write_manifest(tmp_path / 'smoke')
@@ -285,7 +284,6 @@ class TestUpload:
             f'inputs/smoke/{rel}' for _, rel in plan)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestRunnerArgv:
     def test_with_limit_and_clock(self) -> None:
         assert runner_argv('smoke', 'manifest.json', ['docling', 'olmocr'],
@@ -304,7 +302,6 @@ class TestRunnerArgv:
         assert '--expected-sm-clock' not in argv
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestRemoteRun:
     def test_new_batches(self) -> None:
         assert new_batches({'20261201T100000'},
@@ -341,7 +338,6 @@ class TestRemoteRun:
                           python='p') == {'returncode': 0, 'batches': []}
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestBuildApp:
     def test_function_options(self) -> None:
         modal = FakeModal()
@@ -375,7 +371,6 @@ class TestBuildApp:
         assert (data.commits, cache.commits) == (1, 1)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestDownloadTree:
     def test_mirrors_the_prefix(self, tmp_path: Path) -> None:
         volume = FakeVolume('data')
@@ -395,7 +390,6 @@ class TestDownloadTree:
             download_tree(volume, 'runs/s/B', tmp_path / 'B')
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestCli:
     def test_defaults(self) -> None:
         args = build_parser().parse_args([

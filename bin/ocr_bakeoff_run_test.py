@@ -173,7 +173,6 @@ class TestToolCommand:
             tool_command('marker', tmp_path / 'm.json', entries, tmp_path)
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestToolCommandOnModal:
     """``env_root`` and ``vram_limit_gib``, as the Modal wrapper uses
     them."""
@@ -325,7 +324,6 @@ class TestRunConfig:
         assert report['missing'] == ['b']
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestRunConfigVramLimit:
     def test_limit_recorded_and_exceeded(self, tmp_path: Path,
                                          entries: List[Entry]) -> None:
@@ -459,7 +457,6 @@ class TestCli:
         assert seen == [2250.0, 2250.0]
 
 
-@pytest.mark.xfail(strict=True, reason='skeleton')
 class TestCliOnModal:
     def test_env_root_and_vram_limit_options(self) -> None:
         args = build_parser().parse_args([
