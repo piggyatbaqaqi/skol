@@ -44,6 +44,8 @@ See docs/ocr_bakeoff_modal.md.  Usage::
 """
 
 import argparse
+import json
+import os
 import shlex
 import subprocess
 import sys
@@ -224,7 +226,9 @@ def remote_run(argv: List[str], runs_dir: str,
                python: Optional[str] = None) -> Dict[str, Any]:
     """In the container: run ``ocr_bakeoff_run.py argv`` and return
     ``returncode`` and ``batches`` (the new directories in
-    ``runs_dir``).  ``run`` (default subprocess.run) and ``python``
+    ``runs_dir``), each marked finished with ``DONE_FILE``.  ``threads``
+    sets the runner's ``OMP_NUM_THREADS``; without it the runner inherits
+    the environment.  ``run`` (default subprocess.run) and ``python``
     (default sys.executable) are replaceable for tests."""
     runs = Path(runs_dir)
 
@@ -234,11 +238,17 @@ def remote_run(argv: List[str], runs_dir: str,
         return {path.name for path in runs.iterdir() if path.is_dir()}
 
     before = listing()
+    env: Optional[Dict[str, str]] = None
+    if threads is not None:
+        env = {**os.environ, 'OMP_NUM_THREADS': str(threads)}
     done = (run or subprocess.run)(
         [python or sys.executable, f'{REMOTE_REPO}/bin/ocr_bakeoff_run.py',
-         *argv])
-    return {'returncode': done.returncode,
-            'batches': new_batches(before, listing())}
+         *argv], env=env)
+    batches = new_batches(before, listing())
+    for batch in batches:
+        (runs / batch / DONE_FILE).write_text(
+            json.dumps({'returncode': done.returncode}) + '\n')
+    return {'returncode': done.returncode, 'batches': batches}
 
 
 def build_app(modal: Any, image: Any, data: Any, cache: Any, gpu: str,
@@ -246,7 +256,8 @@ def build_app(modal: Any, image: Any, data: Any, cache: Any, gpu: str,
               cpu: float = DEFAULT_CPU) -> Tuple[Any, Any]:
     """The Modal app and its GPU function (``remote_run``, then the
     Volumes committed), with ``data`` at ``DATA_MOUNT`` and ``cache`` at
-    ``CACHE_MOUNT``."""
+    ``CACHE_MOUNT``, ``cpu`` cores reserved and as many threads given
+    to the tools."""
     app = modal.App(APP_NAME, image=image)
 
     # serialized: the function travels with the call, so the container
@@ -254,9 +265,9 @@ def build_app(modal: Any, image: Any, data: Any, cache: Any, gpu: str,
     # (DRIVER_PYTHON).
     @app.function(image=image, gpu=gpu, timeout=timeout_minutes * 60,
                   volumes={DATA_MOUNT: data, CACHE_MOUNT: cache},
-                  serialized=True)
+                  cpu=cpu, serialized=True)
     def run_bakeoff(argv: List[str], runs_dir: str) -> Dict[str, Any]:
-        result = remote_run(argv, runs_dir)
+        result = remote_run(argv, runs_dir, threads=max(1, int(cpu)))
         data.commit()
         cache.commit()
         return result
@@ -293,7 +304,47 @@ def fetch_finished(volume: Any, name: str,
     ``DONE_FILE``) that ``runs_dir`` does not hold yet.  Returns the
     batch names, sorted, under ``downloaded``, ``present`` (already
     local) and ``unfinished`` (no ``DONE_FILE`` on the Volume)."""
-    raise NotImplementedError
+    prefix = f'{RUNS}/{name}'
+    result: Dict[str, List[str]] = {'downloaded': [], 'present': [],
+                                    'unfinished': []}
+    try:
+        entries = volume.listdir(prefix)
+    except Exception as error:
+        # modal.exception.NotFoundError: nothing has run under this name.
+        if type(error).__name__ != 'NotFoundError':
+            raise
+        return result
+    batches = sorted(PurePosixPath(entry.path).name for entry in entries
+                     if entry.type != VOLUME_FILE)
+    for batch in batches:
+        remote = f'{prefix}/{batch}'
+        children = {PurePosixPath(entry.path).name
+                    for entry in volume.listdir(remote)}
+        if DONE_FILE not in children:
+            result['unfinished'].append(batch)
+        elif (runs_dir / batch / DONE_FILE).exists():
+            result['present'].append(batch)
+        else:
+            download_tree(volume, remote, runs_dir / batch)
+            result['downloaded'].append(batch)
+    return result
+
+
+def report_fetch(fetched: Dict[str, List[str]], runs_dir: Path) -> int:
+    """Print what ``fetch_finished`` did; return the number of
+    downloaded batches whose runner failed."""
+    failed = 0
+    for batch in fetched['downloaded']:
+        done = json.loads((runs_dir / batch / DONE_FILE).read_text())
+        print(f'{batch}: downloaded to {runs_dir / batch} '
+              f'(runner returncode {done["returncode"]})', flush=True)
+        failed += done['returncode'] != 0
+    for batch in fetched['present']:
+        print(f'{batch}: already in {runs_dir}', flush=True)
+    for batch in fetched['unfinished']:
+        print(f'{batch}: unfinished (still running, or stopped before '
+              'it finished)', flush=True)
+    return failed
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -303,8 +354,9 @@ def build_parser() -> argparse.ArgumentParser:
         description='Run the OCR bake-off on a Modal GPU '
                     '(Trello JnXFTlbK).')
     parser.add_argument('--manifest', required=True, type=Path)
-    parser.add_argument('--config', required=True, nargs='+',
-                        choices=CONFIGS)
+    parser.add_argument('--config', nargs='+', choices=CONFIGS,
+                        help='configurations to run (required unless '
+                             '--fetch)')
     parser.add_argument('--runs-dir', required=True, type=Path,
                         help='each new batch is downloaded to '
                              '<runs-dir>/<start time>/')
@@ -324,38 +376,60 @@ def build_parser() -> argparse.ArgumentParser:
                         default=DEFAULT_TIMEOUT_MINUTES,
                         help='stop the GPU container after this long '
                              f'(default {DEFAULT_TIMEOUT_MINUTES})')
+    parser.add_argument('--cpu', type=float, default=DEFAULT_CPU,
+                        help='CPU cores to reserve, and OMP_NUM_THREADS '
+                             f'for the tools (default {DEFAULT_CPU:g})')
+    parser.add_argument('--detach', action=argparse.BooleanOptionalAction,
+                        default=True,
+                        help='keep the run going if this client '
+                             'disconnects (default on); collect it later '
+                             'with --fetch')
+    parser.add_argument('--fetch', action='store_true',
+                        help='run nothing: download finished batches not '
+                             'yet in --runs-dir')
     return parser
 
 
 def main(argv: Optional[List[str]] = None, modal: Any = None) -> int:
     """Upload, run on Modal, download; 0 unless the runner failed.
-    ``modal`` replaces the ``modal`` package, for tests."""
-    args = build_parser().parse_args(argv)
+    With ``--fetch``, only download finished batches; 0 unless one of
+    them failed.  ``modal`` replaces the ``modal`` package, for
+    tests."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
     get_env_config(cli_args=args)
-    entries = load_manifest(args.manifest)
+    if not args.fetch and not args.config:
+        parser.error('--config is required unless --fetch is given')
     name = args.name or args.manifest.resolve().parent.name
-    plan = upload_plan(args.manifest, entries)
     if modal is None:
         import modal as modal_package
         modal = modal_package
     data = modal.Volume.from_name(DATA_VOLUME, create_if_missing=True)
+    if args.fetch:
+        fetched = fetch_finished(data, name, args.runs_dir)
+        return 1 if report_fetch(fetched, args.runs_dir) else 0
+    entries = load_manifest(args.manifest)
+    plan = upload_plan(args.manifest, entries)
     cache = modal.Volume.from_name(CACHE_VOLUME, create_if_missing=True)
     print(f'uploading {len(plan)} files to {DATA_VOLUME}:/{INPUTS}/{name}',
           flush=True)
     upload(data, plan, name)
     app, function = build_app(modal, build_image(modal, REPO), data, cache,
-                              args.gpu, args.timeout_minutes)
+                              args.gpu, args.timeout_minutes,
+                              cpu=args.cpu)
     remote_argv = runner_argv(name, args.manifest.name, args.config,
                               args.vram_limit_gib or None,
                               args.expected_sm_clock)
     with modal.enable_output():
-        with app.run():
-            result = function.remote(remote_argv,
-                                     f'{DATA_MOUNT}/{RUNS}/{name}')
-    for batch in result['batches']:
-        local = args.runs_dir / batch
-        files = download_tree(data, f'{RUNS}/{name}/{batch}', local)
-        print(f'{batch}: {len(files)} files -> {local}', flush=True)
+        with app.run(detach=args.detach):
+            call = function.spawn(remote_argv, f'{DATA_MOUNT}/{RUNS}/{name}')
+            if args.detach:
+                print(f'call {call.object_id}: if this client disconnects '
+                      'the run goes on; collect it with the same command '
+                      'and --fetch (stop it with modal app stop)',
+                      flush=True)
+            result = call.get()
+    report_fetch(fetch_finished(data, name, args.runs_dir), args.runs_dir)
     print(f'runner returncode {result["returncode"]}', flush=True)
     return 0 if result['returncode'] == 0 else 1
 

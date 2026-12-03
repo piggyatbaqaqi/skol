@@ -46,6 +46,11 @@ class FakeImage:
         return [(a, k) for m, a, k in self.calls if m == method]
 
 
+class NotFoundError(Exception):
+    """Named like modal.exception.NotFoundError, which Volume.listdir
+    raises for a missing path."""
+
+
 class FakeEntry:
     def __init__(self, path: str, type: int) -> None:
         self.path = path
@@ -88,6 +93,8 @@ class FakeVolume:
             if p.startswith(prefix):
                 first, _, rest = p[len(prefix):].partition('/')
                 children[prefix + first] = DIRECTORY if rest else FILE
+        if not children:
+            raise NotFoundError(path)
         return [FakeEntry(p, t) for p, t in sorted(children.items())]
 
     def read_file_into_fileobj(self, path: str, fileobj: Any) -> int:
@@ -498,19 +505,16 @@ class TestCpu:
     """The container reserves CPU cores for Tesseract, and the tools are
     told how many (OMP_NUM_THREADS)."""
 
-    @pytest.mark.xfail(strict=True, reason='--cpu not implemented yet')
     def test_default(self) -> None:
         args = build_parser().parse_args([
             '--manifest', 'm.json', '--config', 'docling', '--runs-dir', 'r'])
         assert args.cpu == DEFAULT_CPU == 8.0
 
-    @pytest.mark.xfail(strict=True, reason='cpu not reserved yet')
     def test_function_reserves_cpu(self) -> None:
         _, function = build_app(FakeModal(), FakeImage(), FakeVolume('d'),
                                 FakeVolume('c'), 'L40S', 90, cpu=6.0)
         assert function.options['cpu'] == 6.0
 
-    @pytest.mark.xfail(strict=True, reason='threads not passed on yet')
     def test_function_passes_threads(
             self, monkeypatch: pytest.MonkeyPatch) -> None:
         seen: List[Any] = []
@@ -525,7 +529,6 @@ class TestCpu:
         function.fn([], '/data/runs/s')
         assert seen == [6]
 
-    @pytest.mark.xfail(strict=True, reason='OMP_NUM_THREADS not set yet')
     def test_remote_run_sets_omp_threads(
             self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv('HF_HOME', '/cache/huggingface')
@@ -558,7 +561,6 @@ class TestCpu:
         # No env given: the runner inherits the container's.
         assert kwargs_seen[0].get('env') is None
 
-    @pytest.mark.xfail(strict=True, reason='--cpu not implemented yet')
     def test_main_passes_cpu(self, tmp_path: Path) -> None:
         manifest = write_manifest(tmp_path / 'smoke')
         modal = FakeModal(remote_result={'returncode': 0, 'batches': []})
@@ -573,7 +575,6 @@ class TestDetached:
     """The app runs detached, so it outlives a dropped connection, and a
     finished batch can be fetched later with --fetch."""
 
-    @pytest.mark.xfail(strict=True, reason='done marker not written yet')
     def test_remote_run_marks_each_new_batch_done(
             self, tmp_path: Path) -> None:
         runs = tmp_path / 'runs'
@@ -592,7 +593,6 @@ class TestDetached:
                 'returncode': 3}
         assert not (runs / 'old' / DONE_FILE).exists()
 
-    @pytest.mark.xfail(strict=True, reason='fetch_finished not written yet')
     def test_fetch_finished(self, tmp_path: Path) -> None:
         volume = FakeVolume('data')
         volume.files = {
@@ -618,13 +618,11 @@ class TestDetached:
         assert not (runs / 'C').exists()
         assert not (runs / 'D').exists()
 
-    @pytest.mark.xfail(strict=True, reason='fetch_finished not written yet')
     def test_fetch_finished_with_nothing_on_the_volume(
             self, tmp_path: Path) -> None:
         assert fetch_finished(FakeVolume('data'), 's', tmp_path) == {
             'downloaded': [], 'present': [], 'unfinished': []}
 
-    @pytest.mark.xfail(strict=True, reason='detached run not implemented')
     def test_main_detaches_and_spawns_by_default(
             self, tmp_path: Path) -> None:
         manifest = write_manifest(tmp_path / 'smoke')
@@ -639,7 +637,6 @@ class TestDetached:
         assert app.functions[0].spawned == 1
         assert (runs / 'A' / DONE_FILE).exists()
 
-    @pytest.mark.xfail(strict=True, reason='--no-detach not implemented')
     def test_main_no_detach(self, tmp_path: Path) -> None:
         manifest = write_manifest(tmp_path / 'smoke')
         modal = FakeModal(remote_result={'returncode': 0, 'batches': []})
@@ -648,7 +645,6 @@ class TestDetached:
              modal=modal)
         assert modal.apps[0].detach == [False]
 
-    @pytest.mark.xfail(strict=True, reason='--fetch not implemented')
     def test_main_fetch_only_downloads(self, tmp_path: Path) -> None:
         manifest = write_manifest(tmp_path / 'smoke')
         modal = FakeModal()
@@ -664,7 +660,6 @@ class TestDetached:
         assert (runs / 'A' / 'batch.json').exists()
         assert not (runs / 'C').exists()
 
-    @pytest.mark.xfail(strict=True, reason='--fetch not implemented')
     def test_main_fetch_fails_when_a_fetched_batch_failed(
             self, tmp_path: Path) -> None:
         manifest = write_manifest(tmp_path / 'smoke')

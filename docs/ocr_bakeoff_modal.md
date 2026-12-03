@@ -38,7 +38,47 @@ Options:
 | `--vram-limit-gib` | `22` | VRAM cap per tool; `0` for none. |
 | `--expected-sm-clock` | remote GPU's rated maximum | MHz to scale speeds to. |
 | `--timeout-minutes` | `180` | The GPU container is stopped after this. |
+| `--cpu` | `8` | CPU cores reserved; also the tools' `OMP_NUM_THREADS`. |
+| `--detach` / `--no-detach` | detached | Whether the run outlives this client. |
+| `--fetch` | off | Run nothing; download finished batches. |
 | `--name` | manifest directory's name | The run's folder on the Volume. |
+
+## Detached runs and `--fetch`
+
+The app runs detached: if the client loses its connection (or is
+interrupted), the container carries on until the runner finishes or
+`--timeout-minutes` passes, and the batch stays on the Volume.  The
+client prints the call's id; `modal app stop` stops a run you no longer
+want.
+
+When the runner finishes, the container writes `modal_done.json`
+(`{"returncode": N}`) into each batch it made.  To collect batches
+after a disconnect, repeat the command with `--fetch` (`--config` may
+then be left out):
+
+```bash
+PYTHONPATH=.:bin python bin/ocr_bakeoff_modal.py \
+    --manifest /data/skol/ocr-bakeoff/smoke/manifest.json \
+    --runs-dir /data/skol/ocr-bakeoff/smoke/runs --fetch
+```
+
+It downloads every finished batch not yet in `--runs-dir`, and names
+the unfinished ones (still running, or stopped before they finished;
+those are never downloaded).  A normal run downloads the same way when it
+ends, so it also collects a batch an earlier run left behind.  `--fetch`
+exits 1 if a batch it downloaded has a non-zero runner returncode.
+
+## CPU
+
+Docling OCRs a scan with Tesseract, which runs on the CPU only (the
+born-digital PDFs keep their text layer; Docling's automatic engine
+choice, RapidOCR on the bake-off machine, OCRs only their images).
+Modal's default reservation is a fraction of a core, and the first smoke
+run used about 1.2 cores, so the container reserves `--cpu` cores (8 by
+default, roughly the bake-off machine's mix of 12 fast and slow cores)
+and sets `OMP_NUM_THREADS` to match, which Docling and Tesseract read.
+Docling gives Tesseract one page at a time, so expect less than a
+linear speed-up.  Each core costs about $0.047 an hour.
 
 ## What runs where
 
