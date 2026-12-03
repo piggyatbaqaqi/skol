@@ -152,4 +152,64 @@ Why:
 
 The cost: the JSON is bulky. The MycoKeys 2018 article's file is 703 KB, against 43 KB of markdown, and the figure images are now embedded in it as well.
 
-Neither format has given us italics so far. Docling leaves its `formatting` field empty, and Granite produced no inline formatting tags on the MycoKeys article.
+Neither format has given us italics so far. Docling leaves its `formatting` field empty, and Granite produced no inline formatting tags on the MycoKeys article. olmOCR marks a few (§7).
+
+## 7. Smoke-test findings: olmOCR on scans (2026-12-03)
+
+The operator reviewed olmOCR's markdown for the three scans in the smoke
+set: batch `20261203T050432`, run on Modal (see
+`docs/ocr_bakeoff_modal.md`), in
+`/data/skol/ocr-bakeoff/smoke/runs/20261203T050432/olmocr/`.  The scans
+are A. H. Smith 1941 (`scan_contrunivmichherb_v5_1941_c1d6f9ac`, 128
+pages), Mycotaxon 6(3) (`scan_mycotaxon_v6_ca712777`, 114 pages) and
+Sydowia 22(5–6) (`scan_sydowia_v22_2648489c`, 121 pages, much of it in
+German).  No ground truth exists for scans, so these are a reader's
+findings with counts from the files, not scores.
+
+### What olmOCR does well
+
+* **Text: excellent, including the German in Sydowia.**
+* **Special characters come through consistently:** µ 53 / 25 / 90
+  times and × 162 / 2 / 233 times (Smith / Mycotaxon / Sydowia).
+* **Tables: very good**, as HTML `<table>`s (5 in Mycotaxon, 7 in
+  Sydowia).
+* **Figure captions read well, and the illustrations add no OCR
+  noise** to the text.
+
+### What it misses
+
+* **Identification keys keep their layout but are not encoded.**  The
+  couplets read correctly but are plain text; turning them into a
+  structure needs key-extraction code of our own.
+* **Figures: about a third to a half are extracted**, and figures laid
+  out in a grid tend to come out as a single image (4 / 4 / 8 image
+  references).
+* **No headings are marked** (0 `#` lines in any of the three).
+* **Italics are rare, and bold is absent.**  The operator saw none.
+  A search found a few `*…*` spans, all Latin names: 39 in Smith and 45
+  in Sydowia, against hundreds of lines with a binomial in them, and 0
+  in Mycotaxon.  So olmOCR can mark italics, but does it too seldom to
+  rely on.
+
+### Typography that carries meaning
+
+* **Italics can be semantic, not decoration.**  Mycotaxon 6(3)'s index
+  (line 2195 of the markdown) says: "New taxa are in CAPITALS, and the
+  pages where they are published are in italics."  Losing italics there
+  loses which page holds the protologue.  Capitals survive OCR; italics
+  have to come from the OCR tool or be recovered from the image.
+* **German letterspacing (*Sperrsatz*) marks emphasis**: a word set as
+  `T h i s`.  Sydowia has 67 runs of four or more spaced letters, for
+  example `E r y s i p h e h e r a c l e i DC.` and
+  `A s c o s p o r e n, 4—6/Kleist.:`.  The operator's choice is to
+  detect it and encode it as **bold**, the English convention for that
+  emphasis.  A detector has to rebuild word boundaries as well: OCR
+  keeps the gap between letters but not the wider gap between words, so
+  *Erysiphe heraclei* comes out as one run.  A name lexicon (gnparser,
+  gnfinder) can split such runs; a plain dictionary will not know the
+  Latin.
+
+### Not yet recorded as work
+
+No Trello cards yet for key extraction, the *Sperrsatz* detector, or
+recovering italics; they wait until the bake-off picks a tool.
