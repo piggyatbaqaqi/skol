@@ -98,7 +98,8 @@ ingest = [
     # skol_classifier/v4/, so they can't be optional.
 ]
 mcp = [
-    "mcp>=1.22.0",
+    # 2.x drops the decorator API couchdb_mcp_server.py uses.
+    "mcp>=1.25.0,<2",
 ]
 neo4j = [
     "neo4j",
