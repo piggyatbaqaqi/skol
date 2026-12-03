@@ -56,7 +56,7 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from env_config import common_parser, get_env_config
 from gpu_clock import ClockSummary, GpuSampler, max_sm_clock, scale_metric
@@ -105,6 +105,17 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def tool_env(config: str, env_root: Optional[Path],
+             environ: Optional[Mapping[str, str]] = None,
+             ) -> Optional[Dict[str, str]]:
+    """The tool's environment given ``env_root``: ``environ`` (default
+    os.environ) with ``env_root / <env> / bin`` first on ``PATH`` and
+    ``VIRTUAL_ENV`` set, as activating the venv would (olmOCR starts
+    its ``vllm`` server from ``PATH``).  None, meaning inherit, for the
+    baseline or without ``env_root`` (``conda run`` sets ``PATH``)."""
+    raise NotImplementedError
 
 
 def tool_command(config: str, manifest: Path, entries: List[Entry],

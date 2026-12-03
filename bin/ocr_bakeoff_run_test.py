@@ -22,7 +22,7 @@ from ocr_bakeoff_manifest import Entry  # noqa: E402
 from ocr_bakeoff_run import (  # noqa: E402
     OLMOCR_SETTINGS, batch_dir, build_parser, collect_outputs, main,
     page_count, run_config, score_outputs, sha256, summary_dict,
-    tool_command)
+    tool_command, tool_env)
 from vram_limit import vram_fraction  # noqa: E402
 
 PARA = ('Hygrocybe is a genus of brightly coloured waxcap mushrooms that '
@@ -218,6 +218,73 @@ class TestToolCommandOnModal:
         with pytest.raises(ValueError):
             tool_command('olmocr', tmp_path / 'm.json', entries,
                          tmp_path / 'out', vram_limit_gib=22.0)
+
+
+class TestToolEnv:
+    """With ``env_root`` the tool's venv is activated: olmOCR starts its
+    ``vllm`` server from PATH, which ``conda run`` would have set."""
+
+    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
+    @pytest.mark.parametrize('config,env', [('docling', 'docling3.14'),
+                                            ('olmocr', 'olmocr3.13')])
+    def test_venv_bin_first_on_path(self, config: str, env: str) -> None:
+        result = tool_env(config, Path('/opt/envs'),
+                          {'PATH': '/usr/bin:/bin', 'HF_HOME': '/cache/hf'})
+        assert result == {'PATH': f'/opt/envs/{env}/bin:/usr/bin:/bin',
+                          'VIRTUAL_ENV': f'/opt/envs/{env}',
+                          'HF_HOME': '/cache/hf'}
+
+    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
+    def test_no_path_to_extend(self) -> None:
+        result = tool_env('olmocr', Path('/opt/envs'), {})
+        assert result is not None
+        assert result['PATH'] == '/opt/envs/olmocr3.13/bin'
+
+    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
+    def test_defaults_to_os_environ(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv('PATH', '/usr/bin')
+        result = tool_env('docling', Path('/opt/envs'))
+        assert result is not None
+        assert result['PATH'] == '/opt/envs/docling3.14/bin:/usr/bin'
+
+    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
+    def test_inherit_without_env_root_or_for_baseline(self) -> None:
+        assert tool_env('olmocr', None, {'PATH': '/usr/bin'}) is None
+        assert tool_env('baseline', Path('/opt/envs'),
+                        {'PATH': '/usr/bin'}) is None
+
+    @pytest.mark.xfail(strict=True, reason='tool_env not used yet')
+    def test_run_config_passes_the_env(self, tmp_path: Path,
+                                       entries: List[Entry]) -> None:
+        envs: List[Any] = []
+
+        def recording(cmd: List[str], **kwargs: Any) -> Any:
+            envs.append(kwargs.get('env'))
+
+            class Done:
+                returncode = 0
+            return Done()
+        run_config('olmocr', tmp_path / 'm.json', entries, tmp_path / 'out',
+                   2520.0, run=recording, sampler=FakeSampler(THROTTLED),
+                   now=clock(0.0, 60.0), env_root=Path('/opt/envs'))
+        (env,) = envs
+        assert env['PATH'].startswith('/opt/envs/olmocr3.13/bin:')
+
+    def test_run_config_inherits_without_env_root(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        envs: List[Any] = []
+
+        def recording(cmd: List[str], **kwargs: Any) -> Any:
+            envs.append(kwargs.get('env'))
+
+            class Done:
+                returncode = 0
+            return Done()
+        run_config('olmocr', tmp_path / 'm.json', entries, tmp_path / 'out',
+                   2520.0, run=recording, sampler=FakeSampler(THROTTLED),
+                   now=clock(0.0, 60.0))
+        assert envs == [None]
 
 
 class TestCollectOutputs:
