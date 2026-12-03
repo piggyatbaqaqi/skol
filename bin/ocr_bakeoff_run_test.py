@@ -224,7 +224,6 @@ class TestToolEnv:
     """With ``env_root`` the tool's venv is activated: olmOCR starts its
     ``vllm`` server from PATH, which ``conda run`` would have set."""
 
-    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
     @pytest.mark.parametrize('config,env', [('docling', 'docling3.14'),
                                             ('olmocr', 'olmocr3.13')])
     def test_venv_bin_first_on_path(self, config: str, env: str) -> None:
@@ -234,13 +233,11 @@ class TestToolEnv:
                           'VIRTUAL_ENV': f'/opt/envs/{env}',
                           'HF_HOME': '/cache/hf'}
 
-    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
     def test_no_path_to_extend(self) -> None:
         result = tool_env('olmocr', Path('/opt/envs'), {})
         assert result is not None
         assert result['PATH'] == '/opt/envs/olmocr3.13/bin'
 
-    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
     def test_defaults_to_os_environ(
             self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv('PATH', '/usr/bin')
@@ -248,13 +245,11 @@ class TestToolEnv:
         assert result is not None
         assert result['PATH'] == '/opt/envs/docling3.14/bin:/usr/bin'
 
-    @pytest.mark.xfail(strict=True, reason='tool_env not written yet')
     def test_inherit_without_env_root_or_for_baseline(self) -> None:
         assert tool_env('olmocr', None, {'PATH': '/usr/bin'}) is None
         assert tool_env('baseline', Path('/opt/envs'),
                         {'PATH': '/usr/bin'}) is None
 
-    @pytest.mark.xfail(strict=True, reason='tool_env not used yet')
     def test_run_config_passes_the_env(self, tmp_path: Path,
                                        entries: List[Entry]) -> None:
         envs: List[Any] = []

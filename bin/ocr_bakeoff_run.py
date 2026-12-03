@@ -51,6 +51,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -107,6 +108,10 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+# The env each tool runs in.
+TOOL_ENVS = {'docling': DOCLING_ENV, 'olmocr': OLMOCR_ENV}
+
+
 def tool_env(config: str, env_root: Optional[Path],
              environ: Optional[Mapping[str, str]] = None,
              ) -> Optional[Dict[str, str]]:
@@ -115,7 +120,17 @@ def tool_env(config: str, env_root: Optional[Path],
     ``VIRTUAL_ENV`` set, as activating the venv would (olmOCR starts
     its ``vllm`` server from ``PATH``).  None, meaning inherit, for the
     baseline or without ``env_root`` (``conda run`` sets ``PATH``)."""
-    raise NotImplementedError
+    if env_root is None or config == 'baseline':
+        return None
+    if config not in TOOL_ENVS:
+        raise ValueError(
+            f'unknown configuration {config!r}; one of {CONFIGS}')
+    venv = Path(env_root) / TOOL_ENVS[config]
+    env = dict(os.environ if environ is None else environ)
+    path = env.get('PATH')
+    env['PATH'] = f'{venv}/bin:{path}' if path else f'{venv}/bin'
+    env['VIRTUAL_ENV'] = str(venv)
+    return env
 
 
 def tool_command(config: str, manifest: Path, entries: List[Entry],
@@ -268,7 +283,8 @@ def run_config(config: str, manifest: Path, entries: List[Entry],
         with open(out_dir / 'tool.log', 'wb') as log:
             with sampler(out_dir / 'gpu.csv') as gpu:
                 started = now()
-                done = run(command, stdout=log, stderr=subprocess.STDOUT)
+                done = run(command, stdout=log, stderr=subprocess.STDOUT,
+                           env=tool_env(config, env_root))
                 seconds = now() - started
         summary = gpu.summary()
         report['returncode'] = done.returncode
