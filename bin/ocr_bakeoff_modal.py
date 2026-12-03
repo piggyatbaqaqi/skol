@@ -68,6 +68,12 @@ DRIVER_PYTHON = '3.14'
 DEFAULT_GPU = 'L40S'
 DEFAULT_VRAM_LIMIT_GIB = 22.0
 DEFAULT_TIMEOUT_MINUTES = 180
+# CPU cores reserved for the container: Tesseract (Docling's scans) runs
+# on the CPU.  Also the OMP_NUM_THREADS the tools are given.
+DEFAULT_CPU = 8.0
+# Written into a batch directory when the runner has finished; a batch
+# without it is still running, or was stopped before it finished.
+DONE_FILE = 'modal_done.json'
 # What the runner imports, relative to the repository root.
 REPO_DIRS = ('bin', 'treatments_to_structured')
 REPO_FILES = ('skol_share.py',)
@@ -213,6 +219,7 @@ def new_batches(before: Set[str], after: Set[str]) -> List[str]:
 
 
 def remote_run(argv: List[str], runs_dir: str,
+               threads: Optional[int] = None,
                run: Optional[Callable[..., Any]] = None,
                python: Optional[str] = None) -> Dict[str, Any]:
     """In the container: run ``ocr_bakeoff_run.py argv`` and return
@@ -235,7 +242,8 @@ def remote_run(argv: List[str], runs_dir: str,
 
 
 def build_app(modal: Any, image: Any, data: Any, cache: Any, gpu: str,
-              timeout_minutes: int) -> Tuple[Any, Any]:
+              timeout_minutes: int,
+              cpu: float = DEFAULT_CPU) -> Tuple[Any, Any]:
     """The Modal app and its GPU function (``remote_run``, then the
     Volumes committed), with ``data`` at ``DATA_MOUNT`` and ``cache`` at
     ``CACHE_MOUNT``."""
@@ -277,6 +285,15 @@ def download_tree(volume: Any, prefix: str, local_dir: Path) -> List[Path]:
             volume.read_file_into_fileobj(remote, f)
         paths.append(target)
     return paths
+
+
+def fetch_finished(volume: Any, name: str,
+                   runs_dir: Path) -> Dict[str, List[str]]:
+    """Download every finished batch of run ``name`` (one with
+    ``DONE_FILE``) that ``runs_dir`` does not hold yet.  Returns the
+    batch names, sorted, under ``downloaded``, ``present`` (already
+    local) and ``unfinished`` (no ``DONE_FILE`` on the Volume)."""
+    raise NotImplementedError
 
 
 def build_parser() -> argparse.ArgumentParser:

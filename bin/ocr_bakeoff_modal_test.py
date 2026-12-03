@@ -19,11 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ocr_bakeoff_manifest import Entry, load_manifest  # noqa: E402
 from ocr_bakeoff_modal import (  # noqa: E402
-    APT_PACKAGES, CACHE_MOUNT, DATA_MOUNT, DEFAULT_GPU,
-    DEFAULT_TIMEOUT_MINUTES, DEFAULT_VRAM_LIMIT_GIB, DRIVER_PYTHON, ENV_ROOT,
-    ENVS, REMOTE_REPO, EnvSpec, build_app, build_image, build_parser,
-    download_tree, env_commands, main, new_batches, remote_run, runner_argv,
-    upload, upload_plan)
+    APT_PACKAGES, CACHE_MOUNT, DATA_MOUNT, DEFAULT_CPU, DEFAULT_GPU,
+    DEFAULT_TIMEOUT_MINUTES, DEFAULT_VRAM_LIMIT_GIB, DONE_FILE,
+    DRIVER_PYTHON, ENV_ROOT, ENVS, REMOTE_REPO, EnvSpec, build_app,
+    build_image, build_parser, download_tree, env_commands, fetch_finished,
+    main, new_batches, remote_run, runner_argv, upload, upload_plan)
 
 REPO = Path(__file__).resolve().parent.parent
 FILE, DIRECTORY = 1, 2  # modal.volume.FileEntryType values
@@ -75,10 +75,20 @@ class FakeVolume:
         yield FakeBatch(self)
 
     def listdir(self, path: str, recursive: bool = False) -> List[FakeEntry]:
+        """Recursive: every file below ``path`` and ``path`` itself as a
+        directory.  Otherwise ``path``'s children, files and
+        directories, each once."""
         prefix = path.strip('/') + '/'
-        entries = [FakeEntry(p, FILE) for p in self.files
-                   if p.startswith(prefix)]
-        return entries + [FakeEntry(prefix.rstrip('/'), DIRECTORY)]
+        if recursive:
+            entries = [FakeEntry(p, FILE) for p in self.files
+                       if p.startswith(prefix)]
+            return entries + [FakeEntry(prefix.rstrip('/'), DIRECTORY)]
+        children: Dict[str, int] = {}
+        for p in self.files:
+            if p.startswith(prefix):
+                first, _, rest = p[len(prefix):].partition('/')
+                children[prefix + first] = DIRECTORY if rest else FILE
+        return [FakeEntry(p, t) for p, t in sorted(children.items())]
 
     def read_file_into_fileobj(self, path: str, fileobj: Any) -> int:
         data = self.files[path.lstrip('/')]
@@ -89,6 +99,17 @@ class FakeVolume:
         self.commits += 1
 
 
+class FakeCall:
+    """A spawned call (modal.FunctionCall)."""
+    object_id = 'fc-test'
+
+    def __init__(self, result: Optional[Dict[str, Any]]) -> None:
+        self.result = result
+
+    def get(self, timeout: Optional[float] = None) -> Any:
+        return self.result
+
+
 class FakeFunction:
     def __init__(self, fn: Callable[..., Any], options: Dict[str, Any],
                  result: Optional[Dict[str, Any]]) -> None:
@@ -96,10 +117,16 @@ class FakeFunction:
         self.options = options
         self.result = result
         self.calls: List[Tuple[Any, ...]] = []
+        self.spawned = 0
 
     def remote(self, *args: Any) -> Any:
         self.calls.append(args)
         return self.result
+
+    def spawn(self, *args: Any) -> FakeCall:
+        self.calls.append(args)
+        self.spawned += 1
+        return FakeCall(self.result)
 
 
 class FakeApp:
@@ -110,6 +137,7 @@ class FakeApp:
         self.modal = modal
         self.functions: List[FakeFunction] = []
         self.running = False
+        self.detach: List[bool] = []
 
     def function(self, **options: Any) -> Callable[..., FakeFunction]:
         def decorate(fn: Callable[..., Any]) -> FakeFunction:
@@ -119,7 +147,8 @@ class FakeApp:
         return decorate
 
     @contextmanager
-    def run(self) -> Iterator['FakeApp']:
+    def run(self, detach: bool = False) -> Iterator['FakeApp']:
+        self.detach.append(detach)
         self.running = True
         yield self
         self.running = False
@@ -364,7 +393,8 @@ class TestBuildApp:
             self, monkeypatch: pytest.MonkeyPatch) -> None:
         seen: List[Any] = []
 
-        def fake_remote_run(argv: List[str], runs_dir: str) -> Any:
+        def fake_remote_run(argv: List[str], runs_dir: str,
+                            **kwargs: Any) -> Any:
             seen.append((argv, runs_dir))
             return {'returncode': 0, 'batches': ['b']}
         monkeypatch.setattr('ocr_bakeoff_modal.remote_run', fake_remote_run)
@@ -423,6 +453,8 @@ class TestCli:
                                          'batches': ['20261202T090000']})
         data = modal.Volume.from_name('skol-ocr-bakeoff')
         data.files['runs/smoke/20261202T090000/batch.json'] = b'{"ok": 1}'
+        data.files[f'runs/smoke/20261202T090000/{DONE_FILE}'] = (
+            b'{"returncode": 0}')
         runs = tmp_path / 'runs'
         assert main(['--manifest', str(manifest), '--config', 'docling',
                      'olmocr', '--runs-dir', str(runs)], modal=modal) == 0
@@ -456,6 +488,204 @@ class TestCli:
         assert runs_dir == f'{DATA_MOUNT}/runs/try2'
         assert 'inputs/try2/manifest.json' in (
             modal.volumes['skol-ocr-bakeoff'].files)
+
+
+def done(returncode: int) -> bytes:
+    return json.dumps({'returncode': returncode}).encode()
+
+
+class TestCpu:
+    """The container reserves CPU cores for Tesseract, and the tools are
+    told how many (OMP_NUM_THREADS)."""
+
+    @pytest.mark.xfail(strict=True, reason='--cpu not implemented yet')
+    def test_default(self) -> None:
+        args = build_parser().parse_args([
+            '--manifest', 'm.json', '--config', 'docling', '--runs-dir', 'r'])
+        assert args.cpu == DEFAULT_CPU == 8.0
+
+    @pytest.mark.xfail(strict=True, reason='cpu not reserved yet')
+    def test_function_reserves_cpu(self) -> None:
+        _, function = build_app(FakeModal(), FakeImage(), FakeVolume('d'),
+                                FakeVolume('c'), 'L40S', 90, cpu=6.0)
+        assert function.options['cpu'] == 6.0
+
+    @pytest.mark.xfail(strict=True, reason='threads not passed on yet')
+    def test_function_passes_threads(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
+        seen: List[Any] = []
+
+        def fake_remote_run(argv: List[str], runs_dir: str,
+                            threads: Optional[int] = None) -> Any:
+            seen.append(threads)
+            return {'returncode': 0, 'batches': []}
+        monkeypatch.setattr('ocr_bakeoff_modal.remote_run', fake_remote_run)
+        _, function = build_app(FakeModal(), FakeImage(), FakeVolume('d'),
+                                FakeVolume('c'), 'L40S', 90, cpu=6.5)
+        function.fn([], '/data/runs/s')
+        assert seen == [6]
+
+    @pytest.mark.xfail(strict=True, reason='OMP_NUM_THREADS not set yet')
+    def test_remote_run_sets_omp_threads(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv('HF_HOME', '/cache/huggingface')
+        envs: List[Optional[Dict[str, str]]] = []
+
+        def fake_run(cmd: List[str], env: Optional[Dict[str, str]] = None,
+                     **kwargs: Any) -> Any:
+            envs.append(env)
+
+            class Done:
+                returncode = 0
+            return Done()
+        remote_run([], str(tmp_path), threads=8, run=fake_run, python='p')
+        (env,) = envs
+        assert env is not None
+        assert env['OMP_NUM_THREADS'] == '8'
+        assert env['HF_HOME'] == '/cache/huggingface'
+
+    def test_remote_run_without_threads_keeps_the_environment(
+            self, tmp_path: Path) -> None:
+        kwargs_seen: List[Dict[str, Any]] = []
+
+        def fake_run(cmd: List[str], **kwargs: Any) -> Any:
+            kwargs_seen.append(kwargs)
+
+            class Done:
+                returncode = 0
+            return Done()
+        remote_run([], str(tmp_path), run=fake_run, python='p')
+        # No env given: the runner inherits the container's.
+        assert kwargs_seen[0].get('env') is None
+
+    @pytest.mark.xfail(strict=True, reason='--cpu not implemented yet')
+    def test_main_passes_cpu(self, tmp_path: Path) -> None:
+        manifest = write_manifest(tmp_path / 'smoke')
+        modal = FakeModal(remote_result={'returncode': 0, 'batches': []})
+        main(['--manifest', str(manifest), '--config', 'docling',
+              '--runs-dir', str(tmp_path / 'runs'), '--cpu', '4'],
+             modal=modal)
+        (function,) = modal.apps[0].functions
+        assert function.options['cpu'] == 4.0
+
+
+class TestDetached:
+    """The app runs detached, so it outlives a dropped connection, and a
+    finished batch can be fetched later with --fetch."""
+
+    @pytest.mark.xfail(strict=True, reason='done marker not written yet')
+    def test_remote_run_marks_each_new_batch_done(
+            self, tmp_path: Path) -> None:
+        runs = tmp_path / 'runs'
+        (runs / 'old').mkdir(parents=True)
+
+        def fake_run(cmd: List[str], **kwargs: Any) -> Any:
+            (runs / 'B1').mkdir()
+            (runs / 'B2').mkdir()
+
+            class Done:
+                returncode = 3
+            return Done()
+        remote_run([], str(runs), run=fake_run, python='p')
+        for batch in ('B1', 'B2'):
+            assert json.loads((runs / batch / DONE_FILE).read_text()) == {
+                'returncode': 3}
+        assert not (runs / 'old' / DONE_FILE).exists()
+
+    @pytest.mark.xfail(strict=True, reason='fetch_finished not written yet')
+    def test_fetch_finished(self, tmp_path: Path) -> None:
+        volume = FakeVolume('data')
+        volume.files = {
+            # finished, not local yet
+            'runs/s/A/batch.json': b'{}',
+            f'runs/s/A/{DONE_FILE}': done(0),
+            'runs/s/A/docling/a.md': b'# a',
+            # finished, already local
+            'runs/s/B/batch.json': b'{}',
+            f'runs/s/B/{DONE_FILE}': done(0),
+            # running, or stopped before it finished
+            'runs/s/C/batch.json': b'{}',
+            # another run's batch
+            f'runs/t/D/{DONE_FILE}': done(0),
+        }
+        runs = tmp_path / 'runs'
+        (runs / 'B').mkdir(parents=True)
+        (runs / 'B' / DONE_FILE).write_bytes(done(0))
+        assert fetch_finished(volume, 's', runs) == {
+            'downloaded': ['A'], 'present': ['B'], 'unfinished': ['C']}
+        assert (runs / 'A' / 'docling' / 'a.md').read_bytes() == b'# a'
+        assert (runs / 'A' / DONE_FILE).exists()
+        assert not (runs / 'C').exists()
+        assert not (runs / 'D').exists()
+
+    @pytest.mark.xfail(strict=True, reason='fetch_finished not written yet')
+    def test_fetch_finished_with_nothing_on_the_volume(
+            self, tmp_path: Path) -> None:
+        assert fetch_finished(FakeVolume('data'), 's', tmp_path) == {
+            'downloaded': [], 'present': [], 'unfinished': []}
+
+    @pytest.mark.xfail(strict=True, reason='detached run not implemented')
+    def test_main_detaches_and_spawns_by_default(
+            self, tmp_path: Path) -> None:
+        manifest = write_manifest(tmp_path / 'smoke')
+        modal = FakeModal(remote_result={'returncode': 0, 'batches': ['A']})
+        data = modal.Volume.from_name('skol-ocr-bakeoff')
+        data.files[f'runs/smoke/A/{DONE_FILE}'] = done(0)
+        runs = tmp_path / 'runs'
+        assert main(['--manifest', str(manifest), '--config', 'docling',
+                     '--runs-dir', str(runs)], modal=modal) == 0
+        (app,) = modal.apps
+        assert app.detach == [True]
+        assert app.functions[0].spawned == 1
+        assert (runs / 'A' / DONE_FILE).exists()
+
+    @pytest.mark.xfail(strict=True, reason='--no-detach not implemented')
+    def test_main_no_detach(self, tmp_path: Path) -> None:
+        manifest = write_manifest(tmp_path / 'smoke')
+        modal = FakeModal(remote_result={'returncode': 0, 'batches': []})
+        main(['--manifest', str(manifest), '--config', 'docling',
+              '--runs-dir', str(tmp_path / 'runs'), '--no-detach'],
+             modal=modal)
+        assert modal.apps[0].detach == [False]
+
+    @pytest.mark.xfail(strict=True, reason='--fetch not implemented')
+    def test_main_fetch_only_downloads(self, tmp_path: Path) -> None:
+        manifest = write_manifest(tmp_path / 'smoke')
+        modal = FakeModal()
+        data = modal.Volume.from_name('skol-ocr-bakeoff')
+        data.files = {f'runs/smoke/A/{DONE_FILE}': done(0),
+                      'runs/smoke/A/batch.json': b'{}',
+                      'runs/smoke/C/batch.json': b'{}'}
+        runs = tmp_path / 'runs'
+        assert main(['--manifest', str(manifest), '--runs-dir', str(runs),
+                     '--fetch'], modal=modal) == 0
+        assert modal.apps == []
+        assert not any(p.startswith('inputs/') for p in data.files)
+        assert (runs / 'A' / 'batch.json').exists()
+        assert not (runs / 'C').exists()
+
+    @pytest.mark.xfail(strict=True, reason='--fetch not implemented')
+    def test_main_fetch_fails_when_a_fetched_batch_failed(
+            self, tmp_path: Path) -> None:
+        manifest = write_manifest(tmp_path / 'smoke')
+        modal = FakeModal()
+        data = modal.Volume.from_name('skol-ocr-bakeoff')
+        data.files = {f'runs/smoke/A/{DONE_FILE}': done(2)}
+        assert main(['--manifest', str(manifest), '--runs-dir',
+                     str(tmp_path / 'runs'), '--fetch'], modal=modal) == 1
+
+    def test_config_is_required_without_fetch(self, tmp_path: Path) -> None:
+        manifest = write_manifest(tmp_path / 'smoke')
+        with pytest.raises(SystemExit):
+            main(['--manifest', str(manifest), '--runs-dir',
+                  str(tmp_path / 'runs')], modal=FakeModal())
+
+
+def test_fake_volume_lists_children() -> None:
+    volume = FakeVolume('v')
+    volume.files = {'runs/s/A/x': b'', 'runs/s/A/y/z': b'', 'runs/s/f': b''}
+    assert [(e.path, e.type) for e in volume.listdir('runs/s')] == [
+        ('runs/s/A', DIRECTORY), ('runs/s/f', FILE)]
 
 
 def test_fake_volume_reads_into_a_file_object() -> None:
