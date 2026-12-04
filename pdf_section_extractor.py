@@ -95,7 +95,7 @@ class PDFSectionExtractor:
         self.union_batch_size = union_batch_size
 
         # Storage for figure captions (populated during parsing)
-        self.figure_captions = []
+        self.figure_captions: List[Dict[str, Any]] = []
 
         # Get credentials from environment if not provided
         self.couchdb_url = couchdb_url or os.environ.get('COUCHDB_URL', 'http://localhost:5984')
@@ -152,7 +152,8 @@ class PDFSectionExtractor:
             couchdb.ResourceNotFound: If document doesn't exist
         """
         db = self.couch[database]
-        return db[doc_id]
+        doc: Dict[str, Any] = db[doc_id]
+        return doc
 
     def list_attachments(self, database: str, doc_id: str) -> Dict[str, Dict[str, Any]]:
         """
@@ -166,7 +167,8 @@ class PDFSectionExtractor:
             Dictionary mapping attachment names to their metadata
         """
         doc = self.get_document(database, doc_id)
-        return doc.get('_attachments', {})
+        attachments: Dict[str, Dict[str, Any]] = doc.get('_attachments', {})
+        return attachments
 
     def find_pdf_attachment(self, database: str, doc_id: str) -> Optional[str]:
         """
@@ -560,7 +562,7 @@ class PDFSectionExtractor:
 
         # Track annotation boundaries with labels
         # Stack of (start_line, label) tuples for nested annotations
-        annotation_stack = []
+        annotation_stack: List[Dict[str, Any]] = []
 
         # Pattern to match YEDDA annotation start: [@
         start_pattern = r'\[@'
@@ -687,8 +689,8 @@ class PDFSectionExtractor:
         # Clear figure captions from previous extraction
         self.figure_captions = []
 
-        records = []
-        current_paragraph = []
+        records: List[Dict[str, Any]] = []
+        current_paragraph: List[str] = []
         current_paragraph_start_line = None
         current_pdf_page = 1
         current_pdf_label = None
@@ -1004,8 +1006,12 @@ class PDFSectionExtractor:
                         # Default to text processing
                         text = self.txt_to_text_with_pages(file_data)
 
+        if text is None:
+            raise ValueError(f"Unknown save_text mode: {self.save_text!r}")
+
         # Parse into sections DataFrame
-        sections_df = self.parse_text_to_sections(text, doc_id, attachment_name)
+        sections_df: DataFrame = self.parse_text_to_sections(
+            text, doc_id, attachment_name)
 
         return sections_df
 
@@ -1060,6 +1066,9 @@ class PDFSectionExtractor:
                 StructField("empirical_page_number", IntegerType(), True),
                 StructField("section_name", StringType(), True)
             ])
+            if self.spark is None:
+                raise ValueError("A SparkSession is required for "
+                                 "DataFrame output")
             return self.spark.createDataFrame([], schema=schema)
 
         # Union all DataFrames using batched unions to avoid deep query plans
@@ -1281,7 +1290,7 @@ class PDFSectionExtractor:
         Returns:
             Dictionary with extracted metadata
         """
-        metadata = {
+        metadata: Dict[str, Any] = {
             'title': None,
             'authors': [],
             'abstract': None,

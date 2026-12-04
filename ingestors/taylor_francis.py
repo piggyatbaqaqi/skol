@@ -9,7 +9,7 @@ import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from .ingestor import Ingestor
 
@@ -171,7 +171,7 @@ class TaylorFrancisIngestor(Ingestor):
             issue_link_elements = container.find_all('a', href=re.compile(r'/toc/'))
 
             for link in issue_link_elements:
-                href = link.get('href', '')
+                href = str(link.get('href', ''))
                 text = link.get_text(strip=True)
 
                 # Extract issue number from link text
@@ -207,7 +207,8 @@ class TaylorFrancisIngestor(Ingestor):
         Returns:
             Dict with 'abstract' and 'keywords' keys
         """
-        result = {'abstract': None, 'keywords': None}
+        result: Dict[str, Optional[str]] = {'abstract': None,
+                                            'keywords': None}
 
         # Fetch the article page
         soup = self._fetch_page(article_url)
@@ -235,7 +236,7 @@ class TaylorFrancisIngestor(Ingestor):
         if abstract_section:
             # Extract text until we hit KEYWORDS section
             abstract_text = []
-            current = abstract_section
+            current: Optional[Tag] = abstract_section
 
             while current:
                 text = current.get_text(strip=True)
@@ -320,7 +321,8 @@ class TaylorFrancisIngestor(Ingestor):
                 continue
 
             title = title_link.get_text(strip=True)
-            article_url = urljoin(self.BASE_URL, title_link.get('href', ''))
+            article_url = urljoin(self.BASE_URL,
+                                  str(title_link.get('href', '')))
 
             # Ensure we're using the full URL (not abs)
             article_url = article_url.replace('/doi/abs/', '/doi/full/')

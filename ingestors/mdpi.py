@@ -105,17 +105,17 @@ class MdpiIngestor(Ingestor):
         Returns:
             List of dicts with 'url', 'volume', 'issue' keys
         """
-        issue_links = []
+        issue_links: List[Dict[str, Any]] = []
 
         # Find the sidebar (typically has class like 'sidebar', 'left-sidebar', etc.)
         # Look for links to volume pages
-        volume_links = []
+        volume_links: List[Dict[str, str]] = []
 
         # Try to find volume links - they typically look like /journal/jof/volume/11
         all_links = soup.find_all('a', href=re.compile(r'/journal/[^/]+/volume/\d+'))
 
         for link in all_links:
-            href = link.get('href', '')
+            href = str(link.get('href', ''))
             if href and href not in [v['url'] for v in volume_links]:
                 full_url = urljoin(self.BASE_URL, href)
                 # Extract volume number
@@ -142,7 +142,7 @@ class MdpiIngestor(Ingestor):
             issue_link_elements = vol_soup.find_all('a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+'))
 
             for link in issue_link_elements:
-                href = link.get('href', '')
+                href = str(link.get('href', ''))
                 if not href:
                     continue
 
@@ -200,7 +200,7 @@ class MdpiIngestor(Ingestor):
                 continue
 
             title = title_link.get_text(strip=True)
-            href = title_link.get('href', '')
+            href = str(title_link.get('href', ''))
             article_url = urljoin(self.BASE_URL, href)
 
             # Extract authors - typically in a div/span with class like 'authors' or 'by'
@@ -222,7 +222,7 @@ class MdpiIngestor(Ingestor):
             doi = None
             doi_link = article_container.find('a', href=re.compile(r'doi\.org'))
             if doi_link:
-                doi_url = doi_link.get('href', '')
+                doi_url = str(doi_link.get('href', ''))
                 doi_match = re.search(r'doi\.org/(.+?)(?:\?|$)', doi_url)
                 if doi_match:
                     doi = doi_match.group(1)

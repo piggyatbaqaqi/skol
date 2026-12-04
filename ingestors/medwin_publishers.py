@@ -181,7 +181,7 @@ class MedwinPublishersIngestor(Ingestor):
 
         # Find all links to volume.php
         for link in soup.find_all('a', href=True):
-            href = link['href']
+            href = str(link['href'])
 
             # Match volume.php links
             if 'volume.php' in href:
@@ -242,7 +242,7 @@ class MedwinPublishersIngestor(Ingestor):
 
         # Find all article-description.php links
         for link in soup.find_all('a', href=re.compile(r'article-description\.php')):
-            href = link['href']
+            href = str(link['href'])
 
             # Parse article ID
             parsed = urlparse(href)
@@ -435,14 +435,14 @@ class MedwinPublishersIngestor(Ingestor):
             pdf_link = soup.find('a', href=re.compile(r'\.pdf$', re.IGNORECASE))
 
         if pdf_link and pdf_link.get('href'):
-            pdf_url = urljoin(self.BASE_URL, pdf_link['href'])
+            pdf_url = urljoin(self.BASE_URL, str(pdf_link['href']))
             article['pdf_url'] = pdf_url
 
         return article
 
     def ingest_from_archives(
         self,
-        archives_url: str = None,
+        archives_url: Optional[str] = None,
         max_issues: Optional[int] = None
     ) -> None:
         """
