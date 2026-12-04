@@ -23,7 +23,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional
 from urllib.robotparser import RobotFileParser
 
 # Add parent directory to path for direct script execution
@@ -92,8 +92,6 @@ INGESTOR_CLASSES = {
     'PmcIngestor': PmcIngestor,
     'TaylorFrancisIngestor': TaylorFrancisIngestor,
 }
-
-
 
 
 def create_parser() -> argparse.ArgumentParser:
