@@ -208,7 +208,7 @@ def sources_view(request):
             context['cached_at'] = data.get('created_at')
             return render(request, 'sources.html', context)
 
-    except (redis.RedisError, json.JSONDecodeError, ImportError) as e:
+    except (redis.RedisError, json.JSONDecodeError, ImportError):
         # Redis not available or data invalid, fall back to on-the-fly calculation
         pass
 
@@ -220,10 +220,12 @@ def sources_view(request):
     if ingestors_path not in sys.path:
         sys.path.insert(0, ingestors_path)
 
+    registry: Optional[Any]
     try:
         from ingestors.publications import PublicationRegistry
+        registry = PublicationRegistry
     except ImportError:
-        PublicationRegistry = None
+        registry = None
 
     couchdb_url = getattr(settings, 'COUCHDB_URL', 'http://127.0.0.1:5984')
     db_user = getattr(settings, 'COUCHDB_USERNAME', 'admin')
@@ -348,10 +350,10 @@ def sources_view(request):
                 'sanctioned_markers': stats.get('sanctioned_markers', 0),
             }
 
-            if PublicationRegistry:
+            if registry is not None:
                 # Display fields come from the JOURNALS entry — that's
                 # the canonical-name + publisher home post-phase-3.
-                journal_entry = PublicationRegistry.get_journal(journal_name)
+                journal_entry = registry.get_journal(journal_name)
                 if journal_entry:
                     source_info['name'] = journal_entry.get('name', journal_name)
                     source_info['publisher'] = (
@@ -359,12 +361,14 @@ def sources_view(request):
                     )
                     if journal_entry.get('address'):
                         source_info['website'] = journal_entry['address']
-                pub_config = PublicationRegistry.get_by_journal(journal_name)
+                pub_config = registry.get_by_journal(journal_name)
                 if pub_config and not source_info.get('website'):
                     if pub_config.get('address'):
                         source_info['website'] = pub_config['address']
                     else:
-                        for url_field in ['rss_url', 'index_url', 'archives_url', 'issues_url', 'url_prefix']:
+                        for url_field in ['rss_url', 'index_url',
+                                          'archives_url', 'issues_url',
+                                          'url_prefix']:
                             if url_field in pub_config and pub_config[url_field]:
                                 from urllib.parse import urlparse
                                 parsed = urlparse(pub_config[url_field])
@@ -390,17 +394,21 @@ def sources_view(request):
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('search.urls')),
-    path('accounts/', include('accounts.urls')),  # Custom accounts (login, register, etc.)
-    path('accounts/', include('allauth.urls')),   # allauth OAuth callbacks (github/, google/, orcid/)
+    # Custom accounts (login, register, etc.)
+    path('accounts/', include('accounts.urls')),
+    # allauth OAuth callbacks (github/, google/, orcid/)
+    path('accounts/', include('allauth.urls')),
     path('accounts/', include('inaturalist_provider.urls')),  # iNaturalist OAuth2
     path('contact/', include('contact.urls')),
     path('about/', TemplateView.as_view(template_name='about.html'), name='about'),
     path('help/', TemplateView.as_view(template_name='help.html'), name='help'),
     path('sources/', sources_view, name='sources'),
     path('pdf/', pdf_viewer, name='pdf-viewer'),
-    path('pdf/treatments/<str:treatment_id>/', pdf_viewer, name='pdf-viewer-treatments'),
+    path('pdf/treatments/<str:treatment_id>/', pdf_viewer,
+         name='pdf-viewer-treatments'),
     path('', TemplateView.as_view(template_name='index.html'), name='home'),
     path('collections/', collections_view, name='collections'),
-    path('collections/<int:collection_id>/', collection_detail_view, name='collection-detail-page'),
+    path('collections/<int:collection_id>/', collection_detail_view,
+         name='collection-detail-page'),
     path('projects/<str:username>/<slug:slug>/', project_detail_view, name='project-detail-page'),
 ]
