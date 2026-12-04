@@ -55,7 +55,10 @@ echo "Found react-pdf source at $REACT_PDF_DIR"
 # Verify pypaperretriever wheel exists
 if ! ls "$PYPAPERRETRIEVER_DIST"/pypaperretriever-*-py3-none-any.whl 1>/dev/null 2>&1; then
     echo "Error: pypaperretriever wheel not found in $PYPAPERRETRIEVER_DIST"
-    echo "Build it first: cd ../../pypaperretriever && ./build-wheel.sh"
+    # The skol-specific wheel (HttpClient.post, version 1.0.1.postN)
+    # lives on the fork's http-client-post branch, not main.
+    echo "Build it first:"
+    echo "  cd ${PYPAPERRETRIEVER_DIST%/dist} && git checkout http-client-post && ./build_deb.sh"
     exit 1
 fi
 echo "Found pypaperretriever wheel in $PYPAPERRETRIEVER_DIST"
