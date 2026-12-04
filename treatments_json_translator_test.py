@@ -28,6 +28,8 @@ import types
 from typing import Any, Dict, List, Optional
 from unittest import mock
 
+import pytest
+
 
 from treatments_json_translator import (
     OVERSIZED_LISTED,
@@ -852,3 +854,28 @@ class TestPlanModal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# transformers 5: from_pretrained takes token=, not use_auth_token=
+# ---------------------------------------------------------------------------
+
+class TestLoadModelToken:
+    """transformers 5 removed ``use_auth_token``; ``token`` replaces it."""
+
+    def load(self, **kwargs: Any) -> Dict[str, Any]:
+        translator = make_translator(load_in_4bit=False, **kwargs)
+        with mock.patch('treatments_json_translator.AutoModelForCausalLM'
+                        ) as model_cls, \
+                contextlib.redirect_stdout(io.StringIO()):
+            translator._load_model()
+        return dict(model_cls.from_pretrained.call_args.kwargs)
+
+    @pytest.mark.xfail(strict=True, reason='still passes use_auth_token')
+    def test_passes_token(self) -> None:
+        assert self.load(use_auth_token=True)['token'] is True
+
+    @pytest.mark.xfail(strict=True, reason='still passes use_auth_token')
+    def test_does_not_pass_use_auth_token(self) -> None:
+        kwargs = self.load(use_auth_token=False)
+        assert 'use_auth_token' not in kwargs
