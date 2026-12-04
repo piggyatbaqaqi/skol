@@ -201,8 +201,6 @@ class TestTaxpubDocument:
 
 IA_DJVU_URL = 'https://archive.org/download/jstor-3752310/3752310_djvu.xml'
 
-NOT_YET = pytest.mark.xfail(strict=True, reason='format_from_xml_url stub')
-
 
 class TestDjvu:
     """Internet Archive's OCR text layer, ``<item>_djvu.xml``, which
@@ -212,7 +210,6 @@ class TestDjvu:
     the ``_djvu.xml`` suffix on ``xml_url`` picked out exactly the 1 061
     DjVuXML documents and nothing else."""
 
-    @NOT_YET
     def test_an_ia_djvu_url_names_djvu(self) -> None:
         assert format_from_xml_url(IA_DJVU_URL) == DJVU
 

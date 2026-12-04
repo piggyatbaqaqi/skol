@@ -22,7 +22,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,8 +31,6 @@ from backfill_jats_flags import (  # noqa: E402
     backfill_db,
     format_fields,
 )
-
-NOT_YET = pytest.mark.xfail(strict=True, reason='re-detection not written')
 
 TAXPUB_XML = (
     b'<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -75,32 +72,27 @@ def doc(**fields: Any) -> Dict[str, Any]:
 
 class TestFormatFields:
 
-    @NOT_YET
     def test_taxpub_stored_as_jats_becomes_taxpub(self) -> None:
         stored = doc(xml_format='jats', is_jats=True, is_taxpub=True,
                      xml_available=True)
         assert format_fields(stored, TAXPUB_XML) == {'xml_format': 'taxpub'}
 
-    @NOT_YET
     def test_taxpub_stored_as_jats_not_taxpub_gets_both_fixed(self) -> None:
         stored = doc(xml_format='jats', is_jats=True, is_taxpub=False)
         assert format_fields(stored, TAXPUB_XML) == {
             'xml_format': 'taxpub', 'is_taxpub': True,
             'xml_available': True}
 
-    @NOT_YET
     def test_jats_with_treatment_markup_becomes_is_taxpub(self) -> None:
         stored = doc(**{**CORRECT_JATS})
         assert format_fields(stored, JATS_WITH_TREATMENTS_XML) == {
             'is_taxpub': True}
 
-    @NOT_YET
     def test_djvu_is_known_from_xml_url_without_content(self) -> None:
         assert format_fields(doc(xml_url=DJVU_URL), None) == {
             'xml_format': 'djvu', 'is_jats': False, 'is_taxpub': False,
             'xml_available': True}
 
-    @NOT_YET
     def test_djvu_content_is_never_read(self) -> None:
         """Even content that looks like TaxPub: the source decides."""
         assert format_fields(doc(xml_url=DJVU_URL), TAXPUB_XML)[
@@ -190,13 +182,11 @@ def quiet(db: FakeDb, dry_run: bool) -> BackfillCounts:
 
 class TestBackfillDb:
 
-    @NOT_YET
     def test_documents_without_a_stored_format_are_processed(self) -> None:
         db = corpus()
         quiet(db, dry_run=False)
         assert db.docs['djvu']['xml_format'] == 'djvu'
 
-    @NOT_YET
     def test_saved_documents_keep_their_other_fields(self) -> None:
         db = corpus()
         quiet(db, dry_run=False)
@@ -204,20 +194,17 @@ class TestBackfillDb:
         assert db.docs['taxpub']['is_taxpub'] is True
         assert db.docs['taxpub']['title'] == 'kept'
 
-    @NOT_YET
     def test_counts(self) -> None:
         counts = quiet(corpus(), dry_run=False)
         assert counts == BackfillCounts(updated=2, unchanged=1, no_xml=1,
                                         errors=0, unrecognised=['page'])
 
-    @NOT_YET
     def test_dry_run_counts_but_saves_nothing(self) -> None:
         db = corpus()
         counts = quiet(db, dry_run=True)
         assert counts.updated == 2
         assert db.saved == []
 
-    @NOT_YET
     def test_a_second_pass_changes_nothing(self) -> None:
         db = corpus()
         quiet(db, dry_run=False)
@@ -235,7 +222,6 @@ class TestBackfillDb:
         quiet(db, dry_run=True)
         assert 'djvu' not in db.fetched
 
-    @NOT_YET
     def test_a_failed_save_is_counted_not_raised(self) -> None:
         db = corpus()
         db.fail_saves = True

@@ -30,6 +30,15 @@ exclusion was a latent bug with no present effect, and it is gone.
 inserted by specificity.  Nothing else in the codebase should need to
 change, because nothing else knows the membership rule.
 
+**DjVuXML is known by where it came from, not by what it says.**
+Internet Archive names a scanned item's OCR text layer
+``<item>_djvu.xml``, and ``ingestors/internet_archive`` stores it as
+``article.xml`` with that URL in ``xml_url``.  :func:`format_from_xml_url`
+answers from the URL, before anything is fetched, so DjVuXML never
+reaches :func:`detect` and is never weighed as JATS.  It is deliberately
+not in :data:`FORMATS`, which holds the formats told apart by their
+headers.
+
 **Order is specificity order.**  :func:`detect` returns the first
 match, so a profile must precede the format it profiles — TaxPub *is*
 JATS, and a TaxPub header carries JATS markers too.  Pinned by
@@ -38,6 +47,7 @@ JATS, and a TaxPub header carries JATS markers too.  Pinned by
 
 from dataclasses import dataclass
 from typing import Callable, Optional, Tuple
+from urllib.parse import urlparse
 
 JATS = 'jats'
 TAXPUB = 'taxpub'
@@ -47,6 +57,10 @@ DJVU = 'djvu'
 # must not retro-classify the document, and reading further costs more
 # for no signal.
 _HEADER_BYTES = 2000
+
+# Internet Archive's name for an item's OCR text layer.
+_IA_HOST = 'archive.org'
+_IA_DJVU_SUFFIX = '_djvu.xml'
 
 # Matches <tp:taxon-treatment> and sec-type="taxon-treatment" alike.
 _TAXPUB_TREATMENT_MARKER = b'taxon-treatment'
@@ -120,7 +134,18 @@ def detect(content: bytes) -> Optional[str]:
 
 
 def format_from_xml_url(xml_url: Optional[str]) -> Optional[str]:
-    """The format an XML source URL names, or ``None``."""
+    """The format an XML source URL names, or ``None``.
+
+    Only Internet Archive's ``_djvu.xml`` names one.  ``None`` means
+    the URL says nothing and the content has to be read.
+    """
+    if not xml_url:
+        return None
+    parsed = urlparse(xml_url)
+    host = parsed.netloc.lower()
+    from_ia = host == _IA_HOST or host.endswith('.' + _IA_HOST)
+    if from_ia and parsed.path.endswith(_IA_DJVU_SUFFIX):
+        return DJVU
     return None
 
 
