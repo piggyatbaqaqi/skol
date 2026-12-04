@@ -25,12 +25,7 @@ import re
 from pathlib import Path
 from typing import List
 
-import pytest
-
 SCRIPT = Path(__file__).resolve().parent.parent / 'django' / 'build-deb.sh'
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    reason='build-deb.sh still stages the pypaperretriever wheel')
 
 
 def _code_lines() -> List[str]:
@@ -51,20 +46,17 @@ def _fpm_call() -> str:
     return match.group(0)
 
 
-@XFAIL
 def test_the_pypaperretriever_wheel_is_not_staged() -> None:
     staged = [line for line in _code_lines()
               if 'pypaperretriever' in line and line.startswith('cp ')]
     assert staged == []
 
 
-@XFAIL
 def test_the_build_does_not_need_a_pypaperretriever_checkout() -> None:
     assert not any('PYPAPERRETRIEVER_DIST' in line
                    for line in _code_lines())
 
 
-@XFAIL
 def test_skol_django_depends_on_the_pypaperretriever_package() -> None:
     """At least the version skol-django last carried, post7."""
     assert re.search(
@@ -72,8 +64,6 @@ def test_skol_django_depends_on_the_pypaperretriever_package() -> None:
         r'\(>= 1\.0\.1\.post7\)"', _fpm_call())
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='build-deb.sh still requires a react-pdf checkout')
 def test_the_build_does_not_need_a_react_pdf_checkout() -> None:
     assert not any('REACT_PDF' in line for line in _code_lines())
 

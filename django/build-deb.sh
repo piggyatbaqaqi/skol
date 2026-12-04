@@ -8,8 +8,10 @@
 # Usage:
 #   ./build-deb.sh
 #
-# Note: This build compiles the local react-pdf from source using webpack/babel.
-#       The react-pdf source is expected to be at ../../../react-pdf relative to django/frontend.
+# pypaperretriever (the skol fork's wheel) is not shipped here: it has its
+# own package, python3-pypaperretriever-skol (../pypaperretriever/build_deb.sh),
+# which owns /opt/skol/wheels/pypaperretriever-*.whl.  This package depends
+# on it; postinst installs every wheel in /opt/skol/wheels.
 
 set -e
 
@@ -35,33 +37,7 @@ FULL_VERSION="${VERSION}-${BUILD_NUMBER}"
 # Version-specific installation directory
 VERSION_DIR="/opt/skol/django-versions/${FULL_VERSION}"
 
-# Path to local react-pdf (neighbor directory to skol)
-# From django, go up 2 levels to piggyatbaqaqi, then into react-pdf
-REACT_PDF_DIR="$(cd "$(dirname "$0")/../.." && pwd)/react-pdf"
-
-# Path to local pypaperretriever wheel (neighbor directory to skol)
-PYPAPERRETRIEVER_DIST="$(cd "$(dirname "$0")/../.." && pwd)/pypaperretriever/dist"
-
 echo "=== Building Debian package with fpm (${PACKAGE} ${FULL_VERSION}) ==="
-
-# Verify react-pdf source exists
-if [ ! -d "$REACT_PDF_DIR/packages/react-pdf/src" ]; then
-    echo "Error: react-pdf source directory not found at $REACT_PDF_DIR/packages/react-pdf/src"
-    echo "Expected react-pdf to be a neighbor directory to skol"
-    exit 1
-fi
-echo "Found react-pdf source at $REACT_PDF_DIR"
-
-# Verify pypaperretriever wheel exists
-if ! ls "$PYPAPERRETRIEVER_DIST"/pypaperretriever-*-py3-none-any.whl 1>/dev/null 2>&1; then
-    echo "Error: pypaperretriever wheel not found in $PYPAPERRETRIEVER_DIST"
-    # The skol-specific wheel (HttpClient.post, version 1.0.1.postN)
-    # lives on the fork's http-client-post branch, not main.
-    echo "Build it first:"
-    echo "  cd ${PYPAPERRETRIEVER_DIST%/dist} && git checkout http-client-post && ./build_deb.sh"
-    exit 1
-fi
-echo "Found pypaperretriever wheel in $PYPAPERRETRIEVER_DIST"
 
 # Clean previous builds
 rm -rf dist/ build/ *.egg-info deb_dist/ staging/
@@ -72,8 +48,8 @@ mkdir -p staging${WHEEL_DIR}
 mkdir -p staging${SERVICE_DIR}
 mkdir -p staging${VERSION_DIR}
 
-# Build the React frontend (compiles react-pdf from source via webpack)
-echo "Building React PDF viewer..."
+# Build the React frontend (webpack bundles under static/js)
+echo "Building React frontend..."
 cd "$(dirname "$0")"
 if [ -d "frontend" ]; then
     cd frontend
@@ -81,7 +57,7 @@ if [ -d "frontend" ]; then
         echo "Installing npm dependencies (omitting optional deps for smaller install)..."
         npm install --omit=optional
     fi
-    echo "Running webpack build (compiles react-pdf from source)..."
+    echo "Running webpack build..."
     npm run build
     cd ..
 else
@@ -105,7 +81,6 @@ python3 -m build --wheel --outdir dist/
 
 # Copy wheels to staging area
 cp dist/*.whl staging${WHEEL_DIR}/
-cp "$PYPAPERRETRIEVER_DIST"/pypaperretriever-*-py3-none-any.whl staging${WHEEL_DIR}/
 
 # Copy service file to staging area
 cp debian/skol-django.service staging${SERVICE_DIR}/
@@ -146,6 +121,7 @@ fpm -s dir -t deb \
     --depends python3.14 \
     --depends python3.14-venv \
     --depends skol \
+    --depends "python3-pypaperretriever-skol (>= 1.0.1.post7)" \
     --deb-user root \
     --deb-group root \
     --after-install staging_scripts/postinst \
