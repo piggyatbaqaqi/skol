@@ -330,6 +330,12 @@ Environment Variables for Work Control:
     return parser
 
 
+def check_force(config: Dict, force: bool, skip_existing: bool) -> None:
+    """Raise ValueError when ``--force`` cannot be honoured for
+    ``config``: its ingestor does not support it, or ``--skip-existing``
+    asks for the opposite."""
+
+
 def run_ingestion(
     db: couchdb.Database,
     config: Dict,

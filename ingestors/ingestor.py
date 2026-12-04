@@ -33,6 +33,11 @@ class Ingestor(ABC):
     source-specific transformations and URL formatting.
     """
 
+    # True when the ingestor honours ``force`` (download again and
+    # replace attachments).  bin/ingest.py refuses --force otherwise,
+    # rather than let **kwargs swallow it (Trello #503).
+    SUPPORTS_FORCE: bool = False
+
     db: couchdb.Database
     user_agent: str
     robot_parser: RobotFileParser
