@@ -1,6 +1,6 @@
 CouchDB>=1.2
 accelerate>=1.12.0
-huggingface-hub>=0.36.2,<1.0
+huggingface-hub>=2.4
 jupyterlab>=4.5.2
 mcp>=1.25.0,<2  # 2.x drops the decorator API couchdb_mcp_server.py uses
 # Modal backend for treatments_to_json (docs/modal_backend_design.md).
@@ -17,7 +17,7 @@ regex>=2026.1.15
 requests>=2.32.5
 scikit-learn>=1.8.0
 scipy>=1.17.0
-sentence-transformers[onnx-gpu]>=5.2.0
+sentence-transformers>=6.0
 setuptools>=80.9.0
 spark-nlp>=6.3.1
 # PyPI's torch wheels for Linux x86_64 carry the CUDA 13 libraries
@@ -25,7 +25,7 @@ spark-nlp>=6.3.1
 torch>=2.12
 # Linear-chain CRF on top of torch — used by v4 layout + treatment passes.
 pytorch-crf>=0.7.2
-transformers>=4.57.6
+transformers>=5.0
 tqdm>=4.67.1
 paperscraper>=0.3.3
 habanero>=2.3.0
@@ -39,7 +39,7 @@ pronto>=2.7.3
 # treatments_to_json's constrained decoding).  Not listed: outlines 1.x
 # declares Requires-Python <3.14, and 0.1.14 pins outlines_core==0.1.26,
 # which has no cp314 wheel and would be built from Rust source.
-datasets>=4.5.0,<5
+datasets>=5.0
 beautifulsoup4>=4.14.2
 feedparser>=6.0.12
 # Polite HTTP client + DOI→PDF resolver — used by ingestors.crossref
