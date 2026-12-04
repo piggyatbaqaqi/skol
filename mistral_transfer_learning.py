@@ -6,17 +6,10 @@ from species descriptions. It includes functions for data loading, prompt genera
 tokenization, model configuration, and evaluation metrics.
 """
 
-import os
-import sys
 import json
 import io
 import glob
-import random
-from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple, Set
-
-import numpy as np
-from numpy.linalg import norm
 
 # Deep learning imports
 import torch
@@ -26,10 +19,7 @@ from transformers import (
     BitsAndBytesConfig,
     PreTrainedModel,
     PreTrainedTokenizerBase,
-    TrainingArguments,
-    Trainer
 )
-from huggingface_hub import login
 from peft import (
     LoraConfig,
     get_peft_model,
@@ -50,10 +40,14 @@ DEFAULT_MAX_LENGTH = 2048
 BASE_MODEL_ID = "mistralai/Mistral-7B-Instruct-v0.3"
 
 # Default prompt for feature extraction
-DEFAULT_PROMPT = '''Please extract features, subfeatures, optional subsubfeatures, and values from the following species description.
-Format the output as JSON.
-The top level of the JSON is feature names. The next level in is subfeature names . The optional next level in is subsubfeature names.
-The innermost layer is lists of string-valued values.
+DEFAULT_PROMPT = (
+    'Please extract features, subfeatures, optional subsubfeatures, and'
+    ' values from the following species description.\n'
+    'Format the output as JSON.\n'
+    'The top level of the JSON is feature names. The next level in is'
+    ' subfeature names . The optional next level in is subsubfeature'
+    ' names.\n'
+) + '''The innermost layer is lists of string-valued values.
 Lists are only present at the innermost level of the JSON.
 Feature values that are comma-separated strings should be broken down into separate values.
 Translate Latin paragraphs to English.
@@ -172,7 +166,9 @@ def load_json_training(filename: str) -> List[Dict[str, Any]]:
 
 
 # Dataset Preparation
-def create_train_eval_test_split(json_training: List[Dict[str, Any]]) -> Tuple[datasets.Dataset, datasets.Dataset, datasets.Dataset]:
+def create_train_eval_test_split(
+        json_training: List[Dict[str, Any]]
+) -> Tuple[datasets.Dataset, datasets.Dataset, datasets.Dataset]:
     """
     Split training data into train, eval, and test datasets.
 
