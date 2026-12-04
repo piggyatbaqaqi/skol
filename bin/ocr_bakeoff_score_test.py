@@ -75,6 +75,19 @@ class TestNormalize:
         ('fun-\ngi', 'fungi'),
         ('ﬁeld', 'field'),          # fi ligature
         ('Hygrocybe conica', 'hygrocybe conica'),
+        ('fun\u00adgi', 'fungi'),     # soft hyphen
+        # Invisible format characters (Unicode category Cf).  Pensoft's
+        # TaxPub XML starts every <title> with U+FEFF; none of the OCR
+        # tools reproduce it (smoke run 2026-12-03).
+        pytest.param('\ufeffIntroduction', 'introduction',
+                     marks=pytest.mark.xfail(strict=True,
+                                             reason='Cf not stripped yet')),
+        pytest.param('Hygro\u200bcybe', 'hygrocybe',     # zero-width space
+                     marks=pytest.mark.xfail(strict=True,
+                                             reason='Cf not stripped yet')),
+        pytest.param('Materials\u2060 and methods', 'materials and methods',
+                     marks=pytest.mark.xfail(strict=True,
+                                             reason='Cf not stripped yet')),
     ])
     def test_forms(self, raw: str, expected: str) -> None:
         assert normalize(raw) == expected
@@ -189,6 +202,16 @@ class TestHeadingScores:
         assert scores['sec']['at_block_start'] == 0
         assert scores['sec']['at_line_start'] == 1
         assert scores['treatment-sec']['at_line_start'] == 1
+
+    @pytest.mark.xfail(strict=True, reason='Cf not stripped yet')
+    def test_title_with_a_byte_order_mark(self) -> None:
+        # MycoKeys 2022-2025 XML: '<title>\ufeffIntroduction</title>'.
+        xml = ('<article><body><sec><title>\ufeffIntroduction</title>'
+               '<p>Text.</p></sec></body></article>').encode()
+        out = parsed(Block('heading', 'Introduction'))
+        assert heading_scores(load_taxpub_truth(xml), out)['sec'] == {
+            'total': 1, 'as_heading': 1, 'at_block_start': 1,
+            'at_line_start': 1}
 
     def test_title_inside_a_block_does_not_count(self,
                                                  truth: Truth) -> None:
