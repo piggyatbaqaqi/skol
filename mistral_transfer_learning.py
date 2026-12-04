@@ -13,7 +13,7 @@ import io
 import glob
 import random
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Set
+from typing import Any, Dict, List, Literal, Optional, Tuple, Set
 
 import numpy as np
 from numpy.linalg import norm
@@ -24,6 +24,8 @@ from transformers import (
     AutoTokenizer,
     AutoModelForCausalLM,
     BitsAndBytesConfig,
+    PreTrainedModel,
+    PreTrainedTokenizerBase,
     TrainingArguments,
     Trainer
 )
@@ -135,7 +137,7 @@ def load_json_training(filename: str) -> List[Dict[str, Any]]:
 
     state = 'START'  # 'description', 'result'
     with open(filename, "r", encoding="utf-8") as file:
-        lines = []
+        lines: List[str] = []
         description = ''
         for line in file:
             if line.startswith('Send to LLM:'):
@@ -226,7 +228,7 @@ def create_lora_config(
     r: int = 8,
     lora_alpha: int = 16,
     lora_dropout: float = 0.05,
-    bias: str = "none",
+    bias: Literal["none", "all", "lora_only"] = "none",
     task_type: str = "CAUSAL_LM"
 ) -> LoraConfig:
     """
@@ -298,7 +300,7 @@ def print_trainable_parameters(model):
 def create_tokenizer(
     model_id: str = BASE_MODEL_ID,
     max_length: int = DEFAULT_MAX_LENGTH
-) -> AutoTokenizer:
+) -> PreTrainedTokenizerBase:
     """
     Create and configure a tokenizer.
 
@@ -371,7 +373,7 @@ def load_base_model(
     device_map: str = "auto",
     trust_remote_code: bool = True,
     use_auth_token: bool = True
-) -> AutoModelForCausalLM:
+) -> PreTrainedModel:
     """
     Load a base model with optional quantization.
 
@@ -453,6 +455,12 @@ def enable_multi_gpu(model):
 
 
 # JSON Extraction and Evaluation
+def _json_object(text: str) -> Dict[str, Any]:
+    """``json.loads`` for text holding a JSON object."""
+    result: Dict[str, Any] = json.loads(text)
+    return result
+
+
 def extract_json(md: str) -> Dict[str, Any]:
     """
     Extract the first JSON object from a Markdown string.
@@ -464,21 +472,21 @@ def extract_json(md: str) -> Dict[str, Any]:
         Parsed JSON object
     """
     state = "START"
-    lines = []
+    lines: List[str] = []
     with io.StringIO(md) as f:
         for line in f:
             if line.startswith('```json') or line.startswith("result:"):
                 state = "RECORDING"
             elif line.startswith('```'):
                 state = "END"
-                return json.loads("\n".join(lines))
+                return _json_object("\n".join(lines))
             elif line.startswith("}"):
                 lines.append(line)
                 state = "END"
-                return json.loads("\n".join(lines))
+                return _json_object("\n".join(lines))
             elif state == "RECORDING":
                 lines.append(line)
-    return json.loads("\n".join(lines))
+    return _json_object("\n".join(lines))
 
 
 def key_value_sets(json_obj) -> Tuple[Set, Set]:
@@ -586,7 +594,8 @@ def generate_response(
             max_new_tokens=max_new_tokens,
             pad_token_id=2
         )[0]
-        return tokenizer.decode(output, skip_special_tokens=True)
+        decoded: str = tokenizer.decode(output, skip_special_tokens=True)
+        return decoded
 
 
 def compare_models(
