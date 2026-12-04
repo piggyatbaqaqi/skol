@@ -13,10 +13,7 @@ import pytest_skol_env_guard as guard
 # As the bin/ tests do: they import ``env_config`` with bin/ on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'bin'))
 
-NOT_YET = pytest.mark.xfail(strict=True, reason='shield not implemented')
 
-
-@NOT_YET
 def test_env_config_modules_finds_both_copies() -> None:
     names = {m.__name__ for m in guard.env_config_modules()}
     assert {'env_config', 'bin.env_config'} <= names
@@ -28,7 +25,6 @@ def test_both_copies_are_distinct_modules() -> None:
             is not importlib.import_module('bin.env_config'))
 
 
-@NOT_YET
 def test_env_config_modules_finds_another_alias(
         monkeypatch: pytest.MonkeyPatch) -> None:
     alias = types.ModuleType('skol.bin.env_config')
@@ -49,13 +45,11 @@ def test_env_config_modules_skips_unimportable_names(
     guard.env_config_modules()   # no ImportError
 
 
-@NOT_YET
 @pytest.mark.parametrize('name', guard.ENV_CONFIG_MODULES)
 def test_this_session_cache_is_empty(name: str) -> None:
     assert importlib.import_module(name)._skol_env_cache == {}
 
 
-@NOT_YET
 @pytest.mark.parametrize('name', guard.ENV_CONFIG_MODULES)
 def test_a_readable_skol_env_does_not_leak(
         name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

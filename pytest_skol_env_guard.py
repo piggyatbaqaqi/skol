@@ -19,6 +19,8 @@ Loaded by the root ``conftest.py``.
 """
 from __future__ import annotations
 
+import importlib
+import sys
 from types import ModuleType
 from typing import List, Tuple
 
@@ -31,9 +33,24 @@ def env_config_modules() -> List[ModuleType]:
     """Every loaded copy of ``env_config``: the names in
     ``ENV_CONFIG_MODULES`` that import, plus any other module in
     ``sys.modules`` with a ``_load_skol_env``, each once."""
-    return []
+    found: List[ModuleType] = []
+    for name in ENV_CONFIG_MODULES:
+        try:
+            found.append(importlib.import_module(name))
+        except ImportError:
+            continue
+    found.extend(module for module in list(sys.modules.values())
+                 if module is not None
+                 and hasattr(module, '_load_skol_env'))
+    unique: List[ModuleType] = []
+    for module in found:
+        if not any(module is seen for seen in unique):
+            unique.append(module)
+    return unique
 
 
 @pytest.fixture(autouse=True)
 def _skol_env_shield(monkeypatch: pytest.MonkeyPatch) -> None:
     """Give each ``env_config`` copy an empty ``.skol_env`` cache."""
+    for module in env_config_modules():
+        monkeypatch.setattr(module, '_skol_env_cache', {}, raising=False)
