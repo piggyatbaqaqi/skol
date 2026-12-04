@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ocr_bakeoff_run  # noqa: E402
 from gpu_clock import ClockSummary  # noqa: E402
 from ocr_bakeoff_docling import pipeline_settings  # noqa: E402
+from ocr_bakeoff_granite import granite_settings  # noqa: E402
 from ocr_bakeoff_manifest import Entry  # noqa: E402
 from ocr_bakeoff_run import (  # noqa: E402
     OLMOCR_SETTINGS, batch_dir, build_parser, collect_outputs, main,
@@ -562,3 +563,78 @@ class TestCliOnModal:
         info = json.loads((batch / 'batch.json').read_text())
         assert info['vram_limit_gib'] == 22.0
         assert info['vram_total_mib'] == L40S_MIB
+
+
+GRANITE_XFAIL = pytest.mark.xfail(
+    strict=True, reason='granite is not yet a runner configuration')
+
+
+@GRANITE_XFAIL
+class TestGranite:
+    """Granite Docling V2 as a fourth configuration (Trello JnXFTlbK,
+    2026-12-04).  It runs ``bin/ocr_bakeoff_granite.py`` in the Docling
+    env, which on Modal already has Transformers and pypdfium2, and
+    writes ``<stem>.md`` beside its DocLang like Docling does."""
+
+    def test_command(self, tmp_path: Path, entries: List[Entry]) -> None:
+        cmd = tool_command('granite', tmp_path / 'm.json', entries,
+                           tmp_path / 'out')
+        assert cmd is not None
+        assert cmd[:6] == ['conda', 'run', '-n', 'docling3.14',
+                           '--no-capture-output', 'python']
+        assert cmd[6].endswith('ocr_bakeoff_granite.py')
+        assert Path(cmd[6]).is_file()
+        assert cmd[7:] == ['--manifest', str(tmp_path / 'm.json'),
+                           '--out-dir', str(tmp_path / 'out')]
+
+    def test_command_with_env_root(self, tmp_path: Path,
+                                   entries: List[Entry]) -> None:
+        cmd = tool_command('granite', tmp_path / 'm.json', entries,
+                           tmp_path / 'out', env_root=Path('/opt/envs'))
+        assert cmd is not None
+        assert cmd[0] == '/opt/envs/docling3.14/bin/python'
+        assert cmd[1].endswith('ocr_bakeoff_granite.py')
+
+    def test_no_vram_flag(self, tmp_path: Path,
+                          entries: List[Entry]) -> None:
+        """The script has no cap; at about 5 GiB it sits far inside the
+        22 GiB budget, and run.json still flags a peak over it."""
+        capped = tool_command('granite', tmp_path / 'm.json', entries,
+                              tmp_path / 'out', vram_limit_gib=22.0,
+                              total_vram_mib=46068.0)
+        plain = tool_command('granite', tmp_path / 'm.json', entries,
+                             tmp_path / 'out')
+        assert capped == plain
+
+    def test_runs_in_the_docling_venv(self) -> None:
+        result = tool_env('granite', Path('/opt/envs'), {'PATH': '/bin'})
+        assert result == {'PATH': '/opt/envs/docling3.14/bin:/bin',
+                          'VIRTUAL_ENV': '/opt/envs/docling3.14'}
+
+    def test_report_records_granite_settings(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        report = run_config('granite', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=FakeRun(),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0))
+        assert report['config'] == 'granite'
+        assert report['settings'] == granite_settings()
+
+    def test_cli_accepts_granite(self) -> None:
+        args = build_parser().parse_args([
+            '--manifest', 'm', '--config', 'docling', 'granite',
+            '--runs-dir', 'o'])
+        assert args.config == ['docling', 'granite']
+
+
+class TestGraniteOutputs:
+    """Passes already: ``collect_outputs`` takes any configuration that
+    writes ``<stem>.md`` in place, as Granite does.  Kept as a guard."""
+
+    def test_outputs_are_in_place(self, tmp_path: Path,
+                                  entries: List[Entry]) -> None:
+        out = tmp_path / 'out'
+        out.mkdir()
+        (out / 'b.md').write_text('g')
+        assert collect_outputs('granite', entries, out) == {
+            'b': out / 'b.md'}
