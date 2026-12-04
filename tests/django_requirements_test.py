@@ -28,8 +28,6 @@ from packaging.requirements import Requirement
 from packaging.version import Version
 
 DJANGO = Path(__file__).resolve().parent.parent / 'django'
-XFAIL = pytest.mark.xfail(
-    strict=True, reason='floors still allow djangorestframework 3.17')
 
 # Tested together with Django 6.1.4.
 TESTED: Dict[str, str] = {
@@ -72,7 +70,6 @@ def _floors(lines: List[str]) -> Dict[str, Version]:
     return floors
 
 
-@XFAIL
 @pytest.mark.parametrize('source', sorted(SOURCES))
 def test_floors_are_the_tested_versions(source: str) -> None:
     floors = _floors(SOURCES[source]())
@@ -81,7 +78,6 @@ def test_floors_are_the_tested_versions(source: str) -> None:
         assert floors[name] >= Version(tested), (source, name)
 
 
-@XFAIL
 def test_the_three_declarations_agree() -> None:
     names = ['django', *TESTED, 'django-cors-headers']
     found = {source: {n: _floors(read()).get(n) for n in names}

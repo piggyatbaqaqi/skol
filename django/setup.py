@@ -16,9 +16,9 @@ setup(
     python_requires=">=3.14",
     install_requires=[
         "Django>=6.0",
-        "djangorestframework>=3.14.0",
+        "djangorestframework>=3.18.3",
         "django-cors-headers>=4.0.0",
-        "django-allauth>=0.57.0",
+        "django-allauth>=65.23.1",
         "PyJWT>=2.0.0",
         "cryptography>=3.0.0",
         "redis>=4.5.0",
