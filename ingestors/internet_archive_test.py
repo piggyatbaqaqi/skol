@@ -280,9 +280,6 @@ class TestIngest:
     def test_every_item_is_ingested(self) -> None:
         assert self.run(['a', 'b', 'c']) == ['a', 'b', 'c']
 
-    @pytest.mark.xfail(strict=True, reason='constructor still calls it '
-                       'max_items, so limit= from bin/ingest.py is '
-                       'swallowed by **kwargs')
     def test_limit(self) -> None:
         """bin/ingest.py passes --limit to every ingestor as ``limit=``.
         On 2026-12-04 ``--limit 3`` against sydowia-ia processed all

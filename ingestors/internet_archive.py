@@ -70,7 +70,7 @@ class InternetArchiveIngestor(Ingestor):
     def __init__(
         self,
         collection: Optional[str] = None,
-        max_items: Optional[int] = None,
+        limit: Optional[int] = None,
         download_xml: bool = True,
         journal: Optional[str] = None,
         force: bool = False,
@@ -81,7 +81,8 @@ class InternetArchiveIngestor(Ingestor):
 
         Args:
             collection: Internet Archive collection identifier (e.g., 'pub_sydowia')
-            max_items: Maximum number of items to download (None = all)
+            limit: Maximum number of items to download (None = all);
+                bin/ingest.py passes --limit under this name
             download_xml: Whether to download XML files in addition to PDFs
             journal: JOURNALS slug (or name) of the collection's journal;
                 its display name is written as ``journal``
@@ -94,7 +95,7 @@ class InternetArchiveIngestor(Ingestor):
         """
         super().__init__(**kwargs)
         self.collection = collection
-        self.max_items = max_items
+        self.limit = limit
         self.download_xml = download_xml
         self.force = force
         self.journal_name: Optional[str] = None
@@ -127,9 +128,9 @@ class InternetArchiveIngestor(Ingestor):
         # Process each item
         item_count = 0
         for item_result in search_results:
-            if self.max_items and item_count >= self.max_items:
+            if self.limit and item_count >= self.limit:
                 if self.verbosity >= 1:
-                    print(f"\nReached maximum item limit: {self.max_items}")
+                    print(f"\nReached maximum item limit: {self.limit}")
                 break
 
             item_count += 1

@@ -102,7 +102,7 @@ db = server['skol_dev']
 # Create ingestor
 ingestor = InternetArchiveIngestor(
     collection='pub_sydowia',
-    max_items=10,  # Limit for testing
+    limit=10,  # Same as bin/ingest.py --limit
     download_xml=True,
     db=db,
     verbosity=2
