@@ -13,12 +13,17 @@ This document summarizes the current state of work-skipping options across SKOL 
 | `--publication KEY` | Process only specific publication source |
 | `--all` | Process all predefined sources |
 | `--blocked` | Include sources marked as blocked |
+| `--force` | Download again even if attachments exist (ingestors with `SUPPORTS_FORCE`; today only `InternetArchiveIngestor`) |
 
 **Skip Behavior:**
 - Source blocking mechanism (sources marked `blocked=True` are skipped unless `--blocked`)
 - No explicit skip-existing; relies on CouchDB document ID for idempotency
+- `--force` is refused, before connecting, with `--all`, with
+  `--skip-existing`, and for any ingestor whose class does not set
+  `SUPPORTS_FORCE = True`.  Making `--force`/`--skip-existing` consistent
+  across ingestors is Trello #503.
 
-**Missing Options:** `--dry-run`, `--skip-existing`, `--force`, `--limit`
+**Missing Options:** `--dry-run`, `--skip-existing`, `--limit`
 
 ---
 
@@ -148,7 +153,7 @@ All programs now support standard options via `env_config.py`:
 
 | Program | --dry-run | --skip-existing | --force | --limit | --doc-ids | --incremental |
 |---------|:---------:|:---------------:|:-------:|:-------:|:---------:|:-------------:|
-| ingest.py | YES | YES | - | YES | - | - |
+| ingest.py | YES | YES | IA only | YES | - | - |
 | train_classifier.py | YES | YES | YES | - | - | - |
 | predict_classifier.py | YES | YES | YES | YES | YES | - |
 | extract_treatments_to_couchdb.py | YES | (idempotent) | - | YES | YES | - |
