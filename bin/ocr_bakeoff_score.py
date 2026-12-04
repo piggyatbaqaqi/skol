@@ -94,8 +94,11 @@ class Parsed:
 def normalize(text: str) -> str:
     """Comparison form: NFKC, line-break hyphens joined, lower case,
     whitespace collapsed, leading section numbers and surrounding
-    punctuation stripped."""
-    text = unicodedata.normalize('NFKC', text).replace('­', '')
+    punctuation stripped.  Format characters (Unicode category Cf: soft
+    hyphen, byte-order mark, zero-width space, word joiner) are dropped;
+    NFKC keeps them, and TaxPub titles often begin with U+FEFF."""
+    text = ''.join(c for c in unicodedata.normalize('NFKC', text)
+                   if unicodedata.category(c) != 'Cf')
     text = _LINE_BREAK_HYPHEN.sub(r'\1\2', text)
     text = ' '.join(text.lower().split())
     text = _SECTION_NUMBER.sub('', text)
