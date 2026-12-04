@@ -105,8 +105,10 @@ class TestCollection(TestCase):
         """Test that deleting user deletes collections."""
         Collection.objects.create(owner=self.user, name='Test')
         assert Collection.objects.filter(owner=self.user).count() == 1
+        # Django 5+ refuses to filter on a deleted (pk=None) instance.
+        owner_id = self.user.pk
         self.user.delete()
-        assert Collection.objects.filter(owner=self.user).count() == 0
+        assert Collection.objects.filter(owner_id=owner_id).count() == 0
 
     def test_str_representation(self) -> None:
         """Test string representation."""
@@ -173,8 +175,10 @@ class TestSearchHistory(TestCase):
             k=3
         )
         assert SearchHistory.objects.filter(collection=self.collection).count() == 1
+        collection_id = self.collection.pk
         self.collection.delete()
-        assert SearchHistory.objects.filter(collection=self.collection).count() == 0
+        assert SearchHistory.objects.filter(
+            collection_id=collection_id).count() == 0
 
     def test_str_representation_short_prompt(self) -> None:
         """Test string representation with short prompt."""
@@ -263,8 +267,10 @@ class TestExternalIdentifier(TestCase):
             value='12345'
         )
         assert ExternalIdentifier.objects.filter(collection=self.collection).count() == 1
+        collection_id = self.collection.pk
         self.collection.delete()
-        assert ExternalIdentifier.objects.filter(collection=self.collection).count() == 0
+        assert ExternalIdentifier.objects.filter(
+            collection_id=collection_id).count() == 0
 
     def test_protect_identifier_type(self) -> None:
         """Test that identifier type cannot be deleted if in use."""
