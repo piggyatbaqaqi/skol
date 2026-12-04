@@ -9,8 +9,6 @@
  * whose last release was 2023, so until the viewer is replaced the
  * upstream mitigation applies: pass ``isEvalSupported: false`` through
  * the Viewer's ``transformGetDocumentParams``.
- *
- * test.failing is Jest's strict xfail: it fails if the test passes.
  */
 import { render } from '@testing-library/react';
 import PDFViewer from './PDFViewer';
@@ -43,13 +41,13 @@ test('still passes the document URL and page through', () => {
   expect(props.initialPage).toBe(0);
 });
 
-test.failing('turns eval off for PDF.js', () => {
+test('turns eval off for PDF.js', () => {
   const props = renderedViewer();
   const params = props.transformGetDocumentParams({ url: '/skol/pdf/abc' });
   expect(params.isEvalSupported).toBe(false);
 });
 
-test.failing('keeps the other document parameters', () => {
+test('keeps the other document parameters', () => {
   const props = renderedViewer();
   const params = props.transformGetDocumentParams({ url: '/skol/pdf/abc' });
   expect(params.url).toBe('/skol/pdf/abc');

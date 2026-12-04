@@ -9,6 +9,11 @@ import '@react-pdf-viewer/default-layout/lib/styles/index.css';
 // PDF.js worker version must match the pdfjs-dist version
 const PDFJS_VERSION = '3.11.174';
 
+// pdfjs-dist <= 4.1.392 can run JavaScript from a malicious PDF's
+// fonts (GHSA-wgrm-67xf-hhpq).  @react-pdf-viewer 3.12 pins us to 3.x,
+// so turn off the eval path that advisory goes through.
+const disableEval = (options) => ({ ...options, isEvalSupported: false });
+
 const PDFViewer = ({ pdfUrl, initialPage = 1, title = 'PDF Viewer' }) => {
   const containerRef = useRef(null);
 
@@ -46,6 +51,7 @@ const PDFViewer = ({ pdfUrl, initialPage = 1, title = 'PDF Viewer' }) => {
             plugins={[defaultLayoutPluginInstance]}
             initialPage={initialPage - 1}
             defaultScale={1.0}
+            transformGetDocumentParams={disableEval}
           />
         </Worker>
       </div>
