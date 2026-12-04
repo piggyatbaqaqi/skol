@@ -293,7 +293,7 @@ class InternetArchiveIngestor(Ingestor):
 
                 if not pdf_path.exists():
                     if self.verbosity >= 1:
-                        msg = f"  PDF download failed: file not found at "
+                        msg = "  PDF download failed: file not found at "
                         msg += f"{pdf_path}"
                         print(msg)
                     return
@@ -313,6 +313,7 @@ class InternetArchiveIngestor(Ingestor):
 
             # Download and attach XML if needed
             if needs_xml:
+                assert xml_file is not None   # needs_xml implies it
                 xml_path = temp_path / xml_file['name']
                 if self.verbosity >= 2:
                     print("  Downloading XML...")
