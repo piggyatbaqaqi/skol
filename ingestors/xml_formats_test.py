@@ -22,10 +22,12 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestors.xml_formats import (  # noqa: E402
+    DJVU,
     FORMATS,
     JATS,
     TAXPUB,
     detect,
+    format_from_xml_url,
     has_taxpub_treatments,
     is_jats_family,
     is_taxpub,
@@ -195,3 +197,38 @@ class TestTaxpubDocument:
         already knows are JATS, so it needs the content half alone."""
         assert has_taxpub_treatments(self.TAXPUB_SEC) is True
         assert has_taxpub_treatments(b'<article/>') is False
+
+
+IA_DJVU_URL = 'https://archive.org/download/jstor-3752310/3752310_djvu.xml'
+
+NOT_YET = pytest.mark.xfail(strict=True, reason='format_from_xml_url stub')
+
+
+class TestDjvu:
+    """Internet Archive's OCR text layer, ``<item>_djvu.xml``, which
+    ingestors/internet_archive.py stores as article.xml.  It is
+    identified by where it came from, before any content is read, and
+    never reaches JATS detection.  In production skol_dev on 2026-12-04
+    the ``_djvu.xml`` suffix on ``xml_url`` picked out exactly the 1 061
+    DjVuXML documents and nothing else."""
+
+    @NOT_YET
+    def test_an_ia_djvu_url_names_djvu(self) -> None:
+        assert format_from_xml_url(IA_DJVU_URL) == DJVU
+
+    @pytest.mark.parametrize('url', [
+        'https://mycokeys.pensoft.net/article/12345/download/xml/',
+        'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC123/xml',
+        'https://archive.org/download/jstor-3752310/3752310.pdf',
+        '',
+        None,
+    ])
+    def test_other_urls_name_nothing(self, url: Optional[str]) -> None:
+        assert format_from_xml_url(url) is None
+
+    def test_djvu_is_not_in_the_jats_family(self) -> None:
+        assert is_jats_family(DJVU) is False
+
+    def test_djvu_is_not_detected_from_content(self) -> None:
+        """Provenance decides DjVu; header detection stays JATS-only."""
+        assert DJVU not in {fmt.name for fmt in FORMATS}

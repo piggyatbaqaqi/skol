@@ -41,6 +41,7 @@ from typing import Callable, Optional, Tuple
 
 JATS = 'jats'
 TAXPUB = 'taxpub'
+DJVU = 'djvu'
 
 # Only the head of the document is classified.  A marker in the body
 # must not retro-classify the document, and reading further costs more
@@ -115,6 +116,11 @@ def detect(content: bytes) -> Optional[str]:
     for fmt in FORMATS:
         if fmt.matches(header):
             return fmt.name
+    return None
+
+
+def format_from_xml_url(xml_url: Optional[str]) -> Optional[str]:
+    """The format an XML source URL names, or ``None``."""
     return None
 
 

@@ -31,7 +31,8 @@ Usage:
 
 import argparse
 import sys
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -42,6 +43,35 @@ from ingestors.xml_formats import (  # noqa: E402
     is_jats_family,
     is_taxpub_document,
 )
+
+
+@dataclass
+class BackfillCounts:
+    """What one pass over a database did (or, dry, would do)."""
+
+    updated: int = 0
+    unchanged: int = 0
+    no_xml: int = 0
+    errors: int = 0
+    unrecognised: List[str] = field(default_factory=list)
+
+
+def format_fields(doc: Dict[str, Any],
+                  content: Optional[bytes]) -> Dict[str, Any]:
+    """The fields to set on ``doc`` so that its ``xml_format``,
+    ``is_jats``, ``is_taxpub`` and ``xml_available`` match its
+    ``article.xml``.  A source URL that names the format (DjVuXML)
+    decides without ``content``; otherwise the format is detected from
+    ``content``.  Empty when the fields already match, or when the
+    format cannot be told."""
+    return {}
+
+
+def backfill_db(db: Any, dry_run: bool = True,
+                verbosity: int = 1) -> BackfillCounts:
+    """Re-detect the format of every document with an ``article.xml``
+    in ``db`` and set the fields :func:`format_fields` names."""
+    return BackfillCounts()
 
 
 def backfill(database: str, dry_run: bool = True, verbosity: int = 1) -> None:
