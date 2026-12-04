@@ -118,8 +118,8 @@ class TestCollection(TestCase):
 
     def test_ordering(self) -> None:
         """Test collections are ordered by updated_at descending."""
-        c1 = Collection.objects.create(owner=self.user, name='First')
-        c2 = Collection.objects.create(owner=self.user, name='Second')
+        Collection.objects.create(owner=self.user, name='First')
+        Collection.objects.create(owner=self.user, name='Second')
         # Second created collection should appear first
         collections = list(Collection.objects.filter(owner=self.user))
         assert collections[0].name == 'Second'
