@@ -56,7 +56,8 @@ class TaylorFrancisIngestor(Ingestor):
         Initialize the TaylorFrancisIngestor.
 
         Args:
-            archives_url: Archives URL to scrape from (e.g., https://www.tandfonline.com/loi/tmyc20)
+            archives_url: Archives URL to scrape from
+                (e.g., https://www.tandfonline.com/loi/tmyc20)
             journal_name: Journal name for metadata (e.g., 'Mycology')
             issn: Print ISSN (e.g., '2150-1203')
             eissn: Electronic ISSN (e.g., '2150-1211')
@@ -116,7 +117,8 @@ class TaylorFrancisIngestor(Ingestor):
         Extract DOI from Taylor & Francis URL.
 
         Args:
-            url: Article URL (e.g., https://www.tandfonline.com/doi/full/10.1080/21501203.2024.2316066)
+            url: Article URL (e.g.,
+                https://www.tandfonline.com/doi/full/10.1080/21501203.2024.2316066)
 
         Returns:
             DOI string (e.g., 10.1080/21501203.2024.2316066) or None
@@ -143,7 +145,8 @@ class TaylorFrancisIngestor(Ingestor):
 
         # Find all volume sections
         # Look for headers like "Volume X (Year)"
-        volume_headers = soup.find_all(['h2', 'h3', 'h4'], string=re.compile(r'Volume\s+\d+', re.IGNORECASE))
+        volume_headers = soup.find_all(
+            ['h2', 'h3', 'h4'], string=re.compile(r'Volume\s+\d+', re.IGNORECASE))
 
         for volume_header in volume_headers:
             # Extract volume number from header text
@@ -218,7 +221,8 @@ class TaylorFrancisIngestor(Ingestor):
         # Find abstract section
         # Look for a section or div with heading "ABSTRACT"
         abstract_section = None
-        abstract_headers = soup.find_all(['h2', 'h3', 'h4', 'div'], string=re.compile(r'ABSTRACT', re.IGNORECASE))
+        abstract_headers = soup.find_all(
+            ['h2', 'h3', 'h4', 'div'], string=re.compile(r'ABSTRACT', re.IGNORECASE))
 
         for header in abstract_headers:
             # Get the next element(s) containing the abstract text
@@ -244,7 +248,8 @@ class TaylorFrancisIngestor(Ingestor):
                 # Stop if we hit KEYWORDS
                 if re.search(r'KEYWORDS?:', text, re.IGNORECASE):
                     # Extract keywords from this element
-                    keywords_match = re.search(r'KEYWORDS?:\s*(.+)', text, re.IGNORECASE | re.DOTALL)
+                    keywords_match = re.search(r'KEYWORDS?:\s*(.+)', text,
+                                               re.IGNORECASE | re.DOTALL)
                     if keywords_match:
                         result['keywords'] = keywords_match.group(1).strip()
                     break
@@ -262,7 +267,7 @@ class TaylorFrancisIngestor(Ingestor):
         # If we didn't find keywords yet, search for them separately
         if not result['keywords']:
             keywords_headers = soup.find_all(['h2', 'h3', 'h4', 'div', 'p', 'span'],
-                                            string=re.compile(r'KEYWORDS?:', re.IGNORECASE))
+                                             string=re.compile(r'KEYWORDS?:', re.IGNORECASE))
 
             for header in keywords_headers:
                 text = header.get_text(strip=True)
@@ -295,7 +300,8 @@ class TaylorFrancisIngestor(Ingestor):
         # Find all article blocks
         # Taylor & Francis uses class names like "art_title" or "issue-item"
         # Look for elements marked with "Article" or containing article links
-        article_blocks = soup.find_all(['div', 'li'], class_=re.compile(r'article|issue-item|hlFld-Title', re.IGNORECASE))
+        article_blocks = soup.find_all(['div', 'li'], class_=re.compile(
+            r'article|issue-item|hlFld-Title', re.IGNORECASE))
 
         if not article_blocks:
             # Fallback: find all links to /doi/full/ or /doi/abs/
@@ -332,7 +338,8 @@ class TaylorFrancisIngestor(Ingestor):
 
             # Extract authors
             authors = None
-            authors_elem = block.find(['span', 'div', 'p'], class_=re.compile(r'author|contrib', re.IGNORECASE))
+            authors_elem = block.find(['span', 'div', 'p'], class_=re.compile(
+                r'author|contrib', re.IGNORECASE))
             if authors_elem:
                 authors = authors_elem.get_text(strip=True)
             else:
@@ -344,7 +351,8 @@ class TaylorFrancisIngestor(Ingestor):
                     if title in line and i + 1 < len(lines):
                         potential_authors = lines[i + 1]
                         # Check if it looks like author names (contains "and" or multiple commas)
-                        if ' and ' in potential_authors.lower() or potential_authors.count(',') >= 1:
+                        if (' and ' in potential_authors.lower()
+                                or potential_authors.count(',') >= 1):
                             authors = potential_authors
                             break
 
@@ -365,7 +373,8 @@ class TaylorFrancisIngestor(Ingestor):
 
             # Extract publication date
             publication_date = None
-            date_elem = block.find(['span', 'div'], class_=re.compile(r'date|published', re.IGNORECASE))
+            date_elem = block.find(['span', 'div'], class_=re.compile(
+                r'date|published', re.IGNORECASE))
             if date_elem:
                 date_text = date_elem.get_text(strip=True)
                 # Look for "Published online: DD Mon YYYY" or similar
@@ -375,7 +384,8 @@ class TaylorFrancisIngestor(Ingestor):
             else:
                 # Try finding in block text
                 block_text = block.get_text()
-                date_match = re.search(r'Published\s+online:?\s*(\d{1,2}\s+\w+\s+\d{4})', block_text, re.IGNORECASE)
+                date_match = re.search(
+                    r'Published\s+online:?\s*(\d{1,2}\s+\w+\s+\d{4})', block_text, re.IGNORECASE)
                 if date_match:
                     publication_date = date_match.group(1)
 

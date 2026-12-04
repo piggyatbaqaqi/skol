@@ -139,7 +139,8 @@ class MdpiIngestor(Ingestor):
                 continue
 
             # Find issue links - they look like /2309-608X/11/1
-            issue_link_elements = vol_soup.find_all('a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+'))
+            issue_link_elements = vol_soup.find_all(
+                'a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+'))
 
             for link in issue_link_elements:
                 href = str(link.get('href', ''))
@@ -195,7 +196,8 @@ class MdpiIngestor(Ingestor):
                 continue
 
             # Find article title and URL
-            title_link = article_container.find('a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+/\d+'))
+            title_link = article_container.find(
+                'a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+/\d+'))
             if not title_link:
                 continue
 
@@ -205,7 +207,8 @@ class MdpiIngestor(Ingestor):
 
             # Extract authors - typically in a div/span with class like 'authors' or 'by'
             authors = None
-            authors_elem = article_container.find(['div', 'span', 'p'], class_=re.compile(r'author|by', re.IGNORECASE))
+            authors_elem = article_container.find(
+                ['div', 'span', 'p'], class_=re.compile(r'author|by', re.IGNORECASE))
             if authors_elem:
                 authors = authors_elem.get_text(strip=True)
             else:
@@ -214,7 +217,8 @@ class MdpiIngestor(Ingestor):
                 # Look for author line (often has "by" or multiple names with commas)
                 lines = [line.strip() for line in text_content.split('\n') if line.strip()]
                 for line in lines:
-                    if re.search(r'^by\s+', line, re.IGNORECASE) or (', ' in line and ' and ' in line.lower()):
+                    if (re.search(r'^by\s+', line, re.IGNORECASE)
+                            or (', ' in line and ' and ' in line.lower())):
                         authors = re.sub(r'^by\s+', '', line, flags=re.IGNORECASE).strip()
                         break
 
@@ -229,7 +233,8 @@ class MdpiIngestor(Ingestor):
 
             # Extract abstract
             abstract = None
-            abstract_section = article_container.find(string=re.compile(r'Abstract:', re.IGNORECASE))
+            abstract_section = article_container.find(
+                string=re.compile(r'Abstract:', re.IGNORECASE))
             if abstract_section:
                 # Get the parent and find the abstract text
                 abstract_parent = abstract_section.find_parent(['div', 'p'])
@@ -240,11 +245,13 @@ class MdpiIngestor(Ingestor):
 
             # Extract section - "(This article belongs to section ...)"
             section = None
-            section_match = article_container.find(string=re.compile(r'\(This article belongs to [Ss]ection', re.IGNORECASE))
+            section_match = article_container.find(string=re.compile(
+                r'\(This article belongs to [Ss]ection', re.IGNORECASE))
             if section_match:
                 section_text = section_match.strip()
                 # Extract section name from parenthetical
-                match = re.search(r'\(This article belongs to [Ss]ection\s+(.+?)\)', section_text, re.IGNORECASE)
+                match = re.search(
+                    r'\(This article belongs to [Ss]ection\s+(.+?)\)', section_text, re.IGNORECASE)
                 if match:
                     section = match.group(1).strip()
 

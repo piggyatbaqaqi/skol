@@ -46,7 +46,8 @@ try:
 except ImportError:
     pass
 
-from constants import pdf_page_pattern
+from constants import pdf_page_pattern  # noqa: E402
+
 
 class PDFSectionExtractor:
     """
@@ -276,7 +277,9 @@ class PDFSectionExtractor:
 
         Example:
             Input: "Page 1 text\\fPage 2 text\\fPage 3 text"
-            Output: "--- PDF Page 1 Label i ---\\nPage 1 text\\n--- PDF Page 2 Label ii ---\\nPage 2 text\\n--- PDF Page 3 Label iii ---\\nPage 3 text"
+            Output: "--- PDF Page 1 Label i ---\\nPage 1 text\\n"
+                    "--- PDF Page 2 Label ii ---\\nPage 2 text\\n"
+                    "--- PDF Page 3 Label iii ---\\nPage 3 text"
         """
         # Decode bytes to string
         try:
@@ -357,7 +360,8 @@ class PDFSectionExtractor:
 
             # Title case (first letter of most words capitalized)
             words = text.split()
-            if len(words) <= 10 and sum(1 for w in words if w and w[0].isupper()) >= len(words) * 0.7:
+            capitalised = sum(1 for w in words if w and w[0].isupper())
+            if len(words) <= 10 and capitalised >= len(words) * 0.7:
                 # Doesn't end with sentence-ending punctuation
                 if not text.endswith(('.', ',', ';', ':')):
                     return True
@@ -771,7 +775,8 @@ class PDFSectionExtractor:
                         'pdf_page': current_pdf_page,
                         'pdf_label': current_pdf_label,
                         'empirical_page_number': empirical_page_map.get(current_pdf_page),
-                        'section_name': section_name,  # For headers, use the section name if detected
+                        # For headers, use the section name if detected
+                        'section_name': section_name,
                     })
 
             # Blank line indicates paragraph break
@@ -869,7 +874,7 @@ class PDFSectionExtractor:
             StructField("paragraph_number", IntegerType(), False),
             StructField("line_number", IntegerType(), False),
             StructField("pdf_page", IntegerType(), False),
-            StructField("empirical_page_number", IntegerType(), True), # Nullable
+            StructField("empirical_page_number", IntegerType(), True),  # Nullable
             StructField("pdf_page", IntegerType(), True),  # Nullable
             StructField("pdf_label", StringType(), True),  # Nullable
             StructField("section_name", StringType(), True),  # Nullable
@@ -951,7 +956,7 @@ class PDFSectionExtractor:
         if self.save_text == 'eager':
             # Always convert PDF and save/replace .txt
             if self.verbosity >= 1:
-                print(f"save_text='eager': Converting PDF and will save/replace text attachment")
+                print("save_text='eager': Converting PDF and will save/replace text attachment")
             file_data = self._attachment_from_couch(
                 database, doc_id, attachment_name
             )
@@ -968,9 +973,11 @@ class PDFSectionExtractor:
                 # .txt doesn't exist, or we're not reading - convert PDF
                 if self.verbosity >= 1:
                     if txt_exists:
-                        print(f"save_text='lazy', read_text=False: Converting PDF (ignoring existing .txt)")
+                        print("save_text='lazy', read_text=False: "
+                              "Converting PDF (ignoring existing .txt)")
                     else:
-                        print(f"save_text='lazy': Text attachment doesn't exist, converting PDF and saving")
+                        print("save_text='lazy': Text attachment doesn't "
+                              "exist, converting PDF and saving")
                 file_data = self._attachment_from_couch(
                     database, doc_id, attachment_name,
                 )
@@ -1078,7 +1085,9 @@ class PDFSectionExtractor:
         # Batch the unions to create a balanced tree instead of a skewed one
         # This limits plan depth to ~log(N) instead of N
         if self.verbosity >= 2:
-            print(f"[PDFSectionExtractor] Unioning {len(dfs)} DataFrames in batches of {self.union_batch_size}")
+            print(
+                f"[PDFSectionExtractor] Unioning {len(dfs)} DataFrames "
+                f"in batches of {self.union_batch_size}")
 
         batch_size = self.union_batch_size
         batched_dfs = []
@@ -1107,7 +1116,10 @@ class PDFSectionExtractor:
                 if self.verbosity >= 2:
                     batch_num = (i // batch_size) + 1
                     total_batches = (len(dfs) + batch_size - 1) // batch_size
-                    print(f"[PDFSectionExtractor] Checkpointed batch {batch_num}/{total_batches}: {len(batch)} docs, {row_count} rows")
+                    print(
+                        f"[PDFSectionExtractor] Checkpointed batch "
+                        f"{batch_num}/{total_batches}: {len(batch)} docs, "
+                        f"{row_count} rows")
 
         # Union the batches
         if len(batched_dfs) == 1:
@@ -1121,7 +1133,7 @@ class PDFSectionExtractor:
             combined_df = combined_df.localCheckpoint(eager=True)
 
         if self.verbosity >= 2:
-            print(f"[PDFSectionExtractor] Union complete, checkpointed result")
+            print("[PDFSectionExtractor] Union complete, checkpointed result")
 
         return combined_df
 
@@ -1147,7 +1159,8 @@ class PDFSectionExtractor:
         # If no .pdf extension, just append .txt
         return pdf_attachment_name + '.txt'
 
-    def _text_attachment_exists(self, database: str, doc_id: str, txt_attachment_name: str) -> bool:
+    def _text_attachment_exists(self, database: str, doc_id: str,
+                                txt_attachment_name: str) -> bool:
         """
         Check if a text attachment exists in the document.
 
@@ -1375,7 +1388,8 @@ if __name__ == '__main__':
 
         # Example queries
         print("\nSections on page 1:")
-        sections_df.filter(sections_df.pdf_page == 1).select("paragraph_number", "value").show(5, truncate=60)
+        sections_df.filter(sections_df.pdf_page == 1).select(
+            "paragraph_number", "value").show(5, truncate=60)
 
     except Exception as e:
         print(f"Error: {e}")
