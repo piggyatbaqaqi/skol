@@ -22,8 +22,6 @@ import pytest
 
 from .internet_archive import InternetArchiveIngestor
 
-NOT_YET = pytest.mark.xfail(strict=True, reason='format fields not set yet')
-
 IDENT = 'jstor-3752310'
 PDF = '3752310.pdf'
 DJVU = '3752310_djvu.xml'
@@ -323,24 +321,20 @@ def format_fields(doc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
 class TestFormatFields:
 
-    @NOT_YET
     def test_an_attached_djvu_is_labelled(self) -> None:
         _db, doc = ingest_item(scan())
         assert format_fields(doc) == DJVU_FIELDS
 
-    @NOT_YET
     def test_an_item_without_djvu_has_no_xml(self) -> None:
         _db, doc = ingest_item(FakeItem({PDF: PDF_BYTES}))
         assert format_fields(doc) == {'xml_available': False}
 
-    @NOT_YET
     def test_a_failed_xml_download_has_no_xml(self) -> None:
         item = FakeItem({PDF: PDF_BYTES, DJVU: DJVU_BYTES},
                         failing={DJVU})
         _db, doc = ingest_item(item)
         assert format_fields(doc) == {'xml_available': False}
 
-    @NOT_YET
     def test_an_xml_download_that_leaves_no_file_has_no_xml(self) -> None:
         item = FakeItem({PDF: PDF_BYTES, DJVU: DJVU_BYTES},
                         vanishing={DJVU})
@@ -352,13 +346,11 @@ class TestFormatFields:
         _db, doc = ingest_item(scan(), download_xml=False)
         assert format_fields(doc) == {}
 
-    @NOT_YET
     def test_an_xml_added_to_an_existing_record_is_labelled(self) -> None:
         db, doc_id = TestExistingItem().existing(['article.pdf'])
         ingest_item(scan(), db)
         assert format_fields(db.docs[doc_id]) == DJVU_FIELDS
 
-    @NOT_YET
     def test_a_complete_unlabelled_record_is_labelled_without_download(
             self) -> None:
         """Re-ingesting heals documents ingested before labelling."""
@@ -390,7 +382,6 @@ class TestProvenance:
     On 2026-12-04 none of the 1 061 production IA documents had
     ``source``, and the 249 Sydowia ones had no ``journal``."""
 
-    @NOT_YET
     @pytest.mark.parametrize('slug,name', [
         ('journal-of-mycology', 'The Journal of Mycology'),
         ('sydowia', 'Sydowia'),
@@ -401,7 +392,6 @@ class TestProvenance:
         assert doc is not None
         assert doc['journal'] == name
 
-    @NOT_YET
     def test_source(self) -> None:
         _db, doc = ingest_item(scan())
         assert doc is not None
@@ -412,14 +402,12 @@ class TestProvenance:
         assert doc is not None
         assert 'journal' not in doc
 
-    @NOT_YET
     def test_an_unknown_journal_slug_is_refused(self) -> None:
         """A typo in the collection config should fail loudly, not
         write an unknown journal into every record."""
         with pytest.raises(ValueError):
             make_ingestor(FakeDb(), journal='no-such-journal')
 
-    @NOT_YET
     def test_a_complete_record_without_them_gets_them(self) -> None:
         db, doc_id = TestExistingItem().existing(
             ['article.pdf', 'article.xml'], **DJVU_FIELDS)
@@ -451,7 +439,6 @@ def rescan() -> FakeItem:
 
 class TestForce:
 
-    @NOT_YET
     def test_a_complete_record_is_downloaded_and_replaced(self) -> None:
         db, doc_id = TestExistingItem().existing(
             ['article.pdf', 'article.xml'])
@@ -462,7 +449,6 @@ class TestForce:
         assert db.attachments[(doc_id, 'article.xml')] == NEW_DJVU
         assert format_fields(db.docs[doc_id]) == DJVU_FIELDS
 
-    @NOT_YET
     def test_force_without_xml_replaces_only_the_pdf(self) -> None:
         db, doc_id = TestExistingItem().existing(
             ['article.pdf', 'article.xml'])

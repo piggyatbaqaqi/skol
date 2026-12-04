@@ -326,6 +326,14 @@ Environment Variables for Work Control:
         help='Retry plaintext download even if previously '
              'marked unavailable.'
     )
+    parser.add_argument(
+        '--force',
+        action='store_true',
+        default=False,
+        help='Download again and replace attachments a record already '
+             'has.  Only for ingestors that support it (Internet '
+             'Archive); not with --all or --skip-existing.'
+    )
 
     return parser
 
@@ -334,6 +342,17 @@ def check_force(config: Dict, force: bool, skip_existing: bool) -> None:
     """Raise ValueError when ``--force`` cannot be honoured for
     ``config``: its ingestor does not support it, or ``--skip-existing``
     asks for the opposite."""
+    if not force:
+        return
+    if skip_existing:
+        raise ValueError(
+            "--force and --skip-existing ask for opposite things")
+    class_name = config.get('ingestor_class')
+    ingestor_class = INGESTOR_CLASSES.get(class_name or '')
+    if not getattr(ingestor_class, 'SUPPORTS_FORCE', False):
+        raise ValueError(
+            f"{class_name} does not support --force "
+            f"({config.get('name', 'this source')})")
 
 
 def run_ingestion(
@@ -351,6 +370,7 @@ def run_ingestion(
     download_text: Optional[bool] = None,
     recheck_text: bool = False,
     pmcids: Optional[List[str]] = None,
+    force: bool = False,
 ) -> None:
     """
     Run a single ingestion task.
@@ -370,7 +390,11 @@ def run_ingestion(
         download_text: Override plaintext download (None = config)
         recheck_text: Retry plaintext even if marked unavailable
         pmcids: If set, process only these source-specific IDs
+        force: Download again and replace existing attachments; the
+            ingestor must declare ``SUPPORTS_FORCE``
     """
+    check_force(config, force, skip_existing)
+
     # Set up robot parser
     source = config.get('source', 'unknown')
     robots_url_final = PublicationRegistry.get_robots_url(source, robots_url)
@@ -424,6 +448,8 @@ def run_ingestion(
         constructor_args['recheck_text'] = True
     if pmcids is not None:
         constructor_args['pmcids'] = pmcids
+    if force:
+        constructor_args['force'] = True
 
     # Create and run the ingestor
     ingestor = ingestor_class(**constructor_args)
@@ -479,6 +505,25 @@ def main() -> int:
     # Validate --source is provided when needed
     if (args.rss or args.local) and not args.source:
         parser.error("--source is required when using --rss or --local")
+
+    if args.force:
+        if args.all:
+            parser.error("--force cannot be used with --all: most "
+                         "ingestors do not support it (Trello #503)")
+        if args.publication:
+            forced = PublicationRegistry.get(args.publication)
+        elif args.rss:
+            forced = {'ingestor_class': 'IngentaIngestor'}
+        elif args.local:
+            forced = {'ingestor_class': 'LocalIngentaIngestor'}
+        else:
+            forced = None
+        if forced is not None:
+            try:
+                check_force(forced, True,
+                            bool(env_config.get('skip_existing', False)))
+            except ValueError as exc:
+                parser.error(str(exc))
 
     # Parse --pmcid into pmcids (strip optional PMC prefix)
     pmcids = None
@@ -541,6 +586,7 @@ def main() -> int:
                     download_text=args.download_text,
                     recheck_text=args.recheck_text,
                     pmcids=pmcids,
+                    force=args.force,
                 )
         elif args.publication:
             # Use predefined source
@@ -574,6 +620,7 @@ def main() -> int:
                 download_text=args.download_text,
                 recheck_text=args.recheck_text,
                 pmcids=pmcids,
+                force=args.force,
             )
         elif args.rss:
             # Direct RSS mode - construct config dict
@@ -601,6 +648,7 @@ def main() -> int:
                 download_text=args.download_text,
                 recheck_text=args.recheck_text,
                 pmcids=pmcids,
+                force=args.force,
             )
         elif args.local:
             # Direct local mode - construct config dict
@@ -629,6 +677,7 @@ def main() -> int:
                 download_text=args.download_text,
                 recheck_text=args.recheck_text,
                 pmcids=pmcids,
+                force=args.force,
             )
 
         if args.verbosity >= 2:
