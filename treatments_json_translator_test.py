@@ -28,8 +28,6 @@ import types
 from typing import Any, Dict, List, Optional
 from unittest import mock
 
-import pytest
-
 
 from treatments_json_translator import (
     OVERSIZED_LISTED,
@@ -871,11 +869,9 @@ class TestLoadModelToken:
             translator._load_model()
         return dict(model_cls.from_pretrained.call_args.kwargs)
 
-    @pytest.mark.xfail(strict=True, reason='still passes use_auth_token')
     def test_passes_token(self) -> None:
         assert self.load(use_auth_token=True)['token'] is True
 
-    @pytest.mark.xfail(strict=True, reason='still passes use_auth_token')
     def test_does_not_pass_use_auth_token(self) -> None:
         kwargs = self.load(use_auth_token=False)
         assert 'use_auth_token' not in kwargs

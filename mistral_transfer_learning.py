@@ -393,7 +393,7 @@ def load_base_model(
         quantization_config=bnb_config,
         device_map=device_map,
         trust_remote_code=trust_remote_code,
-        use_auth_token=use_auth_token
+        token=use_auth_token
     )
     return model
 

@@ -9,8 +9,6 @@ from __future__ import annotations
 from typing import Any, Dict
 from unittest import mock
 
-import pytest
-
 import mistral_transfer_learning as mtl
 
 
@@ -21,12 +19,10 @@ def load(**kwargs: Any) -> Dict[str, Any]:
     return dict(model_cls.from_pretrained.call_args.kwargs)
 
 
-@pytest.mark.xfail(strict=True, reason='still passes use_auth_token')
 def test_load_base_model_passes_token() -> None:
     assert load(use_auth_token=True)['token'] is True
 
 
-@pytest.mark.xfail(strict=True, reason='still passes use_auth_token')
 def test_load_base_model_does_not_pass_use_auth_token() -> None:
     assert 'use_auth_token' not in load()
 

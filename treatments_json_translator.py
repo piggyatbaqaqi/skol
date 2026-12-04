@@ -1381,7 +1381,7 @@ and their values from the provided species description and format them as struct
             quantization_config=bnb_config,
             device_map="auto",
             trust_remote_code=True,
-            use_auth_token=self.use_auth_token
+            token=self.use_auth_token
         )
 
         print("✓ Base model loaded")
