@@ -565,11 +565,6 @@ class TestCliOnModal:
         assert info['vram_total_mib'] == L40S_MIB
 
 
-GRANITE_XFAIL = pytest.mark.xfail(
-    strict=True, reason='granite is not yet a runner configuration')
-
-
-@GRANITE_XFAIL
 class TestGranite:
     """Granite Docling V2 as a fourth configuration (Trello JnXFTlbK,
     2026-12-04).  It runs ``bin/ocr_bakeoff_granite.py`` in the Docling

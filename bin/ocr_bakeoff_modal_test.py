@@ -454,8 +454,6 @@ class TestCli:
             build_parser().parse_args([
                 '--manifest', 'm', '--config', 'marker', '--runs-dir', 'r'])
 
-    @pytest.mark.xfail(strict=True,
-                       reason='granite is not yet a runner configuration')
     def test_granite_is_a_config(self) -> None:
         """The Modal CLI takes its choices from the runner's CONFIGS."""
         args = build_parser().parse_args([

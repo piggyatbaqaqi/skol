@@ -20,7 +20,7 @@ A run:
 ```bash
 PYTHONPATH=.:bin python bin/ocr_bakeoff_modal.py \
     --manifest /data/skol/ocr-bakeoff/smoke/manifest.json \
-    --config baseline docling olmocr \
+    --config baseline docling olmocr granite \
     --runs-dir /data/skol/ocr-bakeoff/smoke/runs
 ```
 
@@ -123,6 +123,9 @@ VRAM limit of its own, so each tool is capped from inside (`bin/vram_limit.py`):
 * **Docling (PyTorch)**: `torch.cuda.set_per_process_memory_fraction` with
   the same fraction.  An allocation past it fails with an out-of-memory
   error instead of growing.
+* **Granite Docling V2 (Transformers)**: no cap.  It runs in the
+  `docling3.14` venv and uses about 5 GiB, well inside the budget; a
+  peak over it is still flagged in `run.json`.
 
 Neither cap counts the CUDA context (a few hundred MiB per process), so
 `nvidia-smi`'s peak can be a little over the limit.  `run.json` records
@@ -138,8 +141,6 @@ other Modal runs.  Quality scores do not depend on the GPU.
 
 ## Not covered
 
-* Granite Docling V2 (`bin/ocr_bakeoff_granite.py`) is not a runner
-  configuration yet, so it does not run here.
 * The tool packages are not pinned (see `ENVS`); a later image build can
   pick up newer Docling or olmOCR releases.  `run.json` does not record
   package versions.

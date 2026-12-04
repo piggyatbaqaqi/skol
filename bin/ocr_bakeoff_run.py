@@ -10,6 +10,9 @@ Trello JnXFTlbK (E6-1a-2).  Configurations:
   conda env.
 * ``olmocr``: ``python -m olmocr.pipeline`` in the ``olmocr3.13`` env,
   with ``--markdown``.
+* ``granite``: ``bin/ocr_bakeoff_granite.py`` (Granite Docling V2) in
+  the ``docling3.14`` env.  Needs a GPU; takes no VRAM cap (about
+  5 GiB).
 
 One invocation is a set of experiments: it gets a new directory,
 ``<runs-dir>/<start time>/`` (e.g. ``20261130T141502``; a ``-2``, ``-3``
@@ -43,7 +46,7 @@ run the bake-off on a Modal GPU.
 Usage::
 
     ocr_bakeoff_run.py --manifest /data/skol/ocr-bakeoff/smoke/manifest.json \\
-        --config baseline docling olmocr \\
+        --config baseline docling olmocr granite \\
         --runs-dir /data/skol/ocr-bakeoff/smoke/runs
 """
 
@@ -62,12 +65,13 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 from env_config import common_parser, get_env_config
 from gpu_clock import ClockSummary, GpuSampler, max_sm_clock, scale_metric
 from ocr_bakeoff_docling import pipeline_settings
+from ocr_bakeoff_granite import granite_settings
 from ocr_bakeoff_manifest import Entry, load_manifest
 from ocr_bakeoff_score import (
     load_taxpub_truth, parse_markdown, parse_plain_text, score)
 from vram_limit import limit_exceeded, total_vram_mib, vram_fraction
 
-CONFIGS = ('baseline', 'docling', 'olmocr')
+CONFIGS = ('baseline', 'docling', 'olmocr', 'granite')
 DOCLING_ENV = 'docling3.14'
 OLMOCR_ENV = 'olmocr3.13'
 OLMOCR_SETTINGS: Dict[str, Any] = {
@@ -109,7 +113,8 @@ def sha256(path: Path) -> str:
 
 
 # The env each tool runs in.
-TOOL_ENVS = {'docling': DOCLING_ENV, 'olmocr': OLMOCR_ENV}
+TOOL_ENVS = {'docling': DOCLING_ENV, 'olmocr': OLMOCR_ENV,
+             'granite': DOCLING_ENV}
 
 
 def tool_env(config: str, env_root: Optional[Path],
@@ -147,6 +152,7 @@ def tool_command(config: str, manifest: Path, entries: List[Entry],
     ``vram_limit_gib`` caps the tool's VRAM: Docling gets
     ``--vram-limit-gib``, olmOCR a ``--gpu-memory-utilization`` of
     ``vram_fraction(vram_limit_gib, total_vram_mib)`` (both needed).
+    Granite gets no cap: it uses about 5 GiB.
     """
     if config == 'baseline':
         return None
@@ -166,6 +172,10 @@ def tool_command(config: str, manifest: Path, entries: List[Entry],
         if vram_limit_gib:
             command += ['--vram-limit-gib', str(float(vram_limit_gib))]
         return command
+    if config == 'granite':
+        script = Path(__file__).resolve().parent / 'ocr_bakeoff_granite.py'
+        return [*python(DOCLING_ENV), str(script),
+                '--manifest', str(manifest), '--out-dir', str(out_dir)]
     utilization = _olmocr_utilization(vram_limit_gib, total_vram_mib)
     return [*python(OLMOCR_ENV), '-m', 'olmocr.pipeline',
             str(out_dir / 'workspace'), '--markdown',
@@ -197,7 +207,7 @@ def collect_outputs(config: str, entries: List[Entry],
     """Put each document's output at ``out_dir / <stem>.md`` (``.txt``
     for the baseline) and return those paths by stem.
 
-    Docling writes there already; olmOCR's markdown is copied out of its
+    Docling and Granite write there already; olmOCR's markdown is copied out of its
     workspace; the baseline's ``text`` is copied.  A document with no
     output is left out.
     """
@@ -234,6 +244,9 @@ def _settings(config: str,
         if olmocr_utilization is not None:
             settings['gpu_memory_utilization'] = olmocr_utilization
         return settings
+    if config == 'granite':
+        granite: Dict[str, Any] = granite_settings()
+        return granite
     return {}
 
 
