@@ -38,7 +38,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'bin'))
 
-from env_config import get_env_config
+from env_config import get_env_config  # noqa: E402
 from ingestors.xml_formats import (  # noqa: E402
     is_jats_family,
     is_taxpub_document,
