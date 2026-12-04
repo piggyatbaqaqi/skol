@@ -211,7 +211,7 @@ After databases are running, populate the Redis cache:
 │   ├── redis.conf
 │   ├── redis-entrypoint.sh
 │   └── neo4j/conf/
-└── .cargo/, .rustup/       # Rust toolchain (for outlines package)
+└── .cargo/, .rustup/       # Rust toolchain (left by older releases for outlines; no longer used)
 
 /data/skol/                 # Runtime database data
 ├── couchdb/

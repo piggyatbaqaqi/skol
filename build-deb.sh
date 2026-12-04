@@ -47,34 +47,6 @@ python3 -m build --wheel --outdir dist/
 # Copy wheel to staging area
 cp dist/*.whl staging${WHEEL_DIR}/
 
-# Pre-build the outlines_core Rust wheel so target installs (which
-# may not have rustc/cargo) don't have to compile from source.  pyo3
-# 0.22.6 (which outlines_core bundles) refuses to build on cp314 by
-# default; PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 tells it to use the
-# stable ABI and trust forward compatibility.  Pinned ==0.1.26 because
-# outlines 0.1.14 declares 'Requires-Dist: outlines_core==0.1.26' (a
-# hard pin, not a floor) — bundling any other version causes pip to
-# resolve outlines's transitive dep at install time, downgrade to
-# 0.1.26 via a fresh PyPI sdist, and rebuild from source.
-#
-# Must use the python3.14 interpreter explicitly — even inside an
-# activated conda env, 'python3' can land on system python3.13 via
-# pip's build-isolation subshell, producing a cp313-cp313 wheel that
-# tsqali (cp314) then rejects, falling back to a source build that
-# lacks the ABI3 env var.  Override with PYTHON_BIN= if needed.
-PYTHON_BIN="${PYTHON_BIN:-python3.14}"
-PY_VER="$("$PYTHON_BIN" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
-if [[ "$PY_VER" != "3.14" ]]; then
-    echo "ERROR: $PYTHON_BIN reports Python $PY_VER, expected 3.14." >&2
-    echo "       Set PYTHON_BIN=/path/to/python3.14 and retry." >&2
-    exit 1
-fi
-echo "Pre-building outlines_core wheel against $PYTHON_BIN (Python $PY_VER, PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1)..."
-PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 "$PYTHON_BIN" -m pip wheel \
-    'outlines_core==0.1.26' \
-    --no-deps \
-    --wheel-dir "staging${WHEEL_DIR}/"
-
 # Copy bin/*.py scripts to staging area
 echo "Copying bin scripts..."
 cp bin/*.py staging${VERSION_DIR}/bin/

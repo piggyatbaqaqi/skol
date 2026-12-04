@@ -144,17 +144,6 @@ fi
 echo "Upgrading pip..."
 ${SKOL_VENV}/bin/pip install --upgrade pip
 
-# Install Rust via rustup (required for outlines package)
-# The apt rustc/cargo packages are too old (need Rust 1.82+ for edition2024)
-if [ ! -f ${SKOL_HOME}/.cargo/bin/rustc ]; then
-    echo "Installing Rust toolchain via rustup..."
-    export RUSTUP_HOME=${SKOL_HOME}/.rustup
-    export CARGO_HOME=${SKOL_HOME}/.cargo
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
-    chown -R skol:skol ${SKOL_HOME}/.rustup ${SKOL_HOME}/.cargo
-fi
-export PATH="${SKOL_HOME}/.cargo/bin:${PATH}"
-
 echo "Installing all packages from local wheels..."
 ${SKOL_VENV}/bin/pip install --force-reinstall --no-deps --no-cache-dir ${SKOL_HOME}/wheels/*.whl
 ${SKOL_VENV}/bin/pip install --no-cache-dir ${SKOL_HOME}/wheels/*.whl
@@ -162,8 +151,10 @@ ${SKOL_VENV}/bin/pip install --no-cache-dir ${SKOL_HOME}/wheels/*.whl
 echo "Installing ML dependencies..."
 ${SKOL_VENV}/bin/pip install transformers accelerate huggingface-hub peft torch protobuf sentencepiece bitsandbytes pyarrow
 
-echo "Installing constrained decoding dependencies..."
-${SKOL_VENV}/bin/pip install outlines pronto datasets
+# outlines (optional constrained decoding) is not installed: on Python
+# 3.14 it needs outlines_core 0.1.26, which has no cp314 wheel.
+echo "Installing ontology and dataset dependencies..."
+${SKOL_VENV}/bin/pip install pronto datasets
 
 echo "Installing the Modal client (treatments_to_json --backend modal)..."
 ${SKOL_VENV}/bin/pip install modal
@@ -213,10 +204,8 @@ export SKOL_HOME=/opt/skol
 export SKOL_DATA=/opt/skol/data
 export SKOL_MODELS=/opt/skol/models
 export ONTOLOGY_DIR=/opt/skol/data/ontologies
-export RUSTUP_HOME=/opt/skol/.rustup
-export CARGO_HOME=/opt/skol/.cargo
 export VIRTUAL_ENV=/opt/skol/venv
-export PATH="${CARGO_HOME}/bin:${VIRTUAL_ENV}/bin:${PATH}"
+export PATH="${VIRTUAL_ENV}/bin:${PATH}"
 unset PYTHONHOME
 
 # Add skol bin directory to Python path for imports
