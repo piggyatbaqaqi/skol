@@ -15,12 +15,9 @@ The treatment branch (/pdf/treatments/<id>/) used to point at
 /api/treatments/<id>/pdf/, which does not exist; the route is
 /api/taxa/<id>/pdf/ (name ``taxa-pdf``).
 
-Tests marked expectedFailure fail until the change is made.
-
 Run with: python manage.py test search.tests.test_pdf_viewer_native
 """
 import re
-import unittest
 from typing import List, Optional
 from unittest import mock
 
@@ -65,25 +62,21 @@ class TestViewerPage(TestCase):
         html: str = resp.content.decode()
         return html
 
-    @unittest.expectedFailure
     def test_document_is_framed_at_its_page(self) -> None:
         html = self.html('/pdf/?doc_id=abc123&page=7')
         self.assertEqual(_iframe_srcs(html),
                          ['/api/pdf/skol_dev/abc123/article.pdf#page=7'])
 
-    @unittest.expectedFailure
     def test_db_parameter_is_used(self) -> None:
         html = self.html('/pdf/?db=skol_other&doc_id=abc123&page=2')
         self.assertEqual(_iframe_srcs(html),
                          ['/api/pdf/skol_other/abc123/article.pdf#page=2'])
 
-    @unittest.expectedFailure
     def test_page_defaults_to_one(self) -> None:
         html = self.html('/pdf/?doc_id=abc123')
         self.assertEqual(_iframe_srcs(html),
                          ['/api/pdf/skol_dev/abc123/article.pdf#page=1'])
 
-    @unittest.expectedFailure
     def test_a_bad_page_falls_back_to_one(self) -> None:
         """``page`` lands in the URL: only a positive integer is used."""
         for page in ('abc', '0', '-2', '3.5', '3"><script>x</script>'):
@@ -96,7 +89,6 @@ class TestViewerPage(TestCase):
                     ['/api/pdf/skol_dev/abc123/article.pdf#page=1'])
                 self.assertNotIn('<script>x', html)
 
-    @unittest.expectedFailure
     def test_open_in_a_new_tab_link_keeps_the_page(self) -> None:
         html = self.html('/pdf/?doc_id=abc123&page=7')
         self.assertEqual(_new_tab_href(html),
@@ -105,14 +97,12 @@ class TestViewerPage(TestCase):
                                r'target="_blank"|target="_blank"[^>]*'
                                r'class="[^"]*open-pdf')
 
-    @unittest.expectedFailure
     def test_download_link(self) -> None:
         html = self.html('/pdf/?doc_id=abc123&page=7')
         self.assertIn(
             'href="/api/pdf/skol_dev/abc123/article.pdf?download=true"',
             html)
 
-    @unittest.expectedFailure
     def test_react_viewer_is_gone(self) -> None:
         html = self.html('/pdf/?doc_id=abc123')
         self.assertNotIn('pdf-viewer-root', html)
@@ -129,7 +119,6 @@ class TestTreatmentViewerPage(TestCase):
     def setUp(self) -> None:
         self.client = Client()
 
-    @unittest.expectedFailure
     def test_treatment_is_framed_from_the_taxa_pdf_route(self) -> None:
         resp = self.client.get('/pdf/treatments/taxon_abc/?page=3')
         html = resp.content.decode()
@@ -137,7 +126,6 @@ class TestTreatmentViewerPage(TestCase):
             _iframe_srcs(html),
             ['/api/taxa/taxon_abc/pdf/?treatments_db=skol_taxa_dev#page=3'])
 
-    @unittest.expectedFailure
     def test_treatment_download_link_joins_the_query(self) -> None:
         """``?download=true`` was appended to a URL that already had a
         query string, giving two ``?``."""
@@ -152,7 +140,6 @@ class TestFraming(TestCase):
     def setUp(self) -> None:
         self.client = Client()
 
-    @unittest.expectedFailure
     def test_document_pdf_may_be_framed_by_our_pages(self) -> None:
         with mock.patch('search.views.requests.get',
                         return_value=_pdf_response()):
@@ -160,7 +147,6 @@ class TestFraming(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['X-Frame-Options'], 'SAMEORIGIN')
 
-    @unittest.expectedFailure
     def test_treatment_pdf_may_be_framed_by_our_pages(self) -> None:
         with mock.patch('search.views.requests.get',
                         side_effect=[_taxa_response(), _pdf_response()]):

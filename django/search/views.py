@@ -16,6 +16,8 @@ from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from django.conf import settings
 from django.http import HttpResponse
+from django.utils.decorators import method_decorator
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 import redis
 import requests
 from requests.auth import HTTPBasicAuth
@@ -1362,6 +1364,7 @@ class TreatmentsInfoView(APIView):
 SERVABLE_PDF_ATTACHMENTS = frozenset({'article.pdf'})
 
 
+@method_decorator(xframe_options_sameorigin, name='dispatch')
 class PDFAttachmentView(APIView):
     """
     API endpoint to retrieve PDF attachments from CouchDB documents.
@@ -1430,6 +1433,7 @@ class PDFAttachmentView(APIView):
             )
 
 
+@method_decorator(xframe_options_sameorigin, name='dispatch')
 class PDFFromTreatmentsView(APIView):
     """
     API endpoint to retrieve PDF from a treatment document's source reference.

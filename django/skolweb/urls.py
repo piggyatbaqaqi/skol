@@ -4,45 +4,72 @@ URL configuration for skolweb project.
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import TemplateView
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.conf import settings
 import sys
 from pathlib import Path
+from typing import Any, Dict, Optional
+from urllib.parse import quote
 
 
-def pdf_viewer(request, treatment_id=None):
+def _viewer_page(raw: Optional[str]) -> int:
+    """The ``page`` query parameter as a positive integer; 1 for
+    anything else.  It goes into the frame's URL fragment."""
+    try:
+        page = int(raw) if raw is not None else 1
+    except ValueError:
+        return 1
+    return page if page > 0 else 1
+
+
+def _with_query(url: str, param: str) -> str:
+    """``url`` with ``param`` added to its query string."""
+    return f"{url}{'&' if '?' in url else '?'}{param}"
+
+
+def pdf_viewer(request: HttpRequest,
+               treatment_id: Optional[str] = None) -> HttpResponse:
     """
-    Render the PDF viewer page.
+    Render the PDF viewer page: the browser's own PDF viewer in a frame
+    opened at ``#page=N`` (Trello #505; @react-pdf-viewer was commercially
+    licensed).
 
     Query params:
         - db: Database name (default: skol_dev)
         - doc_id: Document ID (if not using treatment_id)
-        - page: Initial page number
+        - page: Initial page number (a positive integer; default 1)
         - treatments_db: Taxa database (default: skol_taxa_dev)
     """
-    context = {}
+    context: Dict[str, Any] = {}
+    script_name = settings.FORCE_SCRIPT_NAME or ''
+    page = _viewer_page(request.GET.get('page'))
+    pdf_url = ''
 
     if treatment_id:
-        # Use the taxa endpoint to get the PDF
         treatments_db = request.GET.get('treatments_db', 'skol_taxa_dev')
-        context['pdf_url'] = f"{settings.FORCE_SCRIPT_NAME or ''}/api/treatments/{treatment_id}/pdf/?treatments_db={treatments_db}"
+        pdf_url = (f"{script_name}/api/taxa/{quote(treatment_id, safe='')}"
+                   f"/pdf/?treatments_db={quote(treatments_db, safe='')}")
         context['title'] = f"Taxa: {treatment_id}"
-        context['initial_page'] = request.GET.get('page', 1)
     else:
-        # Direct database/document access
         db_name = request.GET.get('db', 'skol_dev')
         doc_id = request.GET.get('doc_id')
         attachment = request.GET.get('attachment', 'article.pdf')
 
         if doc_id:
-            context['pdf_url'] = f"{settings.FORCE_SCRIPT_NAME or ''}/api/pdf/{db_name}/{doc_id}/{attachment}"
+            pdf_url = (f"{script_name}/api/pdf/{quote(db_name, safe='')}/"
+                       f"{quote(doc_id, safe='')}/"
+                       f"{quote(attachment, safe='')}")
             context['title'] = f"Document: {doc_id}"
         else:
             context['error'] = "No document ID provided"
-            context['pdf_url'] = ''
             context['title'] = 'PDF Viewer'
 
-        context['initial_page'] = request.GET.get('page', 1)
+    context['pdf_url'] = pdf_url
+    context['initial_page'] = page
+    if pdf_url:
+        context['frame_url'] = f"{pdf_url}#page={page}"
+        context['download_url'] = _with_query(pdf_url, 'download=true')
 
     return render(request, 'pdf_viewer.html', context)
 

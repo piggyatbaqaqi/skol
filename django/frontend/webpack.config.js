@@ -3,7 +3,6 @@ const webpack = require('webpack');
 
 module.exports = {
   entry: {
-    'pdf-viewer': './src/index.js',
     'code-block': './src/codeBlockEntry.js',
     'vocab-tree': './src/vocabTreeEntry.js',
     'fungarium-select': './src/fungariumSelectEntry.js',
