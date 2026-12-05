@@ -139,6 +139,31 @@ Speeds are the L40S's, not the bake-off machine's, and `est_*` figures
 are scaled to the L40S's rated clock.  Compare a Modal run's speed with
 other Modal runs.  Quality scores do not depend on the GPU.
 
+## Summarising batches
+
+`bin/ocr_bakeoff_summary.py` turns one or more downloaded batches into a
+single table, one column per configuration:
+
+```
+R=/data/skol/ocr-bakeoff/round100
+PYTHONPATH=.:bin python bin/ocr_bakeoff_summary.py \
+    $R/runs/20261204T213120 \
+    $R/runs-granite-pilot/20261204T213056 \
+    $R/runs-granite-6to25/20261204T221142        # --format json
+```
+
+* Batches of the same configuration are merged (the Granite pilot and
+  the 6–25 run make one 25-document Granite run); a document scored twice
+  for one configuration is an error.
+* Configurations are compared only on the documents **all** of them
+  scored; the first line says how many.  To report a subset of the
+  configurations on more documents, name fewer batches.
+* Count measures are pooled (found summed over total summed), so large
+  documents weigh more; paragraph-pair order and word precision/recall
+  are per-document means.  A measure no document has prints as `–`.
+* Pages/min covers every page a configuration ran, shared documents or
+  not; the baseline is untimed.
+
 ## Not covered
 
 * The tool packages are not pinned (see `ENVS`); a later image build can

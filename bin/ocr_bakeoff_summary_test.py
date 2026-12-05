@@ -17,9 +17,6 @@ from ocr_bakeoff_summary import (  # noqa: E402
     ConfigRun, build_parser, load_batch, main, merge, pages_per_min, pool,
     render_markdown, shared_docs, summarize)
 
-# Skeleton only, until the operator approves these tests.
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 
 def score(sec: tuple = (1, 2), tsec: Optional[tuple] = None,
           taxon: tuple = (0, 4), cells: tuple = (5, 10),
