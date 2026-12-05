@@ -116,8 +116,11 @@ class MdpiIngestor(Ingestor):
 
         for link in all_links:
             href = str(link.get('href', ''))
-            if href and href not in [v['url'] for v in volume_links]:
-                full_url = urljoin(self.BASE_URL, href)
+            if not href:
+                continue
+            # Dedup on the absolute URL: hrefs may be relative or absolute.
+            full_url = urljoin(self.BASE_URL, href)
+            if full_url not in [v['url'] for v in volume_links]:
                 # Extract volume number
                 volume_match = re.search(r'/volume/(\d+)', href)
                 if volume_match:
@@ -210,7 +213,9 @@ class MdpiIngestor(Ingestor):
             authors_elem = article_container.find(
                 ['div', 'span', 'p'], class_=re.compile(r'author|by', re.IGNORECASE))
             if authors_elem:
-                authors = authors_elem.get_text(strip=True)
+                authors = re.sub(r'^by\s+', '',
+                                 authors_elem.get_text(strip=True),
+                                 flags=re.IGNORECASE)
             else:
                 # Try to find by text pattern (often starts with "by " or contains " and ")
                 text_content = article_container.get_text()

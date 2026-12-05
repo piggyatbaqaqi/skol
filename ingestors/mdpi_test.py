@@ -6,8 +6,8 @@ HTML and records every URL asked for.
 Trello #504: ``_extract_volume_issue_links`` deduplicated volume links
 by comparing each link's raw ``href`` (often relative,
 ``/journal/jof/volume/11``) with the absolute URLs it had stored, so a
-volume linked twice from the index page was fetched twice.  Those tests
-are marked xfail until the fix; the rest pin down today's behaviour.
+volume linked twice from the index page was fetched twice.  The rest
+pin down the ingestor's behaviour.
 
 Run with: python -m pytest ingestors/mdpi_test.py -v
 """
@@ -80,8 +80,6 @@ def serve(monkeypatch: pytest.MonkeyPatch, ingestor: MdpiIngestor,
 
 # --- Trello #504: volume-link dedup ------------------------------------
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='Trello #504: dedup compares href to full URL')
 def test_a_volume_linked_twice_is_fetched_once(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """The sidebar and the page body both link volume 11."""
@@ -93,8 +91,6 @@ def test_a_volume_linked_twice_is_fetched_once(
     assert [i['url'] for i in issues] == [f'{BASE}/2309-608X/11/1']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='Trello #504: dedup compares href to full URL')
 def test_absolute_then_relative_link_is_one_volume(
         monkeypatch: pytest.MonkeyPatch) -> None:
     ing = make_ingestor()
@@ -224,8 +220,6 @@ def test_only_open_access_articles_with_their_metadata() -> None:
     }]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='"by " is stripped only in the text fallback')
 def test_a_leading_by_is_stripped_from_an_authors_element() -> None:
     """The operator's choice (2026-12-04): strip "by " whichever way
     the authors were found."""
