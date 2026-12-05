@@ -213,3 +213,100 @@ findings with counts from the files, not scores.
 
 No Trello cards yet for key extraction, the *Sperrsatz* detector, or
 recovering italics; they wait until the bake-off picks a tool.
+
+## 8. Round-100 scores: born-digital Pensoft articles (2026-12-04)
+
+The first scored round of the bake-off (Trello JnXFTlbK, E6-1a-2).
+
+**The set:** 100 born-digital articles drawn at random (seed `20261204`)
+from 2128 `skol_dev` candidates with a TaxPub XML to score against:
+92 MycoKeys, 7 IMA Fungus and 1 other, 2695 pages
+(`/data/skol/ocr-bakeoff/round100/manifest.json`, `fetch.json`).  Every
+article is a Pensoft one, so these numbers say nothing about scans or
+other publishers (see §7 for scans).
+
+**The runs, all on Modal L40S** (`docs/ocr_bakeoff_modal.md`):
+
+* **Run A**, batch `runs/20261204T213120`: baseline (today's
+  `article.txt`), Docling and olmOCR on all 100 documents.
+* **Granite Docling V2** on the first 25 documents, in two batches:
+  * `runs-granite-pilot/20261204T213056` (documents 1–5);
+  * `runs-granite-6to25/20261204T221142` (documents 6–25, 579 pages,
+    3 h 40 min).
+
+**Method:** each tool's output is scored against the XML by
+`bin/ocr_bakeoff_score.py`, and the documents are pooled by
+`bin/ocr_bakeoff_summary.py`:
+
+* counts are found ÷ total summed over the documents;
+* paragraph-pair order and word precision/recall are means per document;
+* "at block start" counts run-in headings such as "Diagnosis." that
+  begin a paragraph.
+
+### All four tools, on the 25 documents Granite ran
+
+| Measure | baseline | docling | olmocr | granite |
+|---|---|---|---|---|
+| Section headings as headings | 0.00 | 0.94 | 0.00 | 0.96 |
+| Section headings at block start | 0.00 | 0.98 | 0.89 | 0.99 |
+| Treatment headings as headings | 0.00 | 0.01 | 0.00 | 0.01 |
+| Treatment headings at block start | 0.00 | 1.00 | 1.00 | 1.00 |
+| Italics found | 0.00 | 0.00 | 0.06 | 0.02 |
+| Taxon italics found | 0.00 | 0.00 | 0.06 | 0.02 |
+| Paragraphs found | 0.99 | 0.93 | 0.97 | 0.92 |
+| Paragraph pairs in order (mean) | 0.94 | 0.94 | 0.94 | 0.94 |
+| Table cells found | 0.00 | 0.82 | 0.81 | 0.83 |
+| Captions separate | 0.38 | 0.92 | 0.51 | 0.90 |
+| Captions merged | 0.56 | 0.00 | 0.38 | 0.00 |
+| Captions missing | 0.06 | 0.08 | 0.10 | 0.10 |
+| Word precision (mean) | 0.65 | 0.70 | 0.70 | 0.69 |
+| Word recall (mean) | 0.98 | 0.98 | 0.97 | 0.97 |
+| Pages/min (all documents run) | – | 143.8 | 59.5 | 2.8 |
+
+### Baseline, Docling and olmOCR on all 100 documents
+
+| Measure | baseline | docling | olmocr |
+|---|---|---|---|
+| Section headings as headings | 0.00 | 0.97 | 0.00 |
+| Section headings at block start | 0.00 | 0.99 | 0.88 |
+| Treatment headings as headings | 0.00 | 0.01 | 0.00 |
+| Treatment headings at block start | 0.00 | 1.00 | 0.99 |
+| Italics found | 0.00 | 0.00 | 0.04 |
+| Taxon italics found | 0.00 | 0.00 | 0.04 |
+| Paragraphs found | 0.99 | 0.90 | 0.97 |
+| Paragraph pairs in order (mean) | 0.96 | 0.96 | 0.96 |
+| Table cells found | 0.00 | 0.83 | 0.87 |
+| Captions separate | 0.45 | 0.88 | 0.39 |
+| Captions merged | 0.49 | 0.01 | 0.50 |
+| Captions missing | 0.06 | 0.11 | 0.11 |
+| Word precision (mean) | 0.62 | 0.67 | 0.67 |
+| Word recall (mean) | 0.98 | 0.98 | 0.97 |
+| Pages/min (all documents run) | – | 143.8 | 59.5 |
+
+### Reading the numbers
+
+* **Docling recovers the most structure.** It is the only fast tool
+  that marks section headings as headings and keeps figure captions out
+  of the body text.
+* **olmOCR is close on tables and text.** It marks no headings, and it
+  merges about half the captions into paragraphs.
+* **Granite matches Docling within ±0.02 on every measure, at about a
+  fiftieth of the speed.**  The GPU was busy in 64 of 13,169 samples, so
+  the time is not going to GPU work.  The 6–25 run cost roughly $7–8 at
+  an estimated L40S rate (unverified against the Modal bill).
+* **No tool recovers italics:** 0–6 % of taxon italics.  Italics must
+  come from somewhere else, for example the PDF's font information.
+* **No tool marks treatment sections (Diagnosis, Etymology, …) as
+  headings,** although every structured tool starts a block with them.
+  A detector has to promote them.
+* **Paragraph-pair order is the same for every tool, the plain text
+  layer included** (0.956–0.959 over 100).  So the pairs out of order
+  probably reflect where the XML and the printed page disagree, not the
+  tools.  Not checked.
+* **Word precision is low for every tool, about 0.65.**  The truth is
+  the XML's `<body>` only: the title, abstract and references (`<front>`
+  and `<back>`) and the running heads are printed in the PDF but not
+  counted.  So this measures extra text more than OCR errors.
+
+These are measurements, not a decision: choosing the tool is the
+operator's (Trello JnXFTlbK).
