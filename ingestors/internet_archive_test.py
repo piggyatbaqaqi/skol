@@ -472,3 +472,83 @@ class TestForce:
         ingest_item(item, db)
         assert item.downloaded == []
         assert (doc_id, 'article.pdf') not in db.attachments
+
+
+# ---------------------------------------------------------------------
+# Cryptogamie from the Internet Archive (operator, 2026-12-06)
+# ---------------------------------------------------------------------
+
+class TestQuery:
+    """The Muséum national d'Histoire naturelle's issues of Cryptogamie
+    Mycologie and Revue de mycologie are in no collection of their own;
+    a source names them with an Internet Archive search query instead."""
+
+    def search(self, **kwargs: Any) -> str:
+        ingestor = InternetArchiveIngestor(
+            db=FakeDb(), user_agent='test', robot_parser=MagicMock(),
+            verbosity=0, **kwargs)
+        with patch('ingestors.internet_archive.ia.search_items',
+                   return_value=iter([])) as search:
+            ingestor.ingest()
+        query: str = search.call_args.args[0]
+        return query
+
+    @pytest.mark.xfail(strict=True, raises=ValueError,
+                       reason='no query option yet: a collection is '
+                              'required')
+    def test_a_query_alone(self) -> None:
+        assert self.search(query='creator:"X" AND title:"Y"') == (
+            'creator:"X" AND title:"Y"')
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason='no query option yet: it is ignored')
+    def test_a_query_narrows_a_collection(self) -> None:
+        assert self.search(collection='biodiversity',
+                           query='title:"Y"') == (
+            'collection:biodiversity AND (title:"Y")')
+
+    def test_a_collection_alone_is_unchanged(self) -> None:
+        assert self.search(collection='pub_sydowia') == (
+            'collection:pub_sydowia')
+
+
+MNHN = {'title': 'Cryptogamie. Mycologie',
+        'date': '1980-01-01T00:00:00Z',
+        'contributor': "Muséum national d'Histoire naturelle"}
+
+
+class TestMnhnVolume:
+    """The MNHN uploads carry the first year of the run as every issue's
+    ``date`` (1980 for all 74 Cryptogamie issues, 1936 for all 155 Revue
+    de mycologie issues, 2026-12-06).  The issue's own year, volume and
+    number are in ``volume``: ``t.14 : no.2 (1993)``."""
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason='volume strings not parsed yet')
+    @pytest.mark.parametrize('volume, expected', [
+        ('t.14 : no.2 (1993)', ('14', '2', '1993')),
+        ('t.12:no.3 (1947)', ('12', '3', '1947')),
+        ('t.5 : no.1-2 (1984)', ('5', '1-2', '1984')),
+    ])
+    def test_volume_number_and_year_come_from_the_volume(
+            self, volume: str, expected: Tuple[str, str, str]) -> None:
+        _db, doc = ingest_item(FakeItem({PDF: PDF_BYTES, DJVU: DJVU_BYTES},
+                                        {**MNHN, 'volume': volume}))
+        assert doc is not None
+        assert (doc.get('volume'), doc.get('number'),
+                doc.get('year')) == expected
+
+    def test_the_placeholder_date_is_not_written(self) -> None:
+        """True today only because ``_parse_date`` does not read the
+        ISO timestamp; it must stay true if it learns to."""
+        _db, doc = ingest_item(FakeItem({PDF: PDF_BYTES, DJVU: DJVU_BYTES},
+                                        {**MNHN,
+                                         'volume': 't.14 : no.2 (1993)'}))
+        assert doc is not None
+        assert 'publication_date' not in doc
+
+    def test_an_unrecognised_volume_is_kept_as_it_is(self) -> None:
+        _db, doc = ingest_item(FakeItem({PDF: PDF_BYTES, DJVU: DJVU_BYTES},
+                                        {**MNHN, 'volume': 'Suppl. 3'}))
+        assert doc is not None
+        assert doc['volume'] == 'Suppl. 3'

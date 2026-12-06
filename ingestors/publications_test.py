@@ -547,3 +547,43 @@ class TestEveryJournalHasAddress(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestCryptogamieFromInternetArchive(unittest.TestCase):
+    """The operator chose the MNHN whole-issue uploads on the Internet
+    Archive (2026-12-06): mycology only for now, Cryptogamie Mycologie
+    and its predecessor Revue de mycologie, one source each so each
+    issue gets its own journal."""
+
+    CREATOR = 'creator:"Laboratoire de cryptogamie, Paris Auteur"'
+
+    @unittest.expectedFailure  # sources not added yet
+    def test_cryptogamie_mycologie_ia(self):
+        config = PublicationRegistry.get('cryptogamie-mycologie-ia')
+        self.assertIsNotNone(config)
+        self.assertEqual(config['ingestor_class'], 'InternetArchiveIngestor')
+        self.assertEqual(config['journal'], 'cryptogamie-mycologie')
+        self.assertEqual(config['source'], 'internet-archive')
+        self.assertEqual(
+            config['query'],
+            f'{self.CREATOR} AND title:"Cryptogamie. Mycologie"')
+        self.assertNotIn('collection', config)
+
+    @unittest.expectedFailure  # sources not added yet
+    def test_revue_de_mycologie_ia(self):
+        config = PublicationRegistry.get('revue-de-mycologie-ia')
+        self.assertIsNotNone(config)
+        self.assertEqual(config['ingestor_class'], 'InternetArchiveIngestor')
+        self.assertEqual(config['journal'], 'revue-de-mycologie')
+        self.assertEqual(config['source'], 'internet-archive')
+        self.assertEqual(config['query'],
+                         f'{self.CREATOR} AND title:"Revue de mycologie"')
+
+    @unittest.expectedFailure  # sources not added yet
+    def test_revue_de_mycologie_journal(self):
+        entry = PublicationRegistry.get_journal('revue-de-mycologie')
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry['name'], 'Revue de Mycologie')
+        self.assertEqual(
+            PublicationRegistry.get_journal('Revue de mycologie')['name'],
+            'Revue de Mycologie')
