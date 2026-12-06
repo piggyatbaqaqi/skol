@@ -202,6 +202,29 @@ def test_low_resolution_is_measured() -> None:
         pytest.approx(40, abs=1))
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason='the first page-sized image is measured, not '
+                          'the sharpest')
+def test_a_layered_page_is_measured_by_its_sharpest_layer() -> None:
+    """Internet Archive's PDFs (archive-pdf-tools) store a page as a
+    low-resolution background plus a full-resolution layer, both the
+    size of the page: Cryptogamie Mycologie 6(4), 2026-12-06, has
+    291 px and 874 px layers on one page, 49 and 146 DPI.  The scan's
+    resolution is the sharper layer's."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    for width_px in (WIDTH_40_DPI, WIDTH_150_DPI):
+        pix = pymupdf.Pixmap(
+            pymupdf.csGRAY,
+            pymupdf.IRect(0, 0, width_px, round(width_px * 792 / 612)),
+            False)
+        pix.clear_with(200)
+        page.insert_image(page.rect, pixmap=pix)
+    check = check_scan(doc.tobytes(), 1, 1)
+    assert check.is_scan
+    assert check.dpi == pytest.approx(150, abs=1)
+
+
 def test_the_lowest_page_resolution_counts() -> None:
     doc = pymupdf.open(stream=scan_pdf(2), filetype='pdf')
     doc.insert_pdf(pymupdf.open(stream=scan_pdf(2, WIDTH_40_DPI),
