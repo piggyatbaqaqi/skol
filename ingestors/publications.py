@@ -296,7 +296,8 @@ class PublicationRegistry:
             # Salem District.
             'name':      'Phaeocollybia of Pacific Northwest North America',
             'address':   'https://www.biodiversitylibrary.org/bibliography/121387',
-            'publisher': 'U.S. Department of the Interior, Bureau of Land Management, Salem District',
+            'publisher': ('U.S. Department of the Interior, Bureau of Land '
+                          'Management, Salem District'),
             'isbn':      '9780979131011',
             'doi':       '10.5962/bhl.title.121387',
         },
@@ -340,7 +341,9 @@ class PublicationRegistry:
         'mycotaxon': {
             'name':         'Mycotaxon',
             'address':      'https://www.mycotaxon.com/',
-            'publisher':    'Mycotaxon, Ltd.',  # Crossref reports BHL (deposit agent); real publisher is Mycotaxon, Ltd.
+            # Crossref reports BHL (deposit agent); the real publisher
+            # is Mycotaxon, Ltd.
+            'publisher':    'Mycotaxon, Ltd.',
             'issn':         '0093-4666',
             'eissn':        '2154-8889',
             'ingenta_path': 'mtax/mt',
@@ -422,7 +425,8 @@ class PublicationRegistry:
         },
         'proceedings-of-the-california-academy-of-sciences': {
             'name':      'Proceedings of the California Academy of Sciences',
-            'address':   'https://www.calacademy.org/scientific-publications/proceedings-of-the-california-academy-of-sciences',
+            'address':   ('https://www.calacademy.org/scientific-publications/'
+                          'proceedings-of-the-california-academy-of-sciences'),
             'publisher': 'California Academy of Sciences',
             'aliases':   ['Proc. Calif. Acad. Sci., ser 3'],
         },
