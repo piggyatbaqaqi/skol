@@ -202,9 +202,6 @@ def test_low_resolution_is_measured() -> None:
         pytest.approx(40, abs=1))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='the first page-sized image is measured, not '
-                          'the sharpest')
 def test_a_layered_page_is_measured_by_its_sharpest_layer() -> None:
     """Internet Archive's PDFs (archive-pdf-tools) store a page as a
     low-resolution background plus a full-resolution layer, both the

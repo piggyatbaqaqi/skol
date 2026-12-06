@@ -215,22 +215,23 @@ def check_scan(pdf: bytes, first: int, size: int) -> ScanCheck:
         for index in range(first - 1, first - 1 + size):
             page = doc[index]
             page_area = page.rect.width * page.rect.height
-            best: Optional[Dict[str, Any]] = None
-            best_area = 0.0
+            # Page-sized images; Internet Archive PDFs layer a
+            # low-resolution background under a full-resolution one, so
+            # the page's resolution is its sharpest layer's.
+            layers: List[float] = []
             for info in page.get_image_info():
                 rect = pymupdf.Rect(info['bbox'])
-                if rect.width * rect.height > best_area:
-                    best, best_area = info, rect.width * rect.height
-            if best is None or not page_area or (
-                    best_area / page_area < SCAN_COVERAGE):
-                continue
-            image_pages += 1
-            rect = pymupdf.Rect(best['bbox'])
-            # Measure along the image's longer side, so a rotated page
-            # still compares pixels with the matching length.
-            pixels = max(best['width'], best['height'])
-            inches = max(rect.width, rect.height) / 72
-            dpis.append(pixels / inches)
+                if not page_area or (rect.width * rect.height / page_area
+                                     < SCAN_COVERAGE):
+                    continue
+                # Measure along the longer side, so a rotated page still
+                # compares pixels with the matching length.
+                pixels = max(info['width'], info['height'])
+                inches = max(rect.width, rect.height) / 72
+                layers.append(pixels / inches)
+            if layers:
+                image_pages += 1
+                dpis.append(max(layers))
     return ScanCheck(size, image_pages, min(dpis) if dpis else None)
 
 
