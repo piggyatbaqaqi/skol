@@ -202,8 +202,9 @@ findings with counts from the files, not scores.
   `T h i s`.  Sydowia has 67 runs of four or more spaced letters, for
   example `E r y s i p h e h e r a c l e i DC.` and
   `A s c o s p o r e n, 4—6/Kleist.:`.  The operator's choice is to
-  detect it and encode it as **bold**, the English convention for that
-  emphasis.  A detector has to rebuild word boundaries as well: OCR
+  detect it and encode it as *italics*, the modern academic convention
+  for that emphasis (2026-12-06; the 2026-12-03 choice was bold, which
+  suits text scanned for keywords, not read).  A detector has to rebuild word boundaries as well: OCR
   keeps the gap between letters but not the wider gap between words, so
   *Erysiphe heraclei* comes out as one run.  A name lexicon (gnparser,
   gnfinder) can split such runs; a plain dictionary will not know the

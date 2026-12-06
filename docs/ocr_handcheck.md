@@ -1,0 +1,226 @@
+# OCR hand check on scans: transcription conventions and rubric
+
+Part of the OCR bake-off (Trello JnXFTlbK, E6-1a-2; this document is
+E6-1a-2h1).  The hand check measures how well each OCR tool reads
+**scanned** pages, where there is no TaxPub XML to score against.
+
+## The set
+
+`bin/ocr_bakeoff_scans.py` draws it (operator decisions, 2026-12-06):
+
+* 30 scans: 5 from each of six groups (The Journal of Mycology,
+  Persoonia vols 1–19, Cryptogamie Mycologie before 1995, Sydowia,
+  Mycotaxon, and old mykoweb bulletins);
+* 4 consecutive pages per scan, around text the v4 model labelled
+  Nomenclature or Description;
+* every page a page-sized image of at least 140 DPI.
+
+The set lives in `/data/skol/ocr-bakeoff/scans30/`, outside git:
+
+| Path | What |
+|---|---|
+| `manifest.json` | the bake-off manifest, with `group`, `dpi`, `source_pages` |
+| `scans.json` | the draw: seed, candidates per group, every skip and its reason |
+| `pdfs/<stem>.pdf` | the 4-page excerpt the tools read |
+| `baseline/<stem>.txt` | today's `article.txt` for those pages |
+| `pages/<stem>/page-NNN.png` | each page at 200 DPI, NNN the page in the original PDF |
+| `refs/<stem>.md` | the reference transcription (below), as corrected |
+| `refs/<stem>.claude.md` | Claude's transcription as written, frozen; the spot-check counts are measured against it |
+| `grades/<stem>.json` | spot-check results and structure grades (below) |
+
+## Who does what
+
+1. **Claude transcribes** every page into `refs/<stem>.md`, following
+   the conventions below, and the review tool freezes a copy as
+   `refs/<stem>.claude.md`.
+2. **The operator corrects the transcription** of one document per
+   group, six documents in all, editing `refs/<stem>.md` in place.  The
+   review tool counts the corrections; nobody counts by hand.
+3. **Claude grades structure** for every tool, page by page, into
+   `grades/<stem>.json`.  The operator checks the grades of the same
+   six documents.
+4. **`bin/ocr_bakeoff_handcheck.py`** (E6-1a-2h3) scores every tool
+   against the corrected references and reads the grades.
+
+## Transcription conventions
+
+The reference records **what is printed**, not what the author meant.
+Keep the original spelling, misprints, capitalisation and punctuation.
+Don't correct the text or modernise it.
+
+### Pages and lines
+
+* Each page starts with a comment line naming its page in the original
+  PDF:
+
+  ```
+  <!-- page 7 -->
+  ```
+
+* **One printed line per text line.**  The scorer counts dropped and
+  invented lines, and the review page compares line by line.
+* **Hyphens at line ends stay as printed** (`Pleo-` / `spora`).  The
+  scorer joins hyphenated line ends the same way in the reference and
+  in each tool's output.
+* A blank line separates paragraphs and other blocks.
+* **Two or more columns:** transcribe the left column top to bottom,
+  then the right.  The same applies to a page laid out in blocks: follow
+  the order a reader would.
+
+### Characters
+
+* **Diacritics exactly as printed:** é, ü, ø, ç, ñ.
+* **Special characters as Unicode,** never as look-alikes:
+  µ (not u), × (not x), ± ° ½ ¼ ♂ ♀ † ‰ – —.
+* **æ and œ stay as letters** (`Agaricaceæ`).  Typographic ligatures
+  (fi, fl, ff, ffi) become plain letters.
+* **Long s (ſ) is written as s.**
+* **Capitals and small capitals** are written as capitals
+  (`KRIEGLSTEINER`).
+* **Text that can't be read:** `[?]` for each illegible word, and
+  `[?word]` for a reading that is uncertain.
+
+### Emphasis
+
+* *Italics:* `*Inocybe borealis*`.
+* **Bold:** `**Bold**`.
+* **Letter-spaced emphasis (*Sperrsatz*)** is written as *italics*,
+  with the letters closed up into words (`*Erysiphe heraclei* DC.` for
+  `E r y s i p h e  h e r a c l e i DC.`).  Italics are how modern
+  academic text renders that emphasis; bold is for text scanned for
+  keywords or warnings, which this is not (operator, 2026-12-06,
+  replacing the 2026-12-03 choice of bold).  So a reference does not
+  tell Sperrsatz from italic type; the review page shows the page
+  image when that matters.
+
+### Blocks
+
+* **Display headings:** a section title set on its own line (centred,
+  larger, bold or capitals) is a Markdown heading, `# Title`.  Use
+  `##` only where the page plainly prints two levels.
+* **Run-in headings stay inline,** without markup, as printed
+  (`Diagnosis. Pileus 2–4 cm …`).
+* **Tables** are Markdown pipe tables, one printed row per line, cells
+  as printed.  Ruled lines are not transcribed.
+* **Keys:** each lead on its own line, as printed: the couplet number,
+  the text, and the destination (a number or a name).  Dot leaders
+  become a single space.
+* **Line prefixes** mark text that isn't body text.  The scorer uses
+  them to keep this text apart from the body:
+
+  | Prefix | For |
+  |---|---|
+  | `{{head}} ` | running head |
+  | `{{folio}} ` | page number |
+  | `{{foot}} ` | running foot (journal line, printer's signature) |
+  | `{{note}} ` | footnote (first line; continuation lines get it too) |
+  | `{{caption}} ` | figure or plate caption (each line) |
+  | `{{extra}} ` | printed or stamped text that isn't part of the work: library stamps, handwriting, a scanner's target strip |
+
+  The scorer ignores `{{extra}}` lines in both directions: reading
+  them is no error, and neither is missing them.
+* **Figures and plates:** the picture itself and any labels inside it
+  are not transcribed.  Its caption is.
+* **A page with no text** (a plate with no caption) holds only its page
+  comment.
+
+## Spot-check rubric (operator)
+
+**Which documents:** one per group, chosen at random by the review
+index (E6-1a-2h2), six documents and 24 pages in all.
+
+**The operator's step: correct the transcription.**  Go through each
+page of `refs/<stem>.md` line by line against the page image, and edit
+the file:
+
+* fix a wrong line: any wrong character, wrong markup (emphasis,
+  heading, prefix) or wrong order;
+* add a missing line where it belongs;
+* delete an invented line.
+
+Nothing else to record.  The review tool (E6-1a-2h2) compares
+`refs/<stem>.md` with the frozen `refs/<stem>.claude.md` and writes the
+`spotcheck` section of `grades/<stem>.json` (format below): the lines
+Claude wrote, and how many were changed, added and deleted.  The
+comparison is also the record of exactly what was corrected.
+
+**Accepting the references:** the corrections (changed + added +
+deleted lines) as a share of the lines Claude wrote, over all six
+documents, decide (operator, 2026-12-06):
+
+* **At most 1 %:** accept every reference.
+* **More than 1 %, up to 3 %:** Claude re-checks every reference in the
+  groups where errors were found, and the operator corrects one more
+  document from each of those groups.
+* **More than 3 %:** Claude transcribes those groups again, and the
+  spot-check repeats for them.
+
+A reference is only useful if it is much better than the tools it
+judges.  On the 2026-11-30 smoke scan, the best image-reading tool
+(olmOCR) read *foetens* correctly 15 times where the old text layer had
+22, so the tools' errors are far above 1 % of lines.
+
+## Structure rubric
+
+Each tool gets a grade for each page and item: **2**, **1**, **0**, or
+**n/a** when the page has no such thing.  Claude grades every page; the
+operator checks the grades of the six spot-checked documents.
+
+| Item | 2 | 1 | 0 |
+|---|---|---|---|
+| **headings** | every display heading marked as a heading, and nothing else | some marked, or body lines marked as headings | none marked, or headings run into the body text |
+| **apparatus**: running heads, folios, footnotes | kept out of the body, or on lines of their own at the page's start or end | on their own lines, but in the middle of the body | run into a body sentence |
+| **captions** | each caption a block of its own | present, but merged with another caption or split apart | run into a body paragraph, or missing |
+| **tables** | rows and columns kept, cells right | cells in reading order without structure, or structure with misplaced cells | cells missing or scrambled |
+| **keys** | each lead on its own line, with its number and destination | leads present, but run together or missing destinations | scrambled or missing |
+| **emphasis**: italics and Sperrsatz | most of it marked | some of it marked | none marked |
+| **spaced words**: Sperrsatz | letter-spaced words rebuilt as words | some rebuilt | left as spaced letters, or run together with their neighbours |
+| **reading order** | as printed, columns included | one block out of place | columns interleaved line by line, or several blocks out of place |
+
+## `grades/<stem>.json`
+
+```json
+{
+ "stem": "scan_sydowia_v22_1968_2648489c",
+ "spotcheck": {
+  "checker": "operator",
+  "lines": 212,
+  "changed": 2,
+  "added": 0,
+  "deleted": 1
+ },
+ "structure": {
+  "grader": "claude",
+  "tools": {
+   "docling": {
+    "7": {"headings": 2, "apparatus": 1, "captions": "n/a",
+          "tables": "n/a", "keys": "n/a", "emphasis": 0,
+          "spaced_words": 0, "reading_order": 2}
+   }
+  }
+ }
+}
+```
+
+`spotcheck` is present only for the six checked documents, and the
+review tool writes it; don't edit it by hand.  The structure grades are keyed by tool, then by page in the original PDF,
+then by item.  The operator's corrections replace Claude's grades in
+place; the file keeps no history, and git doesn't track it.
+
+## Automatic measures
+
+`bin/ocr_bakeoff_handcheck.py` (E6-1a-2h3) compares each tool's text
+with the references.  Before comparing, it removes the markup, closes
+up hyphenated line ends and sets the prefixed lines aside.  It
+measures:
+
+* character and word error rates of the body text;
+* Latin names read exactly: the names come from the references via
+  local gnfinder;
+* special characters kept (µ × ± ° and diacritics);
+* lines dropped, and lines invented (text that matches no reference
+  line: the fluent substitutions vision models make);
+* the structure grades above, averaged per item.
+
+Results are reported per group and pooled, so a tool that fails on one
+era or language shows up.
