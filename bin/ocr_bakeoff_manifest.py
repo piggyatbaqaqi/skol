@@ -44,6 +44,11 @@ class Entry:
     source_pages: Optional[Tuple[int, int]] = None
 
 
+def _pages(value: Optional[List[int]]) -> Optional[Tuple[int, int]]:
+    """``[first, last]`` as a tuple."""
+    return None if value is None else (int(value[0]), int(value[1]))
+
+
 def load_manifest(path: Path) -> List[Entry]:
     """Read a manifest.
 
@@ -74,5 +79,6 @@ def load_manifest(path: Path) -> List[Entry]:
         entries.append(Entry(stem, pdf, resolve(doc.get('xml')),
                              resolve(doc.get('text')),
                              bool(doc.get('scan', False)),
-                             doc.get('doc_id')))
+                             doc.get('doc_id'), doc.get('group'),
+                             doc.get('dpi'), _pages(doc.get('source_pages'))))
     return entries

@@ -39,8 +39,6 @@ class TestLoadManifest:
                                  'scan': True}])
         assert load_manifest(path)[0].scan is True
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason='scan-set fields not read yet')
     def test_scan_set_fields(self, tmp_path: Path) -> None:
         """Written by ocr_bakeoff_scans.py (2026-12-06)."""
         path = write(tmp_path, [{'stem': 's', 'pdf': 's.pdf', 'scan': True,

@@ -25,8 +25,6 @@ from ocr_bakeoff_scans import (  # noqa: E402
     check_scan, choose_window, draw_order, excerpt_pdf, group_of, main,
     render_pages, select, split_pages, taxonomic_pages)
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 WIDTH_150_DPI = 1275   # 8.5 in x 150
 WIDTH_40_DPI = 340     # 8.5 in x 40
 
@@ -222,8 +220,9 @@ def test_render_pages(tmp_path: Path) -> None:
     paths = render_pages(excerpt_pdf(scan_pdf(10), 3, 4), tmp_path, 3)
     assert [p.name for p in paths] == [
         'page-003.png', 'page-004.png', 'page-005.png', 'page-006.png']
-    with pymupdf.open(paths[0]) as image:
-        assert image[0].rect.width == pytest.approx(8.5 * 200, abs=2)
+    # Pixels, not the PNG opened as a document (which reports points).
+    assert pymupdf.Pixmap(str(paths[0])).width == pytest.approx(
+        8.5 * 200, abs=2)
 
 
 # --- select and main ----------------------------------------------------
