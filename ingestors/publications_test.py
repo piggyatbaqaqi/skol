@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ingestors.publications import (  # type: ignore[import]
+from ingestors.publications import (  # type: ignore[import]  # noqa: E402
     PublicationRegistry,
 )
 
@@ -488,11 +488,14 @@ class TestPreviouslyOrphanJournalsResolved(unittest.TestCase):
         'Pap. Mich. Acad. Sci.':             'Papers of the Michigan Academy of Science',
         'Lloydia':                           'Lloydia',
         'Bull. Buffalo Soc. Nat. Sci.':      'Bulletin of the Buffalo Society of Natural Sciences',
-        'Contr. Univ. Mich. Herb.':          'Contributions from the University of Michigan Herbarium',
-        'Journal of the Elisha Mitchell Scientific Society': 'Journal of the Elisha Mitchell Scientific Society',
+        'Contr. Univ. Mich. Herb.':
+            'Contributions from the University of Michigan Herbarium',
+        'Journal of the Elisha Mitchell Scientific Society':
+            'Journal of the Elisha Mitchell Scientific Society',
         'Bulletin of the Lloyd Library':     'Bulletin of the Lloyd Library',
         'N. Amer. Fl. Ser. II':              'North American Flora',
-        'Universtiy of California Publications in Botany':  # typo in data
+        # typo in data
+        'Universtiy of California Publications in Botany':
             'University of California Publications in Botany',
     }
 
