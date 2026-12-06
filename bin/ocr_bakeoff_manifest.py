@@ -14,15 +14,18 @@ A manifest is a JSON file listing the documents of one bake-off run::
 
 ``pdf`` is required; ``xml`` (TaxPub ground truth), ``text`` (today's
 ``article.txt``, the baseline) and ``doc_id`` are optional, and ``scan``
-defaults to false.  Relative paths are relative to the manifest's
-directory.  Standard library only: the Docling and olmOCR conda envs
+defaults to false.  A scan drawn by ``ocr_bakeoff_scans.py`` also has
+``group``, ``dpi`` (the lowest page resolution) and ``source_pages``
+([first, last] page of the original PDF that the excerpt holds).
+Relative paths are relative to the manifest's directory.  Standard
+library only: the Docling and olmOCR conda envs
 import it too.
 """
 
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 VERSION = 1
 
@@ -36,6 +39,9 @@ class Entry:
     text: Optional[Path] = None
     scan: bool = False
     doc_id: Optional[str] = None
+    group: Optional[str] = None
+    dpi: Optional[float] = None
+    source_pages: Optional[Tuple[int, int]] = None
 
 
 def load_manifest(path: Path) -> List[Entry]:
