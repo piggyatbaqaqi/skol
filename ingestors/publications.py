@@ -426,6 +426,17 @@ class PublicationRegistry:
             'publisher': 'California Academy of Sciences',
             'aliases':   ['Proc. Calif. Acad. Sci., ser 3'],
         },
+        'revue-de-mycologie': {
+            # Predecessor of Cryptogamie, Mycologie.  ISSN from
+            # Wikispecies (operator, 2026-12-06).
+            'name':      'Revue de Mycologie',
+            'address':   'https://archive.org/search?query=creator%3A%22'
+                         'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
+            'publisher': "Laboratoire de Cryptogamie, Muséum national "
+                         "d'Histoire naturelle, Paris",
+            'issn':      '0484-8578',
+            'aliases':   ['Revue de mycologie'],
+        },
         'studies-in-mycology': {
             'name':         'Studies in Mycology',
             'address':      'https://www.studiesinmycology.org/',
@@ -1090,6 +1101,39 @@ class PublicationRegistry:
             'collection': 'jstor_jmycology',
             'download_xml': True,
             'issn': '1052-0368',
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
+        },
+        # The Muséum national d'Histoire naturelle's whole-issue
+        # uploads: no collection of their own, so a search query
+        # (operator, 2026-12-06).
+        'cryptogamie-mycologie-ia': {
+            'name': 'Cryptogamie, Mycologie (Internet Archive)',
+            'journal': 'cryptogamie-mycologie',
+            'address': 'https://archive.org/search?query=creator%3A%22'
+                       'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
+            'source': 'internet-archive',
+            'ingestor_class': 'InternetArchiveIngestor',
+            'mode': 'web',
+            'query': ('creator:"Laboratoire de cryptogamie, Paris Auteur"'
+                      ' AND title:"Cryptogamie. Mycologie"'),
+            'download_xml': True,
+            'issn': '0181-1584',
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
+        },
+        'revue-de-mycologie-ia': {
+            'name': 'Revue de Mycologie (Internet Archive)',
+            'journal': 'revue-de-mycologie',
+            'address': 'https://archive.org/search?query=creator%3A%22'
+                       'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
+            'source': 'internet-archive',
+            'ingestor_class': 'InternetArchiveIngestor',
+            'mode': 'web',
+            'query': ('creator:"Laboratoire de cryptogamie, Paris Auteur"'
+                      ' AND title:"Revue de mycologie"'),
+            'download_xml': True,
+            'issn': '0484-8578',
             'rate_limit_min_ms': 2000,
             'rate_limit_max_ms': 5000,
         },

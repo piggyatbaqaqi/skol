@@ -557,7 +557,6 @@ class TestCryptogamieFromInternetArchive(unittest.TestCase):
 
     CREATOR = 'creator:"Laboratoire de cryptogamie, Paris Auteur"'
 
-    @unittest.expectedFailure  # sources not added yet
     def test_cryptogamie_mycologie_ia(self):
         config = PublicationRegistry.get('cryptogamie-mycologie-ia')
         self.assertIsNotNone(config)
@@ -569,7 +568,6 @@ class TestCryptogamieFromInternetArchive(unittest.TestCase):
             f'{self.CREATOR} AND title:"Cryptogamie. Mycologie"')
         self.assertNotIn('collection', config)
 
-    @unittest.expectedFailure  # sources not added yet
     def test_revue_de_mycologie_ia(self):
         config = PublicationRegistry.get('revue-de-mycologie-ia')
         self.assertIsNotNone(config)
@@ -579,7 +577,6 @@ class TestCryptogamieFromInternetArchive(unittest.TestCase):
         self.assertEqual(config['query'],
                          f'{self.CREATOR} AND title:"Revue de mycologie"')
 
-    @unittest.expectedFailure  # sources not added yet
     def test_revue_de_mycologie_journal(self):
         entry = PublicationRegistry.get_journal('revue-de-mycologie')
         self.assertIsNotNone(entry)

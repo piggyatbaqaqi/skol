@@ -493,15 +493,10 @@ class TestQuery:
         query: str = search.call_args.args[0]
         return query
 
-    @pytest.mark.xfail(strict=True, raises=ValueError,
-                       reason='no query option yet: a collection is '
-                              'required')
     def test_a_query_alone(self) -> None:
         assert self.search(query='creator:"X" AND title:"Y"') == (
             'creator:"X" AND title:"Y"')
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason='no query option yet: it is ignored')
     def test_a_query_narrows_a_collection(self) -> None:
         assert self.search(collection='biodiversity',
                            query='title:"Y"') == (
@@ -523,8 +518,6 @@ class TestMnhnVolume:
     de mycologie issues, 2026-12-06).  The issue's own year, volume and
     number are in ``volume``: ``t.14 : no.2 (1993)``."""
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason='volume strings not parsed yet')
     @pytest.mark.parametrize('volume, expected', [
         ('t.14 : no.2 (1993)', ('14', '2', '1993')),
         ('t.12:no.3 (1947)', ('12', '3', '1947')),

@@ -6,7 +6,8 @@ Operator decisions, 2026-12-06:
 
 * **30 scans, 5 from each of six groups** (``GROUPS``): The Journal of
   Mycology (1885–1908), Persoonia vols 1–19 (Naturalis), Cryptogamie
-  Mycologie before 1995 (French), Sydowia (German/Latin), Mycotaxon
+  Mycologie before 1995 and its predecessor Revue de Mycologie
+  (French), Sydowia (German/Latin), Mycotaxon
   (mykoweb, Ingenta), and the old bulletins and monographs on mykoweb.
 * **4 consecutive pages per scan**, starting at a seeded random page
   whose window holds text the v4 model labelled Nomenclature or
@@ -118,7 +119,8 @@ def group_of(row: Dict[str, Any]) -> Optional[str]:
         if volume is not None and volume <= PERSOONIA_LAST_SCANNED_VOLUME:
             return 'persoonia'
         return None
-    if (journal in ('Cryptogamie, Mycologie', 'Cryptogamie Mycologie')
+    if (journal in ('Cryptogamie, Mycologie', 'Cryptogamie Mycologie',
+                    'Revue de Mycologie')
             and year is not None and year < PRINT_ERA_END):
         return 'cryptogamie'
     if journal == 'Sydowia':

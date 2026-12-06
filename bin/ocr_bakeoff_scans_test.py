@@ -92,10 +92,7 @@ def ann_for(pages: int, taxonomic: List[int]) -> str:
     ({'journal': 'Cryptogamie, Mycologie', 'year': 1995}, None),
     ({'journal': 'Cryptogamie Mycologie', 'year': 1999}, None),
     # Its predecessor, ingested from the Internet Archive (2026-12-06).
-    pytest.param({'journal': 'Revue de Mycologie', 'year': 1958},
-                 'cryptogamie', marks=pytest.mark.xfail(
-                     strict=True, raises=AssertionError,
-                     reason='Revue de Mycologie not grouped yet')),
+    ({'journal': 'Revue de Mycologie', 'year': 1958}, 'cryptogamie'),
     ({'journal': 'Sydowia', 'year': 1950}, 'sydowia'),
     ({'meta': {'source': 'mykoweb', 'journal': 'Sydowia'}}, 'sydowia'),
     ({'meta': {'source': 'mykoweb'}, 'journal': 'Mycotaxon'}, 'mycotaxon'),

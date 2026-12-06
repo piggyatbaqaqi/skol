@@ -6,6 +6,7 @@ and ingesting journal articles from Internet Archive collections using
 the internetarchive library.
 """
 
+import re
 import tempfile
 from io import BytesIO
 from pathlib import Path
@@ -29,6 +30,11 @@ from .timestamps import set_timestamps
 SOURCE = 'internet-archive'
 ARTICLE_PDF = 'article.pdf'
 ARTICLE_XML = 'article.xml'
+
+
+# 't.14 : no.2 (1993)': volume, number (or range) and year.
+MNHN_VOLUME = re.compile(
+    r'^\s*t\.\s*(\d+)\s*:\s*no\.\s*(\d+(?:-\d+)?)\s*\((\d{4})\)\s*$')
 
 
 class InternetArchiveIngestor(Ingestor):
@@ -70,6 +76,7 @@ class InternetArchiveIngestor(Ingestor):
     def __init__(
         self,
         collection: Optional[str] = None,
+        query: Optional[str] = None,
         limit: Optional[int] = None,
         download_xml: bool = True,
         journal: Optional[str] = None,
@@ -81,6 +88,9 @@ class InternetArchiveIngestor(Ingestor):
 
         Args:
             collection: Internet Archive collection identifier (e.g., 'pub_sydowia')
+            query: Internet Archive search query naming the items, for
+                uploads in no collection of their own; with
+                ``collection`` it narrows the collection
             limit: Maximum number of items to download (None = all);
                 bin/ingest.py passes --limit under this name
             download_xml: Whether to download XML files in addition to PDFs
@@ -95,6 +105,7 @@ class InternetArchiveIngestor(Ingestor):
         """
         super().__init__(**kwargs)
         self.collection = collection
+        self.query = query
         self.limit = limit
         self.download_xml = download_xml
         self.force = force
@@ -112,14 +123,11 @@ class InternetArchiveIngestor(Ingestor):
         Searches the Internet Archive collection and downloads all items,
         including PDFs and optionally XML files.
         """
-        if not self.collection:
-            raise ValueError("Collection identifier must be provided")
+        search_query = self.search_query()
 
         if self.verbosity >= 1:
-            print(f"Downloading from Internet Archive collection: {self.collection}")
+            print(f"Downloading from Internet Archive: {search_query}")
 
-        # Search for all items in the collection
-        search_query = f'collection:{self.collection}'
         search_results = ia.search_items(search_query)
 
         if self.verbosity >= 2:
@@ -155,6 +163,20 @@ class InternetArchiveIngestor(Ingestor):
             print(f"\n{'=' * 60}")
             print(f"Ingestion complete: {item_count} items processed")
             print(f"{'=' * 60}")
+
+    def search_query(self) -> str:
+        """The Internet Archive search naming the items to ingest.
+
+        Raises:
+            ValueError: neither a collection nor a query was given.
+        """
+        if self.collection and self.query:
+            return f'collection:{self.collection} AND ({self.query})'
+        if self.collection:
+            return f'collection:{self.collection}'
+        if self.query:
+            return self.query
+        raise ValueError("A collection or a search query must be provided")
 
     def _ingest_item(self, identifier: str) -> None:
         """
@@ -219,9 +241,18 @@ class InternetArchiveIngestor(Ingestor):
         if metadata.get('issue'):
             doc_metadata['number'] = str(metadata['issue'])
 
+        # MNHN uploads give every issue the run's first year as its
+        # date; the issue's own volume, number and year are in
+        # ``volume``, e.g. 't.14 : no.2 (1993)'.
+        mnhn = MNHN_VOLUME.match(str(metadata.get('volume') or ''))
+        if mnhn:
+            doc_metadata['volume'] = mnhn.group(1)
+            doc_metadata['number'] = mnhn.group(2)
+            doc_metadata['year'] = mnhn.group(3)
+
         # Parse and add date
         date_str = metadata.get('date')
-        if date_str:
+        if date_str and not mnhn:
             pub_date = self._parse_date(date_str)
             if pub_date:
                 doc_metadata['publication_date'] = pub_date
