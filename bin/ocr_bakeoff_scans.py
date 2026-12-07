@@ -11,7 +11,12 @@ Operator decisions, 2026-12-06:
   (mykoweb, Ingenta), and the old bulletins and monographs on mykoweb.
 * **4 consecutive pages per scan**, starting at a seeded random page
   whose window holds text the v4 model labelled Nomenclature or
-  Description (any window when the document has none).
+  Description.  A document with no v4 annotation (Persoonia, the
+  Internet Archive Cryptogamie issues) is aimed by taxonomic markers
+  in its PDF's own text layer instead (``text_layer_weights``,
+  operator, 2026-12-06); any window when neither finds a page.  Each
+  manifest entry records which: ``window`` is ``annotation``,
+  ``text layer`` or ``random``.
 * **At least 140 DPI**: every page of the window must be a page-sized
   image of at least 140 DPI; a candidate that fails is skipped, with
   its reason, and the next one in the seeded order is tried.
@@ -79,8 +84,34 @@ MARKER = re.compile(r'--- PDF Page (\d+)\b[^\n]*?---')
 MARKER_LINE = re.compile(r'^[ \t]*--- PDF Page (\d+)\b[^\n]*---[ \t]*$',
                          re.M)
 YEDDA_SPAN = re.compile(r'\[@(.*?)#([A-Za-z][\w-]*)\*\]', re.S)
-# Text that marks a taxonomic page, for documents with no annotation.
-TAXONOMIC_MARKERS: Tuple['re.Pattern[str]', ...] = ()
+# Text that marks a taxonomic page, for documents with no annotation:
+# each match counts once.  English, French, German and Latin.
+TAXONOMIC_MARKERS: Tuple['re.Pattern[str]', ...] = tuple(
+    re.compile(pattern, re.I) for pattern in (
+        # New names.
+        r'\b(?:gen|sp|spec|comb|var|f|fam|stat|subsp)\.\s*nov\b'
+        r'|\b(?:species|genus|varietas|forma)\s+nova\b'
+        r'|\bnov\.\s*(?:sp|gen|comb|var)\b',
+        # Types.
+        r'\b(?:holo|iso|lecto|neo|epi)typ(?:us|e)\b'
+        r'|\btyp(?:us|e)\s*[:.]',
+        # Material examined.
+        r'\b(?:specimens?|collections?|material)\s+(?:examined|studied)\b'
+        r'|\bmatériel\s+(?:étudié|examiné)'
+        r'|\buntersuchte\s+(?:kollektionen|belege|exemplare'
+        r'|aufsammlungen)\b',
+        # Measurements: 8-10 x 5-6 µm.
+        r'\d\s*[×x]\s*\(?\d[\d.,()\s–-]{0,12}(?:µm|μm|µ|μ)',
+        # Morphology.
+        r'\b(?:pileus|pilei|pileo|lamell(?:ae|is|en|a)|stipe|stipite'
+        r'|stiel|chapeau|lames|hut|spores|sporen?|sporis|basidi(?:a|um|is)'
+        r'|basides|\w*cystid\w*|conidi\w*|asci|ascus|ascospor\w*'
+        r'|hyph(?:ae|is))\b',
+    ))
+# A page counts when it has at least this many markers, and at least
+# this share of the best page's count.
+MIN_PAGE_MARKERS = 3
+STRONG_SHARE = 0.5
 
 
 @dataclass
@@ -168,8 +199,17 @@ def split_pages(article_txt: str) -> Dict[int, str]:
 def text_layer_weights(pdf: bytes) -> Dict[int, int]:
     """Weights for ``choose_window`` from the PDF's own text layer, for
     a document with no v4 annotation: each page's count of taxonomic
-    markers (``TAXONOMIC_MARKERS``), keeping only the strong pages."""
-    raise NotImplementedError
+    markers (``TAXONOMIC_MARKERS``), keeping only the strong pages:
+    at least ``MIN_PAGE_MARKERS`` and ``STRONG_SHARE`` of the best."""
+    counts: Dict[int, int] = {}
+    with pymupdf.open(stream=pdf, filetype='pdf') as doc:
+        for number, page in enumerate(doc, start=1):
+            text = page.get_text()
+            counts[number] = sum(len(marker.findall(text))
+                                 for marker in TAXONOMIC_MARKERS)
+    best = max(counts.values(), default=0)
+    floor = max(MIN_PAGE_MARKERS, best * STRONG_SHARE)
+    return {n: c for n, c in counts.items() if c >= floor}
 
 
 def taxonomic_pages(ann: str) -> Dict[int, int]:
@@ -300,7 +340,9 @@ def _take(couch: Any, db: str, ann_db: str, doc_id: str, group: str,
     if n_pages < size:
         return None, f'fewer than {size} pages'
     ann = _annotation(couch, ann_db, doc_id)
-    weights = taxonomic_pages(ann) if ann else {}
+    weights = taxonomic_pages(ann) if ann else text_layer_weights(pdf)
+    window = ('annotation' if ann else
+              'text layer' if weights else 'random')
     first = choose_window(weights, n_pages, size,
                           random.Random(f'{seed}:{doc_id}'))
     check = check_scan(pdf, first, size)
@@ -324,7 +366,7 @@ def _take(couch: Any, db: str, ann_db: str, doc_id: str, group: str,
             '\n\n'.join(pages.get(p, '') for p in range(first, last + 1))
             + '\n', encoding='utf-8')
     render_pages(excerpt, out_dir / 'pages' / stem, first)
-    entry.update({'scan': True, 'group': group,
+    entry.update({'scan': True, 'group': group, 'window': window,
                   'dpi': round(check.dpi, 1),
                   'source_pages': [first, last]})
     return entry, None

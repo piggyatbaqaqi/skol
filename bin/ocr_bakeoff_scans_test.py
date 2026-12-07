@@ -196,7 +196,6 @@ def text_pdf(texts: List[str], scanned: bool = False) -> bytes:
     return data
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_text_layer_weights_finds_the_taxonomic_page() -> None:
     weights = text_layer_weights(text_pdf(
         [METHODS_PAGE, TAXONOMIC_PAGE, METHODS_PAGE]))
@@ -204,7 +203,6 @@ def test_text_layer_weights_finds_the_taxonomic_page() -> None:
     assert weights[2] >= 5
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_text_layer_weights_drops_weak_pages() -> None:
     """A reference to a new species is not a treatment."""
     weights = text_layer_weights(text_pdf(
@@ -212,21 +210,18 @@ def test_text_layer_weights_drops_weak_pages() -> None:
     assert list(weights) == [3]
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_text_layer_weights_without_markers_is_empty() -> None:
     """A reference page alone is still too weak: random window."""
     assert text_layer_weights(text_pdf(
         [METHODS_PAGE, REFERENCES_PAGE, METHODS_PAGE])) == {}
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_text_layer_weights_reads_an_ocred_scan() -> None:
     weights = text_layer_weights(text_pdf(
         [METHODS_PAGE, TAXONOMIC_PAGE], scanned=True))
     assert list(weights) == [2]
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 @pytest.mark.parametrize('page', [
     # French (Cryptogamie, Revue de Mycologie).
     'Chapeau 3-5 cm. Lames serrées.\nSpores 7-9 x 4-5 µm.\n'
@@ -449,7 +444,6 @@ def twelve_pages(taxonomic: int) -> List[str]:
             for n in range(1, 13)]
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_select_without_annotation_reads_the_text_layer(
         tmp_path: Path) -> None:
     entry = select_one(tmp_path, jm(text_pdf(twelve_pages(10),
@@ -458,7 +452,6 @@ def test_select_without_annotation_reads_the_text_layer(
     assert entry['window'] == 'text layer'
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_select_prefers_the_annotation(tmp_path: Path) -> None:
     """Annotated documents are drawn as before."""
     entry = select_one(tmp_path, jm(text_pdf(twelve_pages(10),
@@ -468,7 +461,6 @@ def test_select_prefers_the_annotation(tmp_path: Path) -> None:
     assert entry['window'] == 'annotation'
 
 
-@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
 def test_select_random_window_says_so(tmp_path: Path) -> None:
     entry = select_one(tmp_path, jm(scan_pdf(12)))
     assert entry['window'] == 'random'
