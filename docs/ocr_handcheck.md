@@ -12,8 +12,22 @@ E6-1a-2h1).  The hand check measures how well each OCR tool reads
   Persoonia vols 1–19, Cryptogamie Mycologie before 1995, Sydowia,
   Mycotaxon, and old mykoweb bulletins);
 * 4 consecutive pages per scan, around text the v4 model labelled
-  Nomenclature or Description;
+  Nomenclature or Description.  Persoonia and Cryptogamie have no v4
+  annotation, so their windows are aimed by taxonomic markers in the
+  PDF's own text layer instead (new names, types, material examined,
+  measurements, morphology terms; operator, 2026-12-06).  Each
+  manifest entry's `window` says which: `annotation`, `text layer` or
+  `random`;
 * every page a page-sized image of at least 140 DPI.
+
+The draw of 2026-12-06 (seed 20261206) has 20 windows aimed by
+annotation and 10 by the text layer.  Its languages are English,
+French (Cryptogamie, Revue de Mycologie, one Persoonia), German and
+Latin (Sydowia; one 1912 window is almost all Latin), Latin
+diagnoses elsewhere, and one Spanish article opening; no Dutch.
+Two earlier draws are kept for the record: `scans30-draw1/` (25
+scans, before Cryptogamie was ingested) and `scans30-draw2/` (random
+windows for the unannotated groups).
 
 The set lives in `/data/skol/ocr-bakeoff/scans30/`, outside git:
 
