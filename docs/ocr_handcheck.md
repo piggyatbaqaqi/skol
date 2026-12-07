@@ -83,8 +83,12 @@ Don't correct the text or modernise it.
 * **A two-page spread** (one PDF page holding two printed pages) keeps
   its one page comment: the left page, then the right, each with its own
   running head (operator, 2026-12-06).
-* **Italics across a line break** are closed at the end of the line and
-  reopened on the next (`*Hohen-*` / `*buehelia repanda*`) (operator, 2026-12-06).
+* **Italics across a line break** stay open: the run is opened where it
+  starts and closed where it ends, as in ordinary Markdown (`*Hohen-` /
+  `buehelia repanda*`).  A run interrupted by a page comment, a
+  `{{head}}` or a `{{caption}}` line is closed before that line and
+  reopened after it (operator, 2026-12-07; replaces close-and-reopen
+  at every line).
 
 ### Characters
 
