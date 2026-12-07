@@ -294,5 +294,13 @@ character they stand for (operator, 2026-12-06).  It measures:
   line: the fluent substitutions vision models make);
 * the structure grades above, averaged per item.
 
+Beside them, unscored: each tool's figure count (`figure_count` in
+`bin/ocr_bakeoff_figures.py`; none for a tool that can't extract
+figures) next to the number of captioned figures in the reference, to
+catch a plate page cropped to nothing or a grid of photographs saved as
+one image.  Figures themselves are not graded: the references hold no
+figure ground truth, captions are already scored, and figure cropping
+doesn't depend on which tool reads the text (operator, 2026-12-07).
+
 Results are reported per group and pooled, so a tool that fails on one
 era or language shows up.
