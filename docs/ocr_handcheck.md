@@ -157,8 +157,12 @@ Don't correct the text or modernise it.
   sideways is transcribed in its own reading orientation; a table's
   title ("Table I. …") is a `{{caption}}` line (operator, 2026-12-06).
 * **Keys:** each lead on its own line, as printed: the couplet number,
-  the text, and the destination (a number or a name).  Dot leaders
-  become a single space.  No blank lines between leads (operator, 2026-12-06).
+  the text, and the destination (a number or a name).  No blank lines
+  between leads (operator, 2026-12-06).
+* **Dot leaders** are kept as a run of dots, where the page prints
+  them, including one that starts its own line; spaced leaders
+  (`. . . .`) as printed.  The number of dots need not match the page
+  (operator, 2026-12-07; replaces "dot leaders become a single space").
 * **Line prefixes** mark text that isn't body text.  The scorer uses
   them to keep this text apart from the body:
 
@@ -276,7 +280,8 @@ place; the file keeps no history, and git doesn't track it.
 `bin/ocr_bakeoff_handcheck.py` (E6-1a-2h3) compares each tool's text
 with the references.  Before comparing, it removes the markup
 (`***bold italic***` included, and the `\*` escape), flattens
-superscripts and subscripts, ignores whitespace before punctuation,
+superscripts and subscripts, reduces any run of three or more dots
+(spaced or not) to one leader mark, ignores whitespace before punctuation,
 closes up hyphenated line ends and sets the prefixed lines aside.
 The printed substitutes for × and µ (x, ⇌, =; u) count as the
 character they stand for (operator, 2026-12-06).  It measures:
