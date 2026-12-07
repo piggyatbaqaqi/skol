@@ -23,7 +23,8 @@ from ocr_bakeoff_manifest import load_manifest  # noqa: E402
 from ocr_bakeoff_scans import (  # noqa: E402
     ANN_DB, GROUPS, ScanCheck, build_parser, candidates_by_group,
     check_scan, choose_window, draw_order, excerpt_pdf, group_of, main,
-    render_pages, select, split_pages, taxonomic_pages)
+    render_pages, select, split_pages, taxonomic_pages,
+    text_layer_weights)
 
 WIDTH_150_DPI = 1275   # 8.5 in x 150
 WIDTH_40_DPI = 340     # 8.5 in x 40
@@ -156,6 +157,93 @@ def test_taxonomic_pages_counts_both_labels_and_follows_markers() -> None:
     assert taxonomic_pages(ann) == {
         1: len('Boletus edulis Bull.') + len('Cap brown\n'),
         2: len('\nStipe white')}
+
+
+# --- the text-layer fallback (operator, 2026-12-06) ---------------------
+# Persoonia (naturalis) and the Internet Archive Cryptogamie issues have
+# no v4 annotation, so their windows were uniformly random: 4 of 10 in
+# the second draw held plates, methods or references.  The PDFs carry a
+# text layer, though, and taxonomic pages are easy to spot in it.
+
+TAXONOMIC_PAGE = (
+    'Inocybe borealis Smith, sp. nov.\n'
+    'Pileus 2-4 cm latus, conicus. Lamellae adnatae.\n'
+    'Stipe 3-5 cm, white. Spores 8-10 x 5-6 µm, smooth.\n'
+    'Basidia 4-spored. Cheilocystidia fusiform.\n'
+    'Holotype: ICELAND, Akureyri, 3 Aug. 1980, Smith 12 (L).')
+METHODS_PAGE = ('Cultures were grown on malt agar at 20 °C and the\n'
+                'polysaccharides measured after one month.')
+# A reference list naming a new species once: one marker, a weak page.
+REFERENCES_PAGE = ('NAWAWI, A. (1982). Phalangispora constricta gen. et\n'
+                   'sp. nov. In Trans. Br. mycol. Soc. 79: 65-68.')
+
+
+def text_pdf(texts: List[str], scanned: bool = False) -> bytes:
+    """One page per text, the text in the page's text layer.
+    ``scanned``: each page also a page-sized 150 DPI image, the text
+    invisible behind it, as on an OCRed scan."""
+    doc = pymupdf.open()
+    pix = pymupdf.Pixmap(pymupdf.csGRAY,
+                         pymupdf.IRect(0, 0, WIDTH_150_DPI, 1650), False)
+    pix.clear_with(200)
+    for text in texts:
+        page = doc.new_page(width=612, height=792)
+        if scanned:
+            page.insert_image(page.rect, pixmap=pix)
+        page.insert_text((72, 72), text, fontsize=9,
+                         render_mode=3 if scanned else 0)
+    data: bytes = doc.tobytes()
+    return data
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_text_layer_weights_finds_the_taxonomic_page() -> None:
+    weights = text_layer_weights(text_pdf(
+        [METHODS_PAGE, TAXONOMIC_PAGE, METHODS_PAGE]))
+    assert list(weights) == [2]
+    assert weights[2] >= 5
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_text_layer_weights_drops_weak_pages() -> None:
+    """A reference to a new species is not a treatment."""
+    weights = text_layer_weights(text_pdf(
+        [REFERENCES_PAGE, METHODS_PAGE, TAXONOMIC_PAGE]))
+    assert list(weights) == [3]
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_text_layer_weights_without_markers_is_empty() -> None:
+    """A reference page alone is still too weak: random window."""
+    assert text_layer_weights(text_pdf(
+        [METHODS_PAGE, REFERENCES_PAGE, METHODS_PAGE])) == {}
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_text_layer_weights_reads_an_ocred_scan() -> None:
+    weights = text_layer_weights(text_pdf(
+        [METHODS_PAGE, TAXONOMIC_PAGE], scanned=True))
+    assert list(weights) == [2]
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+@pytest.mark.parametrize('page', [
+    # French (Cryptogamie, Revue de Mycologie).
+    'Chapeau 3-5 cm. Lames serrées.\nSpores 7-9 x 4-5 µm.\n'
+    'Matériel étudié: FRANCE, Var, 12 oct. 1975. Holotype (PC).',
+    # Latin diagnosis.
+    'Pileo 2-4 cm lato, lamellis adnatis, sporis 8-10 x 5 µm.\n'
+    'Typus: Herb. L 123. Species nova.',
+    # German (Sydowia).
+    'Hut 3-5 cm. Lamellen weiss. Sporen 8-10 x 5 µm.\n'
+    'Untersuchte Kollektionen: Wien, 1950. Typus: W.',
+    # Ascomycete / anamorph description in English.
+    'Tricornispora bambusae, gen. et sp. nov.\n'
+    'Conidiomata pycnidial. Conidia 3-armed, 20-30 x 3 µm.\n'
+    'Specimens examined: Holotype UC 405186.',
+])
+def test_text_layer_weights_languages(page: str) -> None:
+    assert list(text_layer_weights(text_pdf([METHODS_PAGE, page]))) == [2]
 
 
 @pytest.mark.parametrize('weights, n_pages, starts', [
@@ -342,6 +430,48 @@ def test_select_entry_and_files(tmp_path: Path) -> None:
 def test_select_stops_at_per_group(tmp_path: Path) -> None:
     entries, _ = run_select(tmp_path, per_group=1)
     assert len(entries) == 1
+
+
+def select_one(tmp_path: Path, doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Draw one document, ``doc``, and return its manifest entry."""
+    fake = FakeCouch({'only': doc})
+    by_group: Dict[str, List[str]] = {g: [] for g in GROUPS}
+    by_group['jmycology'] = ['only']
+    entries, skipped = select(fake, 'skol_dev', ANN_DB, by_group,
+                              tmp_path, seed=3, per_group=1)
+    assert skipped == []
+    entry: Dict[str, Any] = entries[0]
+    return entry
+
+
+def twelve_pages(taxonomic: int) -> List[str]:
+    return [TAXONOMIC_PAGE if n == taxonomic else METHODS_PAGE
+            for n in range(1, 13)]
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_select_without_annotation_reads_the_text_layer(
+        tmp_path: Path) -> None:
+    entry = select_one(tmp_path, jm(text_pdf(twelve_pages(10),
+                                             scanned=True)))
+    assert entry['source_pages'][0] in (7, 8, 9)
+    assert entry['window'] == 'text layer'
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_select_prefers_the_annotation(tmp_path: Path) -> None:
+    """Annotated documents are drawn as before."""
+    entry = select_one(tmp_path, jm(text_pdf(twelve_pages(10),
+                                             scanned=True),
+                                    ann=ann_for(12, [2])))
+    assert entry['source_pages'][0] in (1, 2)
+    assert entry['window'] == 'annotation'
+
+
+@pytest.mark.xfail(strict=True, reason='text-layer fallback not implemented yet')
+def test_select_random_window_says_so(tmp_path: Path) -> None:
+    entry = select_one(tmp_path, jm(scan_pdf(12)))
+    assert entry['window'] == 'random'
 
 
 def test_main_writes_the_set(tmp_path: Path,

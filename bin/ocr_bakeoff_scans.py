@@ -79,6 +79,8 @@ MARKER = re.compile(r'--- PDF Page (\d+)\b[^\n]*?---')
 MARKER_LINE = re.compile(r'^[ \t]*--- PDF Page (\d+)\b[^\n]*---[ \t]*$',
                          re.M)
 YEDDA_SPAN = re.compile(r'\[@(.*?)#([A-Za-z][\w-]*)\*\]', re.S)
+# Text that marks a taxonomic page, for documents with no annotation.
+TAXONOMIC_MARKERS: Tuple['re.Pattern[str]', ...] = ()
 
 
 @dataclass
@@ -161,6 +163,13 @@ def split_pages(article_txt: str) -> Dict[int, str]:
                else len(article_txt))
         pages[int(marker.group(1))] = article_txt[marker.end():end].strip()
     return pages
+
+
+def text_layer_weights(pdf: bytes) -> Dict[int, int]:
+    """Weights for ``choose_window`` from the PDF's own text layer, for
+    a document with no v4 annotation: each page's count of taxonomic
+    markers (``TAXONOMIC_MARKERS``), keeping only the strong pages."""
+    raise NotImplementedError
 
 
 def taxonomic_pages(ann: str) -> Dict[int, int]:
