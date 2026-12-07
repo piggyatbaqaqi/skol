@@ -80,12 +80,30 @@ Don't correct the text or modernise it.
 * **Two or more columns:** transcribe the left column top to bottom,
   then the right.  The same applies to a page laid out in blocks: follow
   the order a reader would.
+* **A two-page spread** (one PDF page holding two printed pages) keeps
+  its one page comment: the left page, then the right, each with its own
+  running head (operator, 2026-12-06).
+* **Italics across a line break** are closed at the end of the line and
+  reopened on the next (`*Hohen-*` / `*buehelia repanda*`) (operator, 2026-12-06).
 
 ### Characters
 
 * **Diacritics exactly as printed:** é, ü, ø, ç, ñ.
-* **Special characters as Unicode,** never as look-alikes:
-  µ (not u), × (not x), ± ° ½ ¼ ♂ ♀ † ‰ – —.
+* **Special characters as Unicode,** never typed as look-alikes:
+  µ, ×, ± ° ½ ¼ ♂ ♀ † ‰ – —.
+* **Substitutes stay; typeface forms don't** (operator, 2026-12-06).  Where the printer used
+  a *different character* in place of the right one, write what is
+  printed: the letter x for ×, a u (italic: `*u*`) for µ, ⇌ or = for ×,
+  ´ for an apostrophe in a text that also prints ’, ■ for a missing
+  letter.  Where the glyph is only *this typeface's form* of the right
+  character, write the character: a slanted apostrophe as `'`, a φ-like
+  ø as `ø`, ≪ ≫-like quotes as `« »`.  Damaged or broken type is read as
+  the intended letter; genuine misprints are kept.
+* **Spaces before punctuation** are written as they appear; old French
+  and German print sets thin spaces before ; : ? and the scorer ignores
+  whitespace before punctuation (operator, 2026-12-06).
+* **A printed asterisk** is escaped, `\*`, so it can't read as emphasis
+  (operator, 2026-12-06).
 * **æ and œ stay as letters** (`Agaricaceæ`).  Typographic ligatures
   (fi, fl, ff, ffi) become plain letters.
 * **Long s (ſ) is written as s.**
@@ -119,13 +137,24 @@ Don't correct the text or modernise it.
 * **Display headings:** a section title set on its own line (centred,
   larger, bold or capitals) is a Markdown heading, `# Title`.  Use
   `##` only where the page plainly prints two levels.
+* **Taxon and entry heads** set as their own paragraph in distinct type
+  (centred, bold, small capitals) are headings too, `#` on every printed
+  line of that paragraph, citation lines included.  Where the
+  description follows with no blank line, only the head line(s) get
+  `#`.  A heading printed over several lines has `# ` on each line
+  (operator, 2026-12-06).
+* **A journal masthead** on a title page, and each line of a running
+  head printed over two lines, is a `{{head}}` line (operator, 2026-12-06).
 * **Run-in headings stay inline,** without markup, as printed
   (`Diagnosis. Pileus 2–4 cm …`).
 * **Tables** are Markdown pipe tables, one printed row per line, cells
-  as printed.  Ruled lines are not transcribed.
+  as printed.  Ruled lines are not transcribed.  A cell that wraps onto
+  a second printed line is joined into its row; a table printed
+  sideways is transcribed in its own reading orientation; a table's
+  title ("Table I. …") is a `{{caption}}` line (operator, 2026-12-06).
 * **Keys:** each lead on its own line, as printed: the couplet number,
   the text, and the destination (a number or a name).  Dot leaders
-  become a single space.
+  become a single space.  No blank lines between leads (operator, 2026-12-06).
 * **Line prefixes** mark text that isn't body text.  The scorer uses
   them to keep this text apart from the body:
 
@@ -148,7 +177,10 @@ Don't correct the text or modernise it.
   entries; line breaks inside an entry are as printed (operator,
   2026-12-06).
 * **Figures and plates:** the picture itself and any labels inside it
-  are not transcribed.  Its caption is.
+  are not transcribed.  Its caption is.  A caption printed beside text
+  that wraps around the figure goes after the paragraph it interrupts;
+  a section of plate legends ("Légende des planches") is all
+  `{{caption}}` (operator, 2026-12-06).
 * **A page with no text** (a plate with no caption) holds only its page
   comment.
 
@@ -238,9 +270,12 @@ place; the file keeps no history, and git doesn't track it.
 ## Automatic measures
 
 `bin/ocr_bakeoff_handcheck.py` (E6-1a-2h3) compares each tool's text
-with the references.  Before comparing, it removes the markup, closes
-up hyphenated line ends and sets the prefixed lines aside.  It
-measures:
+with the references.  Before comparing, it removes the markup
+(`***bold italic***` included, and the `\*` escape), flattens
+superscripts and subscripts, ignores whitespace before punctuation,
+closes up hyphenated line ends and sets the prefixed lines aside.
+The printed substitutes for × and µ (x, ⇌, =; u) count as the
+character they stand for (operator, 2026-12-06).  It measures:
 
 * character and word error rates of the body text;
 * Latin names read exactly: the names come from the references via
