@@ -91,6 +91,11 @@ Don't correct the text or modernise it.
 * **Long s (ſ) is written as s.**
 * **The old per-cent sign** (⁰/₀, a small 0 over a slash over a
   small 0) is written as `%` (operator, 2026-12-06).
+* **Superscripts and subscripts:** the Unicode character where one
+  exists (`µm³`, `CO₂`), otherwise `^{…}` and `_{…}` (`P_{H}`).  The
+  scorer flattens both to plain text before comparing; the reference
+  still records that the text was raised or lowered (operator,
+  2026-12-06).
 * **Capitals and small capitals** are written as capitals
   (`KRIEGLSTEINER`).
 * **Text that can't be read:** `[?]` for each illegible word, and
