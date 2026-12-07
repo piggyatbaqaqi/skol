@@ -89,6 +89,8 @@ Don't correct the text or modernise it.
 * **æ and œ stay as letters** (`Agaricaceæ`).  Typographic ligatures
   (fi, fl, ff, ffi) become plain letters.
 * **Long s (ſ) is written as s.**
+* **The old per-cent sign** (⁰/₀, a small 0 over a slash over a
+  small 0) is written as `%` (operator, 2026-12-06).
 * **Capitals and small capitals** are written as capitals
   (`KRIEGLSTEINER`).
 * **Text that can't be read:** `[?]` for each illegible word, and
@@ -133,6 +135,13 @@ Don't correct the text or modernise it.
 
   The scorer ignores `{{extra}}` lines in both directions: reading
   them is no error, and neither is missing them.
+* **A running head and folio printed on one line** stay one line,
+  under `{{head}}` (`{{head}} Neue Literatur. 107`); one printed line
+  is one text line (operator, 2026-12-06).
+* **Hanging-indent entries** (reference lists, literature reviews,
+  lists of specimens): each entry is a block, with a blank line between
+  entries; line breaks inside an entry are as printed (operator,
+  2026-12-06).
 * **Figures and plates:** the picture itself and any labels inside it
   are not transcribed.  Its caption is.
 * **A page with no text** (a plate with no caption) holds only its page
