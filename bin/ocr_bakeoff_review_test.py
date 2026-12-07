@@ -21,10 +21,6 @@ from ocr_bakeoff_review import (  # noqa: E402
     render_document, render_index, rubric_sections, spotcheck_counts,
     spotcheck_set, split_reference, tool_outputs)
 
-# Skeleton only: every test fails until the tool is implemented.
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                               reason='ocr_bakeoff_review not implemented')
-
 HANDCHECK_MD = Path(__file__).resolve().parent.parent / 'docs' / \
     'ocr_handcheck.md'
 
