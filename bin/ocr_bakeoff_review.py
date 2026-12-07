@@ -245,6 +245,12 @@ def rubric_sections(handcheck_md: str) -> str:
                        for title in RUBRIC_SECTIONS) + '\n'
 
 
+def rubric_html(rubric: str) -> str:
+    """The rubric Markdown as HTML (CommonMark with tables); raw HTML in
+    the Markdown is shown as text, never passed through."""
+    raise NotImplementedError
+
+
 def grade_template(stem: str, tools: Sequence[str],
                    pages: Sequence[int]) -> Dict[str, Any]:
     """A ``grades/<stem>.json`` to fill in: every tool, page and

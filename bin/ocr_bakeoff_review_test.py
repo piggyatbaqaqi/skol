@@ -18,7 +18,7 @@ from ocr_bakeoff_manifest import Entry  # noqa: E402
 from ocr_bakeoff_review import (  # noqa: E402
     STRUCTURE_ITEMS, build_parser, choose_spotcheck, compared_lines,
     diff_rows, freeze, grade_template, main, record_spotcheck,
-    render_document, render_index, rubric_sections, spotcheck_counts,
+    render_document, render_index, rubric_html, rubric_sections, spotcheck_counts,
     spotcheck_set, split_reference, tool_outputs)
 
 HANDCHECK_MD = Path(__file__).resolve().parent.parent / 'docs' / \
@@ -251,6 +251,26 @@ def test_rubric_sections_missing() -> None:
         rubric_sections('## Structure rubric\n\ntext\n')
 
 
+@pytest.mark.xfail(strict=True, reason='rubric_html not implemented yet')
+def test_rubric_html_from_the_real_doc() -> None:
+    """The operator reads the rubric formatted, not as Markdown."""
+    html = rubric_html(rubric_sections(HANDCHECK_MD.read_text(
+        encoding='utf-8')))
+    assert '<h2>Spot-check rubric (operator)</h2>' in html
+    assert '<h2>Structure rubric</h2>' in html
+    assert '<table>' in html and '<th>Item</th>' in html
+    assert '<strong>headings</strong>' in html
+    assert '<li>' in html
+    assert '| Item |' not in html and '## ' not in html
+
+
+@pytest.mark.xfail(strict=True, reason='rubric_html not implemented yet')
+def test_rubric_html_shows_raw_html_as_text() -> None:
+    html = rubric_html('## Rubric\n\n<script>alert(1)</script>\n')
+    assert '<script>' not in html
+    assert '&lt;script&gt;' in html
+
+
 def test_grade_template() -> None:
     template = grade_template('s', ['baseline', 'docling'], [7, 8])
     assert template['stem'] == 's'
@@ -291,6 +311,17 @@ def test_document_page_rubric_and_template(tmp_path: Path) -> None:
     assert 'RUBRIC &lt;TEXT&gt;' in html
     assert '&quot;reading_order&quot;: null' in html or \
         '"reading_order": null' in html
+
+
+@pytest.mark.xfail(strict=True, reason='rubric_html not implemented yet')
+def test_document_page_formats_the_rubric(tmp_path: Path) -> None:
+    set_dir = make_set(tmp_path, {'s_a1': REF})
+    one = entry('s_a1', 'sydowia', set_dir)
+    html = render_document(one, set_dir, tool_outputs([one], []),
+                           '## Rubric\n\n| a | b |\n|---|---|\n| 1 | 2 |\n',
+                           spotcheck=False)
+    assert '<h2>Rubric</h2>' in html and '<td>1</td>' in html
+    assert '| a | b |' not in html
 
 
 def test_document_page_is_self_contained(tmp_path: Path) -> None:
