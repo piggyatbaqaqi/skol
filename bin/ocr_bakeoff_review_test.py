@@ -251,7 +251,6 @@ def test_rubric_sections_missing() -> None:
         rubric_sections('## Structure rubric\n\ntext\n')
 
 
-@pytest.mark.xfail(strict=True, reason='rubric_html not implemented yet')
 def test_rubric_html_from_the_real_doc() -> None:
     """The operator reads the rubric formatted, not as Markdown."""
     html = rubric_html(rubric_sections(HANDCHECK_MD.read_text(
@@ -264,7 +263,6 @@ def test_rubric_html_from_the_real_doc() -> None:
     assert '| Item |' not in html and '## ' not in html
 
 
-@pytest.mark.xfail(strict=True, reason='rubric_html not implemented yet')
 def test_rubric_html_shows_raw_html_as_text() -> None:
     html = rubric_html('## Rubric\n\n<script>alert(1)</script>\n')
     assert '<script>' not in html
@@ -313,7 +311,6 @@ def test_document_page_rubric_and_template(tmp_path: Path) -> None:
         '"reading_order": null' in html
 
 
-@pytest.mark.xfail(strict=True, reason='rubric_html not implemented yet')
 def test_document_page_formats_the_rubric(tmp_path: Path) -> None:
     set_dir = make_set(tmp_path, {'s_a1': REF})
     one = entry('s_a1', 'sydowia', set_dir)

@@ -41,6 +41,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
+from markdown_it import MarkdownIt
+
 from env_config import common_parser, get_env_config
 from ocr_bakeoff_manifest import Entry, load_manifest
 
@@ -69,6 +71,9 @@ tr.added { background: #ffd6d6; }
 tr.missing { background: #d6e4ff; }
 pre { white-space: pre-wrap; background: #f6f6f6; padding: .5em; }
 td.mark { color: #a00; font-weight: bold; }
+.rubric table { border-collapse: collapse; }
+.rubric th, .rubric td { border: 1px solid #ccc; padding: .2em .5em;
+                         vertical-align: top; }
 """
 
 
@@ -248,7 +253,9 @@ def rubric_sections(handcheck_md: str) -> str:
 def rubric_html(rubric: str) -> str:
     """The rubric Markdown as HTML (CommonMark with tables); raw HTML in
     the Markdown is shown as text, never passed through."""
-    raise NotImplementedError
+    renderer = MarkdownIt('commonmark', {'html': False}).enable('table')
+    rendered: str = renderer.render(rubric)
+    return rendered
 
 
 def grade_template(stem: str, tools: Sequence[str],
@@ -367,7 +374,7 @@ def render_document(entry: Entry, set_dir: Path,
                     f'</summary>{_diff_table(rows)}</details>')
 
     body.append('<h2>Rubrics</h2>')
-    body.append(f'<pre class="rubric">{_esc(rubric)}</pre>')
+    body.append(f'<div class="rubric">{rubric_html(rubric)}</div>')
     body.append(f'<h2>Grade template for grades/{_esc(stem)}.json</h2>')
     template = json.dumps(grade_template(stem, tools, pages), indent=1,
                           ensure_ascii=False)

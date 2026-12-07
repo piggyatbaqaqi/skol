@@ -87,6 +87,8 @@ pdf = [
     "PyMuPDF>=1.23.0",
     "pymupdf4llm>=0.2.0",
     "pytesseract",
+    # bin/ocr_bakeoff_review.py renders the scan hand-check rubric.
+    "markdown-it-py>=3.0",
 ]
 ingest = [
     "habanero",
