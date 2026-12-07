@@ -135,6 +135,11 @@ Don't correct the text or modernise it.
   replacing the 2026-12-03 choice of bold).  So a reference does not
   tell Sperrsatz from italic type; the review page shows the page
   image when that matters.
+* **A personal name in Sperrsatz is emphasised whole,** initials and
+  given names included, with the comma between them inside the run:
+  `*Akai, S.*`, `*Thirumalachar, M. J.* & *Narasimhan, M. J.*`,
+  `Dr. *F. Petrak*`.  A lone initial can't show letter-spacing, so this
+  follows the name, not the type (operator, 2026-12-07).
 
 ### Blocks
 
@@ -293,6 +298,11 @@ character they stand for (operator, 2026-12-06).  It measures:
 * lines dropped, and lines invented (text that matches no reference
   line: the fluent substitutions vision models make);
 * the structure grades above, averaged per item.
+
+Wherever emphasis is compared, it is compared word by word, and a
+token that is only initials (`S.`, `Th.`, `J. P.`) is ignored in both
+reference and output: no tool can see that an initial belongs to a
+letter-spaced name (operator, 2026-12-07).
 
 Beside them, unscored: each tool's figure count (`figure_count` in
 `bin/ocr_bakeoff_figures.py`; none for a tool that can't extract
