@@ -117,6 +117,8 @@ class BhlIngestor(Ingestor):
             raise ValueError('title_ids applies to creator_id only.')
         self.title_ids = ({str(t) for t in title_ids}
                           if title_ids is not None else None)
+        if not include_parts and self.creator_id is None:
+            raise ValueError('include_parts applies to creator_id only.')
         self.include_parts = include_parts
         key = api_key or _env_api_key()
         if not key:
@@ -222,6 +224,14 @@ class BhlIngestor(Ingestor):
                 if item_id not in seen:
                     seen.add(item_id)
                     yield found[0], item_id
+
+        if not self.include_parts:
+            skipped = sum(1 for pub in publications
+                          if pub.get('BHLType') == 'Part')
+            if skipped and self.verbosity >= 2:
+                print(f"BHL creator {self.creator_id}: {skipped} parts "
+                      f"skipped (include_parts is off)")
+            return
 
         for pub in publications:
             if pub.get('BHLType') != 'Part':
