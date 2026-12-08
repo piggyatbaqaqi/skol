@@ -162,6 +162,13 @@ def _table_line(line: str) -> Optional[str]:
     return ' '.join(c for c in cells if c)
 
 
+def escape_plain(text: str) -> str:
+    """Plain text (a ``.txt`` output) made inert to the markup the other
+    functions read: ``*``, ``_``, ``<``, ``^{``, and ``#`` or ``|`` at a
+    line start are kept as characters."""
+    raise NotImplementedError
+
+
 def canonical(text: str) -> str:
     """Comparison form of markup-free text (see the module docstring)."""
     text = ''.join(c for c in unicodedata.normalize('NFKC', text)

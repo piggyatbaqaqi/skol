@@ -11,6 +11,7 @@ from ocr_bakeoff_handcheck import (
     Token,
     canonical,
     emphasis_scores,
+    escape_plain,
     error_rates,
     find_output,
     line_coverage,
@@ -53,6 +54,34 @@ def test_strip_underscore_not_inside_words() -> None:
 def test_strip_run_across_lines() -> None:
     assert strip_markup('auf *Carduus\ncrispus* lebende') == \
         'auf Carduus\ncrispus lebende'
+
+
+# --- escape_plain ----------------------------------------------------
+
+_plain_todo = pytest.mark.xfail(
+    raises=NotImplementedError, strict=True,
+    reason='skeleton: implementation follows')
+
+
+@_plain_todo
+@pytest.mark.parametrize('text', [
+    'renflements (*). Echelle',
+    'uvera dans ceux*ci les *',
+    'snake_case and _x_ and __',
+    '# not a heading\n| not a table |',
+    'a <b> c and 4 < 5 > 3',
+    'x^{2} and P_{H}',
+    r'a \* b',
+])
+def test_escape_plain_survives_strip_markup(text: str) -> None:
+    assert strip_markup(escape_plain(text)) == text
+
+
+@_plain_todo
+def test_escape_plain_has_no_emphasis() -> None:
+    toks = tokens(escape_plain('a *b* c _d_ <i>e</i>'))
+    assert [t.emph for t in toks] == [False] * len(toks)
+    assert [t.text for t in toks] == ['a', 'b', 'c', 'd', 'i>e</i']
 
 
 # --- canonical -------------------------------------------------------
@@ -427,6 +456,21 @@ def test_main_json(tmp_path: Path,
     assert summary['all']['baseline']['figures_output'] is None
     assert summary['all']['baseline']['emphasis_recall'] == 0.0
     assert summary['all']['docling']['names'] == 1.0
+
+
+@pytest.mark.xfail(strict=True, reason='plain-text fix follows')
+def test_main_plain_text_has_no_emphasis(tmp_path: Path,
+                                         capsys: pytest.CaptureFixture[str]
+                                         ) -> None:
+    set_dir = _scan_set(tmp_path)
+    batch = _batch(tmp_path)
+    (batch / 'baseline' / 's1.txt').write_text(
+        'Body one *Carduus*\ncrispus and Agaricus.\n', encoding='utf-8')
+    assert main(['--set-dir', str(set_dir), '--format', 'json',
+                 str(batch)], finder=lambda text: []) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary['all']['baseline']['emphasis_recall'] == 0.0
+    assert summary['all']['baseline']['emphasis_precision'] is None
 
 
 def test_main_markdown(tmp_path: Path,
