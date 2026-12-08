@@ -29,36 +29,27 @@ from ocr_bakeoff_handcheck import (
     tokens,
 )
 
-_todo = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True,
-    reason='skeleton: implementation follows')
-
 
 # --- strip_markup ----------------------------------------------------
 
-@_todo
 def test_strip_emphasis_bold_escape_scripts() -> None:
     assert strip_markup(r'# *Agaricus* **bold** ***Tuber*** \* P_{H} '
                         r'µm^{2}') == 'Agaricus bold Tuber * PH µm2'
 
 
-@_todo
 def test_strip_html() -> None:
     assert strip_markup('<i>Tuber</i> <b>x</b> <em>y</em>') == 'Tuber x y'
 
 
-@_todo
 def test_strip_table() -> None:
     assert strip_markup('| *a* | b |\n|---|---|\n| c | d |') == 'a b\nc d'
 
 
-@_todo
 def test_strip_underscore_not_inside_words() -> None:
     assert strip_markup('snake_case and _italic_') == \
         'snake_case and italic'
 
 
-@_todo
 def test_strip_run_across_lines() -> None:
     assert strip_markup('auf *Carduus\ncrispus* lebende') == \
         'auf Carduus\ncrispus lebende'
@@ -66,7 +57,6 @@ def test_strip_run_across_lines() -> None:
 
 # --- canonical -------------------------------------------------------
 
-@_todo
 @pytest.mark.parametrize('text, expected', [
     ('fun-\ngi', 'fungi'),                       # hyphenated line end
     ('Leaves lanceolate.......... 2', 'Leaves lanceolate…2'),
@@ -79,7 +69,6 @@ def test_strip_run_across_lines() -> None:
     ('ﬁg.', 'fig.'),                             # ligature
     ('Agaricus  BÁNHEGYI\n  Bánhegyi', 'Agaricus BÁNHEGYI Bánhegyi'),
 ])
-@_todo
 def test_canonical(text: str, expected: str) -> None:
     assert canonical(text) == expected
 
@@ -102,7 +91,6 @@ ricus.
 """
 
 
-@_todo
 def test_parse_reference() -> None:
     assert parse_reference(_REF) == Reference(
         body='Body one *Carduus*\ncrispus and Aga-\nricus.',
@@ -118,7 +106,6 @@ def test_parse_reference() -> None:
     )
 
 
-@_todo
 def test_parse_reference_collapses_blank_runs() -> None:
     ref = parse_reference('a\n\n\n\n{{folio}} 3\n\nb\n')
     assert ref.body == 'a\n\nb'
@@ -130,41 +117,34 @@ def _t(text: str, emph: bool = False, initial: bool = False) -> Token:
     return Token(text, emph, initial)
 
 
-@_todo
 def test_tokens_run_across_lines() -> None:
     assert tokens('auf *Carduus\ncrispus* lebende') == [
         _t('auf'), _t('Carduus', True), _t('crispus', True), _t('lebende')]
 
 
-@_todo
 def test_tokens_html_and_bold_italic() -> None:
     assert tokens('<i>Tuber</i> and ***P. viridis***') == [
         _t('Tuber', True), _t('and'), _t('P', True, True),
         _t('viridis', True)]
 
 
-@_todo
 def test_tokens_bold_is_not_emphasis() -> None:
     assert tokens('**Fig. 1.** text') == [_t('Fig'), _t('1'), _t('text')]
 
 
-@_todo
 def test_tokens_escaped_asterisk() -> None:
     assert tokens(r'a \* b') == [_t('a'), _t('b')]
 
 
-@_todo
 def test_tokens_blank_line_ends_run() -> None:
     assert tokens('*open\n\nnext') == [_t('open', True), _t('next')]
 
 
-@_todo
 def test_tokens_superscript_asterisk() -> None:
     assert tokens('MIETTINEN¹^{*}, *A. b*') == [
         _t('MIETTINEN1'), _t('A', True, True), _t('b', True)]
 
 
-@_todo
 def test_tokens_initials() -> None:
     assert tokens('*Akai, S.* On *Th. Fries* A second') == [
         _t('Akai', True), _t('S', True, True), _t('On'),
@@ -173,7 +153,6 @@ def test_tokens_initials() -> None:
 
 # --- emphasis_scores -------------------------------------------------
 
-@_todo
 def test_emphasis_initials_ignored() -> None:
     ref = tokens('*Akai, S.* On the anatomy of *Protomyces*')
     out = tokens('*Akai*, S. On the anatomy of Protomyces')
@@ -181,7 +160,6 @@ def test_emphasis_initials_ignored() -> None:
         'reference': 2, 'output': 1, 'found': 1}
 
 
-@_todo
 def test_emphasis_false_positive_counts_in_output() -> None:
     ref = tokens('the *Carduus* leaf')
     out = tokens('*the Carduus* leaf')
@@ -191,7 +169,6 @@ def test_emphasis_false_positive_counts_in_output() -> None:
 
 # --- set_aside -------------------------------------------------------
 
-@_todo
 def test_set_aside() -> None:
     ref = parse_reference(_REF)
     output = ('12 Journal of Mycology [Vol. 11\n'
@@ -207,7 +184,6 @@ def test_set_aside() -> None:
                       'extra_found': 1}
 
 
-@_todo
 def test_set_aside_head_split_from_folio() -> None:
     ref = parse_reference('{{head}} 12 *Journal of Mycology* [Vol. 11\n'
                           'body text here\n')
@@ -219,26 +195,22 @@ def test_set_aside_head_split_from_folio() -> None:
 
 # --- error_rates -----------------------------------------------------
 
-@_todo
 def test_error_rates_identical() -> None:
     assert error_rates('*Agaricus* fun-\ngi', 'Agaricus fungi') == {
         'chars': 14, 'char_edits': 0, 'words': 2, 'word_edits': 0}
 
 
-@_todo
 def test_error_rates_one_substitution() -> None:
     assert error_rates('abc def', 'abd def') == {
         'chars': 7, 'char_edits': 1, 'words': 2, 'word_edits': 1}
 
 
-@_todo
 def test_error_rates_substitutes_equal() -> None:
     assert error_rates('4 x 6 u', '4 × 6 µ')['char_edits'] == 0
 
 
 # --- line_coverage ---------------------------------------------------
 
-@_todo
 def test_line_coverage_invented() -> None:
     ref = ['Clitocybe admissa grows on soil', 'second line of text here']
     out = ['Chacque administr grows on soil second', 'line of text here',
@@ -248,14 +220,12 @@ def test_line_coverage_invented() -> None:
         'output_lines': 3, 'invented': 1}
 
 
-@_todo
 def test_line_coverage_dropped() -> None:
     assert line_coverage(['a b c d', 'e f g h'], ['a b c d']) == {
         'reference_lines': 2, 'dropped': 1,
         'output_lines': 1, 'invented': 0}
 
 
-@_todo
 def test_line_coverage_short_lines_not_invented() -> None:
     assert line_coverage(['a b c d'], ['a b c d', 'x y']) == {
         'reference_lines': 1, 'dropped': 0,
@@ -264,7 +234,6 @@ def test_line_coverage_short_lines_not_invented() -> None:
 
 # --- names -----------------------------------------------------------
 
-@_todo
 def test_reference_names_gets_canonical_text() -> None:
     seen: List[str] = []
 
@@ -277,20 +246,17 @@ def test_reference_names_gets_canonical_text() -> None:
     assert seen == ['Agaricus campestris L.']
 
 
-@_todo
 def test_names_found() -> None:
     names = ['Carduus crispus', 'Carduus crispus', 'Puccinia']
     out = 'Carduus crispus and Carduus  crispis and Puccinia'
     assert names_found(names, out) == {'names': 3, 'found': 2}
 
 
-@_todo
 def test_names_found_whole_words() -> None:
     assert names_found(['Puccinia'], 'Pucciniastrum') == {
         'names': 1, 'found': 0}
 
 
-@_todo
 def test_names_found_markup_and_hyphens() -> None:
     assert names_found(['Agaricus campestris'],
                        '<i>Agaricus cam-\npestris</i>') == {
@@ -299,19 +265,16 @@ def test_names_found_markup_and_hyphens() -> None:
 
 # --- special_chars ---------------------------------------------------
 
-@_todo
 def test_special_chars() -> None:
     assert special_chars('µm × 4 ± 1° Bánhegyi',
                          'um x 4 ± 1° Banhegyi') == {
         'reference': 5, 'found': 2}
 
 
-@_todo
 def test_special_chars_micro_and_mu_same() -> None:
     assert special_chars('µm', 'μm') == {'reference': 1, 'found': 1}
 
 
-@_todo
 def test_special_chars_substitute_not_counted() -> None:
     assert special_chars('4 x 6', '4 × 6') == {'reference': 0, 'found': 0}
 
@@ -327,13 +290,11 @@ _GRADES: Dict[str, Any] = {
 }
 
 
-@_todo
 def test_structure_sums() -> None:
     assert structure_sums(_GRADES, 'docling') == {
         'headings': [3.0, 2], 'captions': [2.0, 1], 'emphasis': [0.0, 1]}
 
 
-@_todo
 def test_structure_sums_missing() -> None:
     assert structure_sums(_GRADES, 'olmocr') == {}
     assert structure_sums(None, 'docling') == {}
@@ -342,7 +303,6 @@ def test_structure_sums_missing() -> None:
 
 # --- score_document / pool / summarize -------------------------------
 
-@_todo
 def test_score_document_shape() -> None:
     score = score_document(_REF, 'Body one Carduus crispus and Agaricus.',
                            ['Carduus crispus'], 1, _GRADES, 'docling')
@@ -370,7 +330,6 @@ def _doc(chars: int, char_edits: int, figures: Optional[int] = 1,
     }
 
 
-@_todo
 def test_pool() -> None:
     pooled = pool([_doc(100, 10), _doc(300, 10, headings=[1.0, 2])])
     assert pooled['cer'] == pytest.approx(20 / 400)
@@ -388,12 +347,10 @@ def test_pool() -> None:
     assert pooled['figures_output'] == 2
 
 
-@_todo
 def test_pool_figures_none_when_not_extracted() -> None:
     assert pool([_doc(100, 0, figures=None)])['figures_output'] is None
 
 
-@_todo
 def test_summarize_groups_and_excluded() -> None:
     scores = {
         'docling': {'a': _doc(100, 10), 'b': _doc(100, 0),
@@ -407,7 +364,6 @@ def test_summarize_groups_and_excluded() -> None:
     assert sorted(summary['groups']) == ['g1', 'g2']
 
 
-@_todo
 def test_render_markdown() -> None:
     summary = summarize({'docling': {'a': _doc(100, 5)}}, {'a': 'g1'})
     text = render_markdown(summary)
@@ -419,7 +375,6 @@ def test_render_markdown() -> None:
 
 # --- find_output -----------------------------------------------------
 
-@_todo
 def test_find_output(tmp_path: Path) -> None:
     (tmp_path / 's.txt').write_text('x', encoding='utf-8')
     assert find_output(tmp_path, 's') == tmp_path / 's.txt'
@@ -459,7 +414,6 @@ def _batch(tmp_path: Path, name: str = 'batch') -> Path:
     return batch
 
 
-@_todo
 def test_main_json(tmp_path: Path,
                    capsys: pytest.CaptureFixture[str]) -> None:
     set_dir = _scan_set(tmp_path)
@@ -475,7 +429,6 @@ def test_main_json(tmp_path: Path,
     assert summary['all']['docling']['names'] == 1.0
 
 
-@_todo
 def test_main_markdown(tmp_path: Path,
                        capsys: pytest.CaptureFixture[str]) -> None:
     set_dir = _scan_set(tmp_path)
@@ -485,7 +438,6 @@ def test_main_markdown(tmp_path: Path,
     assert '## All documents' in capsys.readouterr().out
 
 
-@_todo
 def test_main_scored_twice_is_error(tmp_path: Path,
                                     capsys: pytest.CaptureFixture[str]
                                     ) -> None:

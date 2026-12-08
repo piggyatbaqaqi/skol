@@ -89,6 +89,8 @@ pdf = [
     "pytesseract",
     # bin/ocr_bakeoff_review.py renders the scan hand-check rubric.
     "markdown-it-py>=3.0",
+    # bin/ocr_bakeoff_handcheck.py: edit distances.
+    "rapidfuzz>=3.0",
 ]
 ingest = [
     "habanero",
