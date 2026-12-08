@@ -58,12 +58,7 @@ def test_strip_run_across_lines() -> None:
 
 # --- escape_plain ----------------------------------------------------
 
-_plain_todo = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True,
-    reason='skeleton: implementation follows')
 
-
-@_plain_todo
 @pytest.mark.parametrize('text', [
     'renflements (*). Echelle',
     'uvera dans ceux*ci les *',
@@ -77,7 +72,6 @@ def test_escape_plain_survives_strip_markup(text: str) -> None:
     assert strip_markup(escape_plain(text)) == text
 
 
-@_plain_todo
 def test_escape_plain_has_no_emphasis() -> None:
     toks = tokens(escape_plain('a *b* c _d_ <i>e</i>'))
     assert [t.emph for t in toks] == [False] * len(toks)
@@ -458,7 +452,6 @@ def test_main_json(tmp_path: Path,
     assert summary['all']['docling']['names'] == 1.0
 
 
-@pytest.mark.xfail(strict=True, reason='plain-text fix follows')
 def test_main_plain_text_has_no_emphasis(tmp_path: Path,
                                          capsys: pytest.CaptureFixture[str]
                                          ) -> None:

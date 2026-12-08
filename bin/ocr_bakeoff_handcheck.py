@@ -87,8 +87,11 @@ _SPECIAL = set('×µ±°')
 _SPECIAL_LETTERS = set('øØæÆœŒßđĐłŁ')
 # Stripped from both ends of a word before comparing.
 _WORD_PUNCT = string.punctuation + '„“”‘’‚«»…·¹²³'
-# A placeholder for a literal asterisk while markup is parsed.
-_LITERAL_STAR = '\x00'
+# A backslash-escaped punctuation character is held as a private-use
+# character while markup is parsed, then put back.
+_ESCAPE_BASE = 0xE000
+_ESCAPED = re.compile('\\\\([' + re.escape(string.punctuation) + '])')
+_LITERAL_STAR = chr(_ESCAPE_BASE + ord('*'))
 _EM_OPEN = '\x01'
 _EM_CLOSE = '\x02'
 
@@ -138,8 +141,9 @@ class Token:
 
 
 def strip_markup(text: str) -> str:
-    """``text`` without markdown and HTML markup; line breaks kept."""
-    text = text.replace('\\*', _LITERAL_STAR)
+    """``text`` without markdown and HTML markup; line breaks kept.
+    A backslash before punctuation makes it a plain character."""
+    text = _hold_escapes(text)
     text = _SCRIPT.sub(lambda m: m.group(1).replace('*', _LITERAL_STAR),
                        text)
     text = _TAG.sub('', text)
@@ -147,8 +151,8 @@ def strip_markup(text: str) -> str:
     text = re.sub(r'(?<![\w])_+(?=\S)|(?<=\S)_+(?![\w])', '', text)
     lines = [_table_line(_HEADING.sub('', line))
              for line in text.split('\n')]
-    return '\n'.join(line for line in lines if line is not None
-                     ).replace(_LITERAL_STAR, '*')
+    kept = [line for line in lines if line is not None]
+    return _release_escapes('\n'.join(kept))
 
 
 def _table_line(line: str) -> Optional[str]:
@@ -166,7 +170,20 @@ def escape_plain(text: str) -> str:
     """Plain text (a ``.txt`` output) made inert to the markup the other
     functions read: ``*``, ``_``, ``<``, ``^{``, and ``#`` or ``|`` at a
     line start are kept as characters."""
-    raise NotImplementedError
+    text = text.replace('\\', '\\\\')
+    text = re.sub(r'([*_<^])', r'\\\1', text)
+    return re.sub(r'(?m)^(\s*)([#|])', r'\1\\\2', text)
+
+
+def _hold_escapes(text: str) -> str:
+    return _ESCAPED.sub(lambda m: chr(_ESCAPE_BASE + ord(m.group(1))),
+                        text)
+
+
+def _release_escapes(text: str) -> str:
+    return ''.join(chr(ord(c) - _ESCAPE_BASE)
+                   if _ESCAPE_BASE <= ord(c) < _ESCAPE_BASE + 128 else c
+                   for c in text)
 
 
 def canonical(text: str) -> str:
@@ -228,7 +245,7 @@ def parse_reference(markdown: str) -> Reference:
 def tokens(markdown: str) -> List[Token]:
     """The words of ``markdown`` with their emphasis.  An emphasis run
     may cross line breaks; a blank line ends it."""
-    text = markdown.replace('\\*', _LITERAL_STAR)
+    text = _hold_escapes(markdown)
     text = _SCRIPT.sub(lambda m: m.group(1).replace('*', _LITERAL_STAR),
                        text)
     text = _EM_TAG.sub(lambda m: _EM_CLOSE if m.group(1) else _EM_OPEN,
@@ -279,7 +296,7 @@ def tokens(markdown: str) -> List[Token]:
 
 
 def _token(word: List[Tuple[str, bool]]) -> Optional[Token]:
-    raw = ''.join(c for c, _ in word).replace(_LITERAL_STAR, '*')
+    raw = _release_escapes(''.join(c for c, _ in word))
     text = _word_text(raw)
     if not text:
         return None
@@ -661,6 +678,9 @@ def main(argv: Optional[List[str]] = None,
                 output_path = find_output(config_dir, stem)
                 if output_path is None:
                     continue
+                output = output_path.read_text(encoding='utf-8')
+                if output_path.suffix == '.txt':
+                    output = escape_plain(output)
                 if stem in scores.get(tool, {}):
                     print(f'error: {tool}: {stem} scored twice',
                           file=sys.stderr)
@@ -670,7 +690,7 @@ def main(argv: Optional[List[str]] = None,
                         parse_reference(reference).body, finder)
                     grades[stem] = _read_grades(set_dir, stem)
                 scores.setdefault(tool, {})[stem] = score_document(
-                    reference, output_path.read_text(encoding='utf-8'),
+                    reference, output,
                     names[stem], figure_count(config_dir, stem),
                     grades[stem], tool)
 
