@@ -449,6 +449,17 @@ class PublicationRegistry:
             'eissn':        '1872-9797',
             'ingenta_path': 'wfbi/sim',
         },
+        'systema-mycologicum': {
+            # Monograph: Fries, E. M. (1821-1832), 3 vols. in 5 parts
+            # plus the Index (1832).  Sanctioning work for most fungal
+            # names (ICN Art. F.3.1).
+            'name':      'Systema mycologicum',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/5378',
+            'publisher': 'Ex Officina Berlingiana, Lund',
+            'doi':       '10.5962/bhl.title.5378',
+            'abbrev':    'Syst. Mycol.',
+            'aliases':   ['Syst. mycol.'],
+        },
         'sydowia': {
             'name':      'Sydowia',
             'address':   'https://www.sydowia.at/',
@@ -797,6 +808,23 @@ class PublicationRegistry:
                          '17 U.S.C. 105)',
                 'decided_by': 'operator, 2026-11-24',
             },
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'systema-mycologicum-bhl': {
+            # BHL title 5378, Fries (1821-1832): the NYBG Mertz Library
+            # copy of the original Lund imprint, 500 ppi, items 25498
+            # (vol. 1), 25490 (vol. 2, both sections) and 25330 (vol. 3,
+            # both sections plus the 1832 Index), NOT_IN_COPYRIGHT.
+            # Left out: BHL titles 71698-71700 (Real Jardin Botanico,
+            # Madrid), which hold no pages in BHL, only links out.
+            'name': 'Systema mycologicum (BHL)',
+            'journal': 'systema-mycologicum',
+            'address': 'https://www.biodiversitylibrary.org/bibliography/5378',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'bibliography_id': '5378',
             'rate_limit_min_ms': 1000,
             'rate_limit_max_ms': 3000,
         },
