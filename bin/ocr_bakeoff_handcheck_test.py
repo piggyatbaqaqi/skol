@@ -42,6 +42,36 @@ def test_strip_html() -> None:
     assert strip_markup('<i>Tuber</i> <b>x</b> <em>y</em>') == 'Tuber x y'
 
 
+_tag_todo = pytest.mark.xfail(strict=True,
+                              reason='single-line tags: fix follows')
+
+
+@_tag_todo
+def test_strip_tag_does_not_cross_lines() -> None:
+    text = '4 < 5 and the\nnext line > 3'
+    assert strip_markup(text) == text
+
+
+@_tag_todo
+def test_strip_tag_must_start_with_a_name() -> None:
+    assert strip_markup('x <5 and y> z') == 'x <5 and y> z'
+    assert strip_markup('a <i>b</i> c < d') == 'a b c < d'
+
+
+def test_strip_real_tags_still_removed() -> None:
+    assert strip_markup('<p class="x">a</p> <br/> <!-- c -->') == 'a  '
+
+
+@_tag_todo
+def test_tokens_tag_does_not_cross_lines() -> None:
+    assert [t.text for t in tokens('a < b\nc > d')] == ['a', 'b', 'c', 'd']
+
+
+def test_tokens_emphasis_tags_on_separate_lines() -> None:
+    assert tokens('<i>Agaricus\ncampestris</i> L.') == [
+        _t('Agaricus', True), _t('campestris', True), _t('L', initial=True)]
+
+
 def test_strip_table() -> None:
     assert strip_markup('| *a* | b |\n|---|---|\n| c | d |') == 'a b\nc d'
 
