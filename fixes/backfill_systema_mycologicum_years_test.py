@@ -13,10 +13,6 @@ from backfill_systema_mycologicum_years import (  # type: ignore[import]  # noqa
     SYSTEMA_TITLE_ID, VOLUME_YEARS, backfill, main, planned_year,
     systema_docs)
 
-_TODO = pytest.mark.xfail(
-    reason='skeleton only; implementation follows (Trello #247)',
-    strict=True)
-
 
 def _doc(item_id: str, **kw: Any) -> Dict[str, Any]:
     doc: Dict[str, Any] = {
@@ -59,32 +55,27 @@ def test_table_is_the_title_page_years() -> None:
 
 # --- planned_year ----------------------------------------------------
 
-@_TODO
 @pytest.mark.parametrize('item_id,year', sorted(VOLUME_YEARS.items()))
 def test_planned_year_for_each_volume(item_id: str, year: str) -> None:
     assert planned_year(_doc(item_id)) == year
 
 
-@_TODO
 @pytest.mark.parametrize('blank', [None, '', '  '])
 def test_blank_year_counts_as_missing(blank: Any) -> None:
     assert planned_year(_doc('25498', year=blank)) == '1821'
 
 
-@_TODO
 def test_missing_year_key_counts_as_missing() -> None:
     doc = _doc('25498')
     del doc['year']
     assert planned_year(doc) == '1821'
 
 
-@_TODO
 def test_year_already_set_needs_nothing() -> None:
     assert planned_year(_doc('25498', year='1821')) is None
     assert planned_year(_doc('25498', year='1999')) is None
 
 
-@_TODO
 def test_other_items_and_sources_need_nothing() -> None:
     assert planned_year(_doc('59705')) is None
     assert planned_year(_doc('25498', source='pmc')) is None
@@ -92,7 +83,6 @@ def test_other_items_and_sources_need_nothing() -> None:
 
 # --- systema_docs ----------------------------------------------------
 
-@_TODO
 def test_systema_docs_selects_bhl_title_5378() -> None:
     other = _doc('59705', bhl_title_id='5397')
     db = _Db(_three() + [other])
@@ -102,7 +92,6 @@ def test_systema_docs_selects_bhl_title_5378() -> None:
                                          'bhl_title_id': '5378'}
 
 
-@_TODO
 def test_systema_docs_asks_for_more_than_the_default_25() -> None:
     db = _Db(_three())
     list(systema_docs(db))
@@ -111,7 +100,6 @@ def test_systema_docs_asks_for_more_than_the_default_25() -> None:
 
 # --- backfill --------------------------------------------------------
 
-@_TODO
 def test_backfill_writes_each_year_with_a_timestamp() -> None:
     db = _Db(_three())
     counts = backfill(db)
@@ -121,7 +109,6 @@ def test_backfill_writes_each_year_with_a_timestamp() -> None:
                       'conflict': 0}
 
 
-@_TODO
 def test_backfill_dry_run_saves_nothing_but_counts() -> None:
     db = _Db(_three())
     counts = backfill(db, dry_run=True)
@@ -129,7 +116,6 @@ def test_backfill_dry_run_saves_nothing_but_counts() -> None:
     assert counts['written'] == 3
 
 
-@_TODO
 def test_backfill_is_idempotent() -> None:
     docs = [_doc(i, year=y) for i, y in VOLUME_YEARS.items()]
     db = _Db(docs)
@@ -139,7 +125,6 @@ def test_backfill_is_idempotent() -> None:
                       'conflict': 0}
 
 
-@_TODO
 def test_backfill_reports_a_different_year_and_leaves_it(
         capsys: pytest.CaptureFixture[str]) -> None:
     db = _Db([_doc('25498', year='1820'), _doc('25490'), _doc('25330')])
@@ -150,7 +135,6 @@ def test_backfill_reports_a_different_year_and_leaves_it(
     assert 'doc-25498' in err and '1820' in err and '1821' in err
 
 
-@_TODO
 def test_backfill_ignores_unknown_items_of_the_title() -> None:
     db = _Db(_three() + [_doc('99999')])
     counts = backfill(db)
@@ -160,7 +144,6 @@ def test_backfill_ignores_unknown_items_of_the_title() -> None:
 
 # --- main ------------------------------------------------------------
 
-@_TODO
 def test_main_uses_the_ingest_database(
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -171,7 +154,6 @@ def test_main_uses_the_ingest_database(
     assert 'written: 3' in capsys.readouterr().out
 
 
-@_TODO
 def test_main_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('INGEST_DB_NAME', 'skol_test')
     db = _Db(_three())
@@ -179,14 +161,12 @@ def test_main_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
     assert db.saved == []
 
 
-@_TODO
 def test_main_missing_database_is_an_error(
         monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('INGEST_DB_NAME', 'skol_test')
     assert main([], server={}) == 2
 
 
-@_TODO
 def test_main_rejects_unknown_flags() -> None:
     with pytest.raises(SystemExit):
         main(['--no-such-flag'], server={})
