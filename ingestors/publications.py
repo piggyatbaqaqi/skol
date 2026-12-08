@@ -828,6 +828,40 @@ class PublicationRegistry:
             'rate_limit_min_ms': 1000,
             'rate_limit_max_ms': 3000,
         },
+        'fries-bhl': {
+            # BHL creator 178257, Elias Magnus Fries (1794-1878): his
+            # mycological and lichenological titles with scans in BHL,
+            # plus Summa vegetabilium Scandinaviae (vol. 2 holds his
+            # fungi), by operator decision 2026-12-08.  Systema
+            # mycologicum (5378) is also its own row; same document ids.
+            # Left out: the 21 Real Jardin Botanico (Madrid) titles,
+            # which hold no pages in BHL (Elenchus fungorum, Epicrisis,
+            # Hymenomycetes Europaei, Icones selectae, ...); floras,
+            # essays and the plant-name dictionary (9899, 10804, 10888,
+            # 47083); correspondence (70108, 129252); and 132465, Dodge's
+            # 1929 field notes on Costa Rican species Fries described.
+            # His 37 parts are letters to Asa Gray and Swedish botanical
+            # essays: include_parts off.
+            'name': 'Elias Magnus Fries (BHL)',
+            'journal': None,  # an author
+            'address': 'https://www.biodiversitylibrary.org/creator/178257',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'creator_id': '178257',
+            'title_ids': [
+                '5378',    # Systema mycologicum (1821-1832)
+                '112534',  # Observationes mycologicae (1815-1818)
+                '139654',  # Scleromycetes Sueciae (1819)
+                '79370',   # Lichenographia europaea reformata (1831)
+                '47008',   # Summa vegetabilium Scandinaviae (1846-1849)
+                '112967',  # Novae symbolae mycologicae (1851, 1855)
+                '113215',  # Sveriges atliga och giftiga svampar (1861-69)
+            ],
+            'include_parts': False,
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
         'persoonia-naturalis': {
             # Full run 1959-present as per-article PDFs with Highwire
             # metadata.  Overlaps persoonia-pmc (vol. 20+, 2008-) and the

@@ -81,6 +81,7 @@ The following publication sources are defined:
 | `mcilvaine-bhl` | Charles McIlvaine (BHL creator; *One thousand American fungi*, 1900, 1902 and 1912 editions) | API | https://www.biodiversitylibrary.org/creator/1905 (`creator_id`, `title_ids`; needs `BHL_API_KEY`) |
 | `phaeocollybia-norvell-bhl` | Phaeocollybia of Pacific Northwest North America (BHL; licensed by operator assertion, US government work) | API | https://www.biodiversitylibrary.org/bibliography/121387 (`bibliography_id`, `license_assertion`; needs `BHL_API_KEY`) |
 | `systema-mycologicum-bhl` | Systema mycologicum, Fries 1821-1832 (BHL; NYBG copy, 3 volumes incl. the 1832 Index) | API | https://www.biodiversitylibrary.org/bibliography/5378 (`bibliography_id`; needs `BHL_API_KEY`) |
+| `fries-bhl` | Elias Magnus Fries (BHL; 7 mycological/lichenological titles, no parts) | API | https://www.biodiversitylibrary.org/creator/178257 (`creator_id`, `title_ids`, `include_parts: False`; needs `BHL_API_KEY`) |
 
 ### Verbosity Levels
 
