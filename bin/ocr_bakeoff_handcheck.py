@@ -98,7 +98,8 @@ _EM_CLOSE = '\x02'
 _PREFIX = re.compile(r'^\{\{(\w+)\}\} ?(.*)$')
 _COMMENT = re.compile(r'^\s*<!--.*-->\s*$')
 _SCRIPT = re.compile(r'[\^_]\{([^}]*)\}')
-_TAG = re.compile(r'<[^>]+>')
+# A tag starts with a name, / or ! and ends on its own line.
+_TAG = re.compile(r'<[A-Za-z/!][^<>\n]*>')
 _EM_TAG = re.compile(r'<(/?)(?:i|em)>', re.I)
 _HEADING = re.compile(r'^\s*#{1,6}\s+')
 _SEPARATOR_CELL = re.compile(r'^:?-{2,}:?$')
