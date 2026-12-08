@@ -116,6 +116,11 @@ IA_PDF = ('https://archive.org/download/mycologicalwriti02lloyiala/'
           'mycologicalwriti02lloyiala.pdf')
 
 
+_INCLUDE_PARTS_TODO = pytest.mark.xfail(
+    reason='include_parts not implemented yet (Trello #247, Fries)',
+    strict=True)
+
+
 def _policy() -> LicensePolicy:
     return LicensePolicy(MINI_POLICY)
 
@@ -284,6 +289,19 @@ class TestConstruction:
     def test_title_ids_need_a_creator(self) -> None:
         with pytest.raises(ValueError, match='creator_id'):
             _make(title_ids=['5397'])
+
+    def test_include_parts_default_true(self) -> None:
+        assert _make(bibliography_id=None, creator_id='178257') \
+            .include_parts is True
+
+    def test_include_parts_false_stored(self) -> None:
+        assert _make(bibliography_id=None, creator_id='178257',
+                     include_parts=False).include_parts is False
+
+    @_INCLUDE_PARTS_TODO
+    def test_include_parts_false_needs_a_creator(self) -> None:
+        with pytest.raises(ValueError, match='creator_id'):
+            _make(include_parts=False)
 
     @pytest.mark.parametrize('ids', [
         {'bibliography_id': None, 'creator_id': None},
@@ -1094,6 +1112,35 @@ class TestCreatorMode:
         ing.ingest()
         out = capsys.readouterr().out
         assert '17712' in out and 'Essays on wheat' in out
+
+    # -- include_parts (Fries: his parts are letters to Asa Gray and
+    #    Swedish botanical essays, not mycology)
+
+    @_INCLUDE_PARTS_TODO
+    def test_without_parts_only_title_volumes_are_visited(self) -> None:
+        ing = self._ing(include_parts=False)
+        ing.ingest()
+        assert [v[1] for v in self.visits] == ['2001', '2002']
+
+    @_INCLUDE_PARTS_TODO
+    def test_without_parts_no_part_metadata_is_requested(self) -> None:
+        ing = self._ing(include_parts=False)
+        ing.ingest()
+        ops = [c.args[0] for c in ing.api.call_args_list]  # type: ignore
+        assert 'GetPartMetadata' not in ops
+
+    @_INCLUDE_PARTS_TODO
+    def test_skipped_parts_are_counted_in_the_report(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        ing = self._ing(include_parts=False, verbosity=2)
+        ing.ingest()
+        assert '2 parts skipped' in capsys.readouterr().out
+
+    @_INCLUDE_PARTS_TODO
+    def test_without_parts_title_ids_still_apply(self) -> None:
+        ing = self._two_titles(title_ids=['17712'], include_parts=False)
+        ing.ingest()
+        assert [v[1] for v in self.visits] == ['3001']
 
 
 class TestStoreVolume:

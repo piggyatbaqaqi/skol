@@ -53,6 +53,7 @@ class BhlIngestor(Ingestor):
     bibliography_id: Optional[str]
     creator_id: Optional[str]
     title_ids: Optional[Set[str]]
+    include_parts: bool
     license_assertion: Optional[Dict[str, str]]
     api_key: str
     license_policy: LicensePolicy
@@ -65,6 +66,7 @@ class BhlIngestor(Ingestor):
         bibliography_id: Optional[str] = None,
         creator_id: Optional[str] = None,
         title_ids: Optional[List[str]] = None,
+        include_parts: bool = True,
         api_key: Optional[str] = None,
         license_policy: Optional[LicensePolicy] = None,
         limit: Optional[int] = None,
@@ -83,6 +85,10 @@ class BhlIngestor(Ingestor):
                 creator's titles (the creator's parts are kept whatever
                 title holds them).  None keeps every title; [] keeps
                 only parts.
+            include_parts: Creator mode only: also store the volume
+                holding each of the creator's parts.  False keeps the
+                creator's titles alone (Fries: his parts are letters
+                and Swedish botanical essays).
             api_key: BHL API key; default ``BHL_API_KEY`` from the
                 environment or ~/.skol_env (env_config).  Raises
                 ValueError if neither is set.
@@ -111,6 +117,7 @@ class BhlIngestor(Ingestor):
             raise ValueError('title_ids applies to creator_id only.')
         self.title_ids = ({str(t) for t in title_ids}
                           if title_ids is not None else None)
+        self.include_parts = include_parts
         key = api_key or _env_api_key()
         if not key:
             raise ValueError(
