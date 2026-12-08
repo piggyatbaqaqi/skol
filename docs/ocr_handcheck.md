@@ -189,6 +189,8 @@ Don't correct the text or modernise it.
   lists of specimens): each entry is a block, with a blank line between
   entries; line breaks inside an entry are as printed (operator,
   2026-12-06).
+* **Horizontal rules and ornaments** are not transcribed, anywhere on
+  the page (operator, 2026-12-08).
 * **Figures and plates:** the picture itself and any labels inside it
   are not transcribed.  Its caption is.  A caption printed beside text
   that wraps around the figure goes after the paragraph it interrupts;
