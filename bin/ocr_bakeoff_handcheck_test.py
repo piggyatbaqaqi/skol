@@ -1,0 +1,503 @@
+"""Tests for bin/ocr_bakeoff_handcheck.py."""
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import pytest
+
+from ocr_bakeoff_handcheck import (
+    Reference,
+    Token,
+    canonical,
+    emphasis_scores,
+    error_rates,
+    find_output,
+    line_coverage,
+    main,
+    names_found,
+    parse_reference,
+    pool,
+    reference_names,
+    render_markdown,
+    score_document,
+    set_aside,
+    special_chars,
+    strip_markup,
+    structure_sums,
+    summarize,
+    tokens,
+)
+
+_todo = pytest.mark.xfail(
+    raises=NotImplementedError, strict=True,
+    reason='skeleton: implementation follows')
+
+
+# --- strip_markup ----------------------------------------------------
+
+@_todo
+def test_strip_emphasis_bold_escape_scripts() -> None:
+    assert strip_markup(r'# *Agaricus* **bold** ***Tuber*** \* P_{H} '
+                        r'µm^{2}') == 'Agaricus bold Tuber * PH µm2'
+
+
+@_todo
+def test_strip_html() -> None:
+    assert strip_markup('<i>Tuber</i> <b>x</b> <em>y</em>') == 'Tuber x y'
+
+
+@_todo
+def test_strip_table() -> None:
+    assert strip_markup('| *a* | b |\n|---|---|\n| c | d |') == 'a b\nc d'
+
+
+@_todo
+def test_strip_underscore_not_inside_words() -> None:
+    assert strip_markup('snake_case and _italic_') == \
+        'snake_case and italic'
+
+
+@_todo
+def test_strip_run_across_lines() -> None:
+    assert strip_markup('auf *Carduus\ncrispus* lebende') == \
+        'auf Carduus\ncrispus lebende'
+
+
+# --- canonical -------------------------------------------------------
+
+@_todo
+@pytest.mark.parametrize('text, expected', [
+    ('fun-\ngi', 'fungi'),                       # hyphenated line end
+    ('Leaves lanceolate.......... 2', 'Leaves lanceolate…2'),
+    ('lanceolate . . . . 2', 'lanceolate…2'),    # spaced leader
+    ('state not seen … P. viridis', 'state not seen…P. viridis'),
+    ('4×6 µm, 4x6 um', '4x6 um, 4x6 um'),       # substitutes
+    ('4⇌6', '4x6'),
+    ('Pilze ; voir : 2 ?', 'Pilze; voir: 2?'),   # space before punctuation
+    ('µm³ CO₂', 'um3 CO2'),                      # flattened scripts
+    ('ﬁg.', 'fig.'),                             # ligature
+    ('Agaricus  BÁNHEGYI\n  Bánhegyi', 'Agaricus BÁNHEGYI Bánhegyi'),
+])
+@_todo
+def test_canonical(text: str, expected: str) -> None:
+    assert canonical(text) == expected
+
+
+# --- parse_reference -------------------------------------------------
+
+_REF = """<!-- page 2 -->
+{{head}} 12 *Journal of Mycology* [Vol. 11
+
+Body one *Carduus*
+crispus [?] and [?Aga-]
+ricus.
+
+{{caption}} Figures 1-4. Species of *Parmotrema*: 1,
+{{caption}} *Parmotrema barioense* (isotype in CANB).
+{{extra}} LIBRARY STAMP
+{{folio}} 410
+<!-- page 3 -->
+{{caption}} Plate VI.
+"""
+
+
+@_todo
+def test_parse_reference() -> None:
+    assert parse_reference(_REF) == Reference(
+        body='Body one *Carduus*\ncrispus and Aga-\nricus.',
+        apparatus=[
+            '12 *Journal of Mycology* [Vol. 11',
+            'Figures 1-4. Species of *Parmotrema*: 1,\n'
+            '*Parmotrema barioense* (isotype in CANB).',
+            '410',
+            'Plate VI.',
+        ],
+        extra=['LIBRARY STAMP'],
+        captions=2,
+    )
+
+
+@_todo
+def test_parse_reference_collapses_blank_runs() -> None:
+    ref = parse_reference('a\n\n\n\n{{folio}} 3\n\nb\n')
+    assert ref.body == 'a\n\nb'
+
+
+# --- tokens ----------------------------------------------------------
+
+def _t(text: str, emph: bool = False, initial: bool = False) -> Token:
+    return Token(text, emph, initial)
+
+
+@_todo
+def test_tokens_run_across_lines() -> None:
+    assert tokens('auf *Carduus\ncrispus* lebende') == [
+        _t('auf'), _t('Carduus', True), _t('crispus', True), _t('lebende')]
+
+
+@_todo
+def test_tokens_html_and_bold_italic() -> None:
+    assert tokens('<i>Tuber</i> and ***P. viridis***') == [
+        _t('Tuber', True), _t('and'), _t('P', True, True),
+        _t('viridis', True)]
+
+
+@_todo
+def test_tokens_bold_is_not_emphasis() -> None:
+    assert tokens('**Fig. 1.** text') == [_t('Fig'), _t('1'), _t('text')]
+
+
+@_todo
+def test_tokens_escaped_asterisk() -> None:
+    assert tokens(r'a \* b') == [_t('a'), _t('b')]
+
+
+@_todo
+def test_tokens_blank_line_ends_run() -> None:
+    assert tokens('*open\n\nnext') == [_t('open', True), _t('next')]
+
+
+@_todo
+def test_tokens_superscript_asterisk() -> None:
+    assert tokens('MIETTINEN¹^{*}, *A. b*') == [
+        _t('MIETTINEN1'), _t('A', True, True), _t('b', True)]
+
+
+@_todo
+def test_tokens_initials() -> None:
+    assert tokens('*Akai, S.* On *Th. Fries* A second') == [
+        _t('Akai', True), _t('S', True, True), _t('On'),
+        _t('Th', True, True), _t('Fries', True), _t('A'), _t('second')]
+
+
+# --- emphasis_scores -------------------------------------------------
+
+@_todo
+def test_emphasis_initials_ignored() -> None:
+    ref = tokens('*Akai, S.* On the anatomy of *Protomyces*')
+    out = tokens('*Akai*, S. On the anatomy of Protomyces')
+    assert emphasis_scores(ref, out) == {
+        'reference': 2, 'output': 1, 'found': 1}
+
+
+@_todo
+def test_emphasis_false_positive_counts_in_output() -> None:
+    ref = tokens('the *Carduus* leaf')
+    out = tokens('*the Carduus* leaf')
+    assert emphasis_scores(ref, out) == {
+        'reference': 1, 'output': 2, 'found': 1}
+
+
+# --- set_aside -------------------------------------------------------
+
+@_todo
+def test_set_aside() -> None:
+    ref = parse_reference(_REF)
+    output = ('12 Journal of Mycology [Vol. 11\n'
+              'Body one <i>Carduus</i> crispus and Agaricus.\n'
+              '\n'
+              'Figures 1-4. Species of Parmotrema: 1, Parmotrema '
+              'barioense (isotype in CANB).\n'
+              'LIBRARY STAMP\n'
+              '410\n')
+    body, counts = set_aside(output, ref)
+    assert body == ['Body one <i>Carduus</i> crispus and Agaricus.']
+    assert counts == {'apparatus': 4, 'apparatus_found': 3,
+                      'extra_found': 1}
+
+
+@_todo
+def test_set_aside_head_split_from_folio() -> None:
+    ref = parse_reference('{{head}} 12 *Journal of Mycology* [Vol. 11\n'
+                          'body text here\n')
+    body, counts = set_aside('Journal of Mycology [Vol. 11\n12\n'
+                             'body text here\n', ref)
+    assert body == ['body text here']
+    assert counts['apparatus_found'] == 1
+
+
+# --- error_rates -----------------------------------------------------
+
+@_todo
+def test_error_rates_identical() -> None:
+    assert error_rates('*Agaricus* fun-\ngi', 'Agaricus fungi') == {
+        'chars': 14, 'char_edits': 0, 'words': 2, 'word_edits': 0}
+
+
+@_todo
+def test_error_rates_one_substitution() -> None:
+    assert error_rates('abc def', 'abd def') == {
+        'chars': 7, 'char_edits': 1, 'words': 2, 'word_edits': 1}
+
+
+@_todo
+def test_error_rates_substitutes_equal() -> None:
+    assert error_rates('4 x 6 u', '4 × 6 µ')['char_edits'] == 0
+
+
+# --- line_coverage ---------------------------------------------------
+
+@_todo
+def test_line_coverage_invented() -> None:
+    ref = ['Clitocybe admissa grows on soil', 'second line of text here']
+    out = ['Chacque administr grows on soil second', 'line of text here',
+           'an entirely fluent invented sentence']
+    assert line_coverage(ref, out) == {
+        'reference_lines': 2, 'dropped': 0,
+        'output_lines': 3, 'invented': 1}
+
+
+@_todo
+def test_line_coverage_dropped() -> None:
+    assert line_coverage(['a b c d', 'e f g h'], ['a b c d']) == {
+        'reference_lines': 2, 'dropped': 1,
+        'output_lines': 1, 'invented': 0}
+
+
+@_todo
+def test_line_coverage_short_lines_not_invented() -> None:
+    assert line_coverage(['a b c d'], ['a b c d', 'x y']) == {
+        'reference_lines': 1, 'dropped': 0,
+        'output_lines': 1, 'invented': 0}
+
+
+# --- names -----------------------------------------------------------
+
+@_todo
+def test_reference_names_gets_canonical_text() -> None:
+    seen: List[str] = []
+
+    def finder(text: str) -> List[str]:
+        seen.append(text)
+        return ['Agaricus campestris']
+
+    assert reference_names('*Agaricus cam-\npestris* L.', finder) == [
+        'Agaricus campestris']
+    assert seen == ['Agaricus campestris L.']
+
+
+@_todo
+def test_names_found() -> None:
+    names = ['Carduus crispus', 'Carduus crispus', 'Puccinia']
+    out = 'Carduus crispus and Carduus  crispis and Puccinia'
+    assert names_found(names, out) == {'names': 3, 'found': 2}
+
+
+@_todo
+def test_names_found_whole_words() -> None:
+    assert names_found(['Puccinia'], 'Pucciniastrum') == {
+        'names': 1, 'found': 0}
+
+
+@_todo
+def test_names_found_markup_and_hyphens() -> None:
+    assert names_found(['Agaricus campestris'],
+                       '<i>Agaricus cam-\npestris</i>') == {
+        'names': 1, 'found': 1}
+
+
+# --- special_chars ---------------------------------------------------
+
+@_todo
+def test_special_chars() -> None:
+    assert special_chars('µm × 4 ± 1° Bánhegyi',
+                         'um x 4 ± 1° Banhegyi') == {
+        'reference': 5, 'found': 2}
+
+
+@_todo
+def test_special_chars_micro_and_mu_same() -> None:
+    assert special_chars('µm', 'μm') == {'reference': 1, 'found': 1}
+
+
+@_todo
+def test_special_chars_substitute_not_counted() -> None:
+    assert special_chars('4 x 6', '4 × 6') == {'reference': 0, 'found': 0}
+
+
+# --- structure_sums --------------------------------------------------
+
+_GRADES: Dict[str, Any] = {
+    'stem': 's1',
+    'structure': {'grader': 'claude', 'tools': {'docling': {
+        '7': {'headings': 2, 'captions': 'n/a', 'emphasis': 0},
+        '8': {'headings': 1, 'captions': 2, 'emphasis': 'n/a'},
+    }}},
+}
+
+
+@_todo
+def test_structure_sums() -> None:
+    assert structure_sums(_GRADES, 'docling') == {
+        'headings': [3.0, 2], 'captions': [2.0, 1], 'emphasis': [0.0, 1]}
+
+
+@_todo
+def test_structure_sums_missing() -> None:
+    assert structure_sums(_GRADES, 'olmocr') == {}
+    assert structure_sums(None, 'docling') == {}
+    assert structure_sums({'stem': 's1'}, 'docling') == {}
+
+
+# --- score_document / pool / summarize -------------------------------
+
+@_todo
+def test_score_document_shape() -> None:
+    score = score_document(_REF, 'Body one Carduus crispus and Agaricus.',
+                           ['Carduus crispus'], 1, _GRADES, 'docling')
+    assert set(score) == {'errors', 'lines', 'names', 'special',
+                          'emphasis', 'apparatus', 'structure', 'figures'}
+    assert score['names'] == {'names': 1, 'found': 1}
+    assert score['figures'] == {'reference': 2, 'output': 1}
+    assert score['structure']['headings'] == [3.0, 2]
+
+
+def _doc(chars: int, char_edits: int, figures: Optional[int] = 1,
+         headings: Optional[List[float]] = None) -> Dict[str, Any]:
+    return {
+        'errors': {'chars': chars, 'char_edits': char_edits,
+                   'words': chars // 5, 'word_edits': char_edits // 2},
+        'lines': {'reference_lines': 10, 'dropped': 1,
+                  'output_lines': 10, 'invented': 0},
+        'names': {'names': 4, 'found': 3},
+        'special': {'reference': 0, 'found': 0},
+        'emphasis': {'reference': 5, 'output': 4, 'found': 4},
+        'apparatus': {'apparatus': 2, 'apparatus_found': 1,
+                      'extra_found': 0},
+        'structure': {'headings': headings or [2.0, 1]},
+        'figures': {'reference': 1, 'output': figures},
+    }
+
+
+@_todo
+def test_pool() -> None:
+    pooled = pool([_doc(100, 10), _doc(300, 10, headings=[1.0, 2])])
+    assert pooled['cer'] == pytest.approx(20 / 400)
+    assert pooled['wer'] == pytest.approx(10 / 80)
+    assert pooled['dropped'] == pytest.approx(2 / 20)
+    assert pooled['invented'] == 0.0
+    assert pooled['names'] == pytest.approx(6 / 8)
+    assert pooled['special'] is None
+    assert pooled['emphasis_recall'] == pytest.approx(8 / 10)
+    assert pooled['emphasis_precision'] == 1.0
+    assert pooled['apparatus'] == pytest.approx(2 / 4)
+    assert pooled['structure.headings'] == pytest.approx(3 / 3)
+    assert pooled['structure.tables'] is None
+    assert pooled['figures_reference'] == 2
+    assert pooled['figures_output'] == 2
+
+
+@_todo
+def test_pool_figures_none_when_not_extracted() -> None:
+    assert pool([_doc(100, 0, figures=None)])['figures_output'] is None
+
+
+@_todo
+def test_summarize_groups_and_excluded() -> None:
+    scores = {
+        'docling': {'a': _doc(100, 10), 'b': _doc(100, 0),
+                    'c': _doc(100, 50)},
+        'olmocr': {'a': _doc(100, 20), 'b': _doc(100, 10)},
+    }
+    summary = summarize(scores, {'a': 'g1', 'b': 'g2', 'c': 'g2'})
+    assert summary['excluded'] == ['c']
+    assert summary['all']['docling']['cer'] == pytest.approx(10 / 200)
+    assert summary['groups']['g2']['olmocr']['cer'] == pytest.approx(0.1)
+    assert sorted(summary['groups']) == ['g1', 'g2']
+
+
+@_todo
+def test_render_markdown() -> None:
+    summary = summarize({'docling': {'a': _doc(100, 5)}}, {'a': 'g1'})
+    text = render_markdown(summary)
+    assert text.index('## All documents') < text.index('## g1')
+    assert '| docling |' in text
+    assert any(line.startswith('| CER |') and '0.050' in line
+               for line in text.splitlines())
+
+
+# --- find_output -----------------------------------------------------
+
+@_todo
+def test_find_output(tmp_path: Path) -> None:
+    (tmp_path / 's.txt').write_text('x', encoding='utf-8')
+    assert find_output(tmp_path, 's') == tmp_path / 's.txt'
+    (tmp_path / 's.md').write_text('x', encoding='utf-8')
+    assert find_output(tmp_path, 's') == tmp_path / 's.md'
+    assert find_output(tmp_path, 'other') is None
+
+
+# --- main ------------------------------------------------------------
+
+def _scan_set(tmp_path: Path) -> Path:
+    set_dir = tmp_path / 'set'
+    (set_dir / 'refs').mkdir(parents=True)
+    (set_dir / 'grades').mkdir()
+    (set_dir / 'manifest.json').write_text(json.dumps({
+        'version': 1,
+        'documents': [{'stem': 's1', 'group': 'g1'}],
+    }), encoding='utf-8')
+    (set_dir / 'refs' / 's1.md').write_text(_REF, encoding='utf-8')
+    frozen = set_dir / 'refs' / 's1.claude.md'
+    frozen.write_text('ignored', encoding='utf-8')
+    (set_dir / 'grades' / 's1.json').write_text(json.dumps(_GRADES),
+                                                encoding='utf-8')
+    return set_dir
+
+
+def _batch(tmp_path: Path, name: str = 'batch') -> Path:
+    batch = tmp_path / name
+    (batch / 'docling').mkdir(parents=True)
+    (batch / 'baseline').mkdir()
+    (batch / 'docling' / 's1.md').write_text(
+        'Body one *Carduus*\ncrispus and Agaricus.\n', encoding='utf-8')
+    (batch / 'docling' / 's1.figures.json').write_text(
+        '[{}]', encoding='utf-8')
+    (batch / 'baseline' / 's1.txt').write_text(
+        'Body one Carduus\ncrispus and Agaricus.\n', encoding='utf-8')
+    return batch
+
+
+@_todo
+def test_main_json(tmp_path: Path,
+                   capsys: pytest.CaptureFixture[str]) -> None:
+    set_dir = _scan_set(tmp_path)
+    batch = _batch(tmp_path)
+    assert main(['--set-dir', str(set_dir), '--format', 'json',
+                 str(batch)], finder=lambda text: ['Carduus crispus']) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary['excluded'] == []
+    assert summary['all']['docling']['cer'] == 0.0
+    assert summary['all']['docling']['figures_output'] == 1
+    assert summary['all']['baseline']['figures_output'] is None
+    assert summary['all']['baseline']['emphasis_recall'] == 0.0
+    assert summary['all']['docling']['names'] == 1.0
+
+
+@_todo
+def test_main_markdown(tmp_path: Path,
+                       capsys: pytest.CaptureFixture[str]) -> None:
+    set_dir = _scan_set(tmp_path)
+    batch = _batch(tmp_path)
+    assert main(['--set-dir', str(set_dir), str(batch)],
+                finder=lambda text: []) == 0
+    assert '## All documents' in capsys.readouterr().out
+
+
+@_todo
+def test_main_scored_twice_is_error(tmp_path: Path,
+                                    capsys: pytest.CaptureFixture[str]
+                                    ) -> None:
+    set_dir = _scan_set(tmp_path)
+    one = _batch(tmp_path, 'one')
+    two = _batch(tmp_path, 'two')
+    assert main(['--set-dir', str(set_dir), str(one), str(two)],
+                finder=lambda text: []) == 2
+    assert 'scored twice' in capsys.readouterr().err
+
+
+def test_main_rejects_unknown_flag(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        main(['--set-dir', str(tmp_path), '--formt', 'json',
+              str(tmp_path)])

@@ -290,15 +290,25 @@ with the references.  Before comparing, it removes the markup
 superscripts and subscripts, reduces any run of three or more dots
 (spaced or not) to one leader mark, ignores whitespace before punctuation,
 closes up hyphenated line ends and sets the prefixed lines aside.
-The printed substitutes for × and µ (x, ⇌, =; u) count as the
-character they stand for (operator, 2026-12-06).  It measures:
+The printed substitutes for × and µ (x, ⇌; u) count as the
+character they stand for (operator, 2026-12-06); `=` does not, since
+mapping it would break real equals signs (operator, 2026-12-08).
+Hyphens at line ends are closed up on both sides, true compounds
+included, so a tool is marked down only for keeping such a hyphen
+mid-line.  An output line at least 80 % similar to one of the
+reference's apparatus blocks, or contained in one, is set aside with
+it: tools join a caption's lines and split a head from its folio
+(operator, 2026-12-08).  It measures:
 
 * character and word error rates of the body text;
 * Latin names read exactly: the names come from the references via
   local gnfinder;
 * special characters kept (µ × ± ° and diacritics);
 * lines dropped, and lines invented (text that matches no reference
-  line: the fluent substitutions vision models make);
+  line: the fluent substitutions vision models make): a line counts
+  when under half its words align with the other text, and an output
+  line of fewer than three words never counts as invented (operator,
+  2026-12-08);
 * the structure grades above, averaged per item.
 
 Wherever emphasis is compared, it is compared word by word, and a
