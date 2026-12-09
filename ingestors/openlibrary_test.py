@@ -22,12 +22,6 @@ from .licenses import LicensePolicy
 from .mock_database import MockDatabase
 from .openlibrary import OpenLibraryIngestor
 
-# Bare skeleton until the implementation lands (CLAUDE.md: TDD, xfail
-# at head).  raises= keeps a broken test from hiding as an xfail.
-pytestmark = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True,
-    reason='OpenLibraryIngestor is a skeleton')
-
 FRIES = 'OL158825A'
 FRIES_2 = 'OL7281580A'
 
