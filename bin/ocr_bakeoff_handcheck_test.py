@@ -65,6 +65,31 @@ def test_tokens_emphasis_tags_on_separate_lines() -> None:
         _t('Agaricus', True), _t('campestris', True), _t('L', initial=True)]
 
 
+_entity_todo = pytest.mark.xfail(strict=True,
+                                 reason='HTML entities: fix follows')
+
+
+@_entity_todo
+def test_strip_unescapes_entities() -> None:
+    assert strip_markup('Singer &amp; Digilio &#233;t&eacute;') == \
+        'Singer & Digilio été'
+
+
+@_entity_todo
+def test_strip_escaped_tag_is_text_not_markup() -> None:
+    assert strip_markup('&lt;i&gt;x&lt;/i&gt; 4 &lt; 5') == '<i>x</i> 4 < 5'
+
+
+@_entity_todo
+def test_tokens_escaped_tag_is_not_emphasis() -> None:
+    assert tokens('&lt;i&gt;Agaricus &amp; Boletus') == [
+        _t('i>Agaricus'), _t('Boletus')]
+
+
+def test_escape_plain_keeps_entity_text() -> None:
+    assert strip_markup(escape_plain('a &amp; b')) == 'a &amp; b'
+
+
 def test_strip_table() -> None:
     assert strip_markup('| *a* | b |\n|---|---|\n| c | d |') == 'a b\nc d'
 
