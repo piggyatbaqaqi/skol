@@ -82,6 +82,7 @@ The following publication sources are defined:
 | `phaeocollybia-norvell-bhl` | Phaeocollybia of Pacific Northwest North America (BHL; licensed by operator assertion, US government work) | API | https://www.biodiversitylibrary.org/bibliography/121387 (`bibliography_id`, `license_assertion`; needs `BHL_API_KEY`) |
 | `systema-mycologicum-bhl` | Systema mycologicum, Fries 1821-1832 (BHL; NYBG copy, 3 volumes incl. the 1832 Index) | API | https://www.biodiversitylibrary.org/bibliography/5378 (`bibliography_id`; needs `BHL_API_KEY`) |
 | `fries-bhl` | Elias Magnus Fries (BHL; 7 mycological/lichenological titles, no parts) | API | https://www.biodiversitylibrary.org/creator/178257 (`creator_id`, `title_ids`, `include_parts: False`; needs `BHL_API_KEY`) |
+| `fries-openlibrary` | Elias Magnus Fries (Open Library → Internet Archive scans; 13 fungal/lichen works across 5 author records) | API | https://openlibrary.org/authors/OL158825A (`author_ids`, `work_ids`) |
 
 ### Verbosity Levels
 

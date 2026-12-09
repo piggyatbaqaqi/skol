@@ -53,6 +53,7 @@ try:
     from .medwin_publishers import MedwinPublishersIngestor
     from .mycosphere import MycosphereIngestor
     from .naturalis import NaturalisIngestor
+    from .openlibrary import OpenLibraryIngestor
     from .pensoft import PensoftIngestor
     from .pmc import PmcIngestor
     from .taylor_francis import TaylorFrancisIngestor
@@ -69,6 +70,7 @@ except ImportError:
     from ingestors.medwin_publishers import MedwinPublishersIngestor
     from ingestors.mycosphere import MycosphereIngestor
     from ingestors.naturalis import NaturalisIngestor
+    from ingestors.openlibrary import OpenLibraryIngestor
     from ingestors.pensoft import PensoftIngestor
     from ingestors.pmc import PmcIngestor
     from ingestors.taylor_francis import TaylorFrancisIngestor
@@ -88,6 +90,7 @@ INGESTOR_CLASSES = {
     'MedwinPublishersIngestor': MedwinPublishersIngestor,
     'MycosphereIngestor': MycosphereIngestor,
     'NaturalisIngestor': NaturalisIngestor,
+    'OpenLibraryIngestor': OpenLibraryIngestor,
     'PensoftIngestor': PensoftIngestor,
     'PmcIngestor': PmcIngestor,
     'TaylorFrancisIngestor': TaylorFrancisIngestor,

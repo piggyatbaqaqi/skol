@@ -503,6 +503,7 @@ class PublicationRegistry:
         'mykoweb-pholiota': 'https://mykoweb.com/robots.txt',
         'mykoweb-misc': 'https://mykoweb.com/robots.txt',
         'bhl': 'https://www.biodiversitylibrary.org/robots.txt',
+        'openlibrary': 'https://openlibrary.org/robots.txt',
         'mycosphere': 'https://mycosphere.org/robots.txt',
         'naturalis': 'https://repository.naturalis.nl/robots.txt',
         'pensoft': 'https://pensoft.net/robots.txt',
@@ -859,6 +860,44 @@ class PublicationRegistry:
                 '113215',  # Sveriges atliga och giftiga svampar (1861-69)
             ],
             'include_parts': False,
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'fries-openlibrary': {
+            # Elias Magnus Fries's Internet Archive scans as catalogued by
+            # Open Library, which splits him over five author records.
+            # Fills two Madrid-only BHL gaps (Hymenomycetes Europaei,
+            # Epicrisis; Trello #514) and adds other copies of Systema
+            # and Lichenographia: every scan and edition is kept, dedup
+            # is further up the stack (#405).  Scans also held from BHL
+            # are the same files (same document ids) and are skipped.
+            # work_ids: fungal and lichen works only, as in fries-bhl
+            # (operator, 2026-12-08); left out: floras, Systema orbis
+            # vegetabilis, Botaniska utflygter, the plant-name dictionary
+            # and the correspondence.
+            'name': 'Elias Magnus Fries (Open Library)',
+            'journal': None,  # an author
+            'address': 'https://openlibrary.org/authors/OL158825A',
+            'source': 'openlibrary',
+            'ingestor_class': 'OpenLibraryIngestor',
+            'mode': 'api',
+            'author_ids': ['OL158825A', 'OL7281580A', 'OL6004401A',
+                           'OL6059712A', 'OL12098562A'],
+            'work_ids': [
+                'OL1487037W',   # Hymenomycetes Europaei (1874)
+                'OL42996052W',  # Epicrisis systematis mycologici (1836)
+                'OL1487046W',   # Systema mycologicum (Google, 3 vols)
+                'OL1487049W',   # Systema mycologicum (Google, 2 vols)
+                'OL1487053W',   # Systema mycologicum (NYBG; also BHL)
+                'OL13112577W',  # Systema mycologicum (Google, 2 vols)
+                'OL19600827W',  # Systema mycologicum (Google, vol. 2)
+                'OL1487040W',   # Lichenographia (NYBG; also BHL)
+                'OL42996069W',  # Lichenographia (Wellcome)
+                'OL17328961W',  # Observationes mycologicae (also BHL)
+                'OL17329661W',  # Novae symbolae mycologicae (also BHL)
+                'OL1487045W',   # Sveriges atliga och giftiga svampar
+                'OL15432845W',  # Summa vegetabilium Scandinaviae
+            ],
             'rate_limit_min_ms': 1000,
             'rate_limit_max_ms': 3000,
         },
