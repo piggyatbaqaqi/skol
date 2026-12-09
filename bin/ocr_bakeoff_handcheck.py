@@ -27,7 +27,8 @@ What is compared ("Automatic measures" in docs/ocr_handcheck.md):
   character and word error rates of the body; reference lines dropped
   and output lines invented; Latin names (found in the reference by
   gnfinder) read exactly; special characters kept; emphasis recall and
-  precision, word by word, initials ignored; apparatus blocks found;
+  precision, word by word, initials ignored; captions and footnotes
+  read; running heads, folios and feet kept (unscored);
   the structure grades from ``grades/<stem>.json``; and, unscored, the
   tool's figure count beside the reference's caption blocks.
 
@@ -70,6 +71,12 @@ STRUCTURE_ITEMS: Tuple[str, ...] = (
 APPARATUS_PREFIXES: Tuple[str, ...] = (
     'head', 'folio', 'foot', 'note', 'caption')
 EXTRA_PREFIX = 'extra'
+# How each apparatus prefix is scored: captions and footnotes are
+# content, read or not; running heads, folios and feet are reported as
+# kept, unscored, since the structure rubric lets a tool drop them.
+APPARATUS_KINDS: Dict[str, str] = {
+    'caption': 'captions', 'note': 'notes',
+    'head': 'heads', 'folio': 'heads', 'foot': 'heads'}
 
 # Below this share of its words aligned, a reference line is dropped
 # and an output line is invented.
@@ -124,12 +131,14 @@ class Reference:
     blank lines collapsed to one, none at either end.
     ``apparatus``: blocks of consecutive lines with the same prefix
     (prefix removed, lines joined by newlines), in page order.
+    ``kinds``: each apparatus block's prefix.
     ``extra``: the ``{{extra}}`` lines, prefix removed.
     ``captions``: the number of ``{{caption}}`` blocks.
     """
 
     body: str
     apparatus: List[str]
+    kinds: List[str]
     extra: List[str]
     captions: int
 
@@ -253,6 +262,7 @@ def parse_reference(markdown: str) -> Reference:
     return Reference(
         body=text,
         apparatus=['\n'.join(lines) for _, lines in blocks],
+        kinds=[prefix for prefix, _ in blocks],
         extra=extra,
         captions=sum(1 for prefix, _ in blocks if prefix == 'caption'),
     )
@@ -330,9 +340,10 @@ def _word_text(word: str) -> str:
 
 def set_aside(output: str,
               reference: Reference) -> Tuple[List[str], Dict[str, int]]:
-    """The output's body lines (raw, non-blank), and counts:
-    ``apparatus`` blocks in the reference, ``apparatus_found`` (blocks
-    some output line was set aside against) and ``extra_found``."""
+    """The output's body lines (raw, non-blank), and counts: for each
+    kind in ``APPARATUS_KINDS`` the reference's blocks of that kind and
+    ``<kind>_found`` (those some output line was set aside against);
+    and ``extra_found``."""
     blocks = [canonical(strip_markup(b)) for b in reference.apparatus]
     extras = [canonical(strip_markup(e)) for e in reference.extra]
     body: List[str] = []
@@ -353,8 +364,14 @@ def set_aside(output: str,
             found.add(hit)
             continue
         body.append(line)
-    return body, {'apparatus': len(blocks), 'apparatus_found': len(found),
-                  'extra_found': len(extra_found)}
+    counts: Dict[str, int] = {}
+    for kind in dict.fromkeys(APPARATUS_KINDS.values()):
+        mine = [i for i, prefix in enumerate(reference.kinds)
+                if APPARATUS_KINDS[prefix] == kind]
+        counts[kind] = len(mine)
+        counts[f'{kind}_found'] = len(found.intersection(mine))
+    counts['extra_found'] = len(extra_found)
+    return body, counts
 
 
 def _best_block(text: str, blocks: Sequence[str]) -> Optional[int]:
@@ -557,8 +574,12 @@ def pool(docs: Sequence[Dict[str, Any]]) -> Dict[str, Optional[float]]:
                                  total('emphasis', 'reference')),
         'emphasis_precision': ratio(total('emphasis', 'found'),
                                     total('emphasis', 'output')),
-        'apparatus': ratio(total('apparatus', 'apparatus_found'),
-                           total('apparatus', 'apparatus')),
+        'captions': ratio(total('apparatus', 'captions_found'),
+                          total('apparatus', 'captions')),
+        'notes': ratio(total('apparatus', 'notes_found'),
+                       total('apparatus', 'notes')),
+        'heads_kept': ratio(total('apparatus', 'heads_found'),
+                            total('apparatus', 'heads')),
     }
     for item in STRUCTURE_ITEMS:
         sums = [doc['structure'].get(item, [0.0, 0]) for doc in docs]
@@ -608,9 +629,11 @@ MEASURES: List[Tuple[str, str]] = [
     ('special', 'Special characters kept'),
     ('emphasis_recall', 'Emphasis recall'),
     ('emphasis_precision', 'Emphasis precision'),
-    ('apparatus', 'Apparatus blocks found'),
+    ('captions', 'Captions read'),
+    ('notes', 'Footnotes read'),
 ] + [(f'structure.{item}', f'Structure: {item.replace("_", " ")}')
      for item in STRUCTURE_ITEMS] + [
+    ('heads_kept', 'Running heads and folios kept (unscored)'),
     ('figures_output', 'Figures cropped (unscored)'),
     ('figures_reference', 'Caption blocks in references'),
 ]

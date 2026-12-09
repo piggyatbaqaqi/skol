@@ -139,9 +139,6 @@ def test_canonical(text: str, expected: str) -> None:
 
 # --- parse_reference -------------------------------------------------
 
-_split_todo = pytest.mark.xfail(
-    strict=True, reason='apparatus split into captions, notes, heads: '
-    'implementation follows')
 
 _REF = """<!-- page 2 -->
 {{head}} 12 *Journal of Mycology* [Vol. 11
@@ -159,7 +156,6 @@ ricus.
 """
 
 
-@_split_todo
 def test_parse_reference() -> None:
     assert parse_reference(_REF) == Reference(
         body='Body one *Carduus*\ncrispus and Aga-\nricus.',
@@ -239,7 +235,6 @@ def test_emphasis_false_positive_counts_in_output() -> None:
 
 # --- set_aside -------------------------------------------------------
 
-@_split_todo
 def test_set_aside() -> None:
     ref = parse_reference(_REF)
     output = ('12 Journal of Mycology [Vol. 11\n'
@@ -257,7 +252,6 @@ def test_set_aside() -> None:
                       'extra_found': 1}
 
 
-@_split_todo
 def test_set_aside_head_split_from_folio() -> None:
     ref = parse_reference('{{head}} 12 *Journal of Mycology* [Vol. 11\n'
                           'body text here\n')
@@ -267,7 +261,6 @@ def test_set_aside_head_split_from_folio() -> None:
     assert counts['heads_found'] == 1
 
 
-@_split_todo
 def test_set_aside_footnote_is_a_note_running_foot_is_a_head() -> None:
     ref = parse_reference('body text here\n'
                           '{{note}} 1 Saccardo, Syll. Fung. 6: 220.\n'
@@ -409,8 +402,7 @@ def _doc(chars: int, char_edits: int, figures: Optional[int] = 1,
         'names': {'names': 4, 'found': 3},
         'special': {'reference': 0, 'found': 0},
         'emphasis': {'reference': 5, 'output': 4, 'found': 4},
-        'apparatus': {'apparatus': 2, 'apparatus_found': 1,
-                      'captions': 2, 'captions_found': 1,
+        'apparatus': {'captions': 2, 'captions_found': 1,
                       'notes': 1, 'notes_found': 1,
                       'heads': 4, 'heads_found': 0,
                       'extra_found': 0},
@@ -452,7 +444,6 @@ def test_summarize_groups_and_excluded() -> None:
     assert sorted(summary['groups']) == ['g1', 'g2']
 
 
-@_split_todo
 def test_pool_apparatus_split() -> None:
     pooled = pool([_doc(100, 10), _doc(300, 10)])
     assert pooled['captions'] == pytest.approx(2 / 4)
@@ -461,7 +452,6 @@ def test_pool_apparatus_split() -> None:
     assert 'apparatus' not in pooled
 
 
-@_split_todo
 def test_render_markdown_apparatus_rows() -> None:
     summary = summarize({'docling': {'a': _doc(100, 5)}}, {'a': 'g1'})
     labels = [line.split('|')[1].strip()
