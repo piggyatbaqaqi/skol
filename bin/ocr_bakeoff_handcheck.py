@@ -42,6 +42,7 @@ Usage::
 """
 
 import argparse
+import html
 import json
 import re
 import string
@@ -100,6 +101,9 @@ _COMMENT = re.compile(r'^\s*<!--.*-->\s*$')
 _SCRIPT = re.compile(r'[\^_]\{([^}]*)\}')
 # A tag starts with a name, / or ! and ends on its own line.
 _TAG = re.compile(r'<[A-Za-z/!][^<>\n]*>')
+# An HTML character reference: named, decimal or hexadecimal.
+_ENTITY = re.compile(
+    r'&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);')
 _EM_TAG = re.compile(r'<(/?)(?:i|em)>', re.I)
 _HEADING = re.compile(r'^\s*#{1,6}\s+')
 _SEPARATOR_CELL = re.compile(r'^:?-{2,}:?$')
@@ -147,7 +151,7 @@ def strip_markup(text: str) -> str:
     text = _hold_escapes(text)
     text = _SCRIPT.sub(lambda m: m.group(1).replace('*', _LITERAL_STAR),
                        text)
-    text = _TAG.sub('', text)
+    text = _unescape_entities(_TAG.sub('', text))
     text = re.sub(r'\*+', '', text)
     text = re.sub(r'(?<![\w])_+(?=\S)|(?<=\S)_+(?![\w])', '', text)
     lines = [_table_line(_HEADING.sub('', line))
@@ -169,11 +173,22 @@ def _table_line(line: str) -> Optional[str]:
 
 def escape_plain(text: str) -> str:
     """Plain text (a ``.txt`` output) made inert to the markup the other
-    functions read: ``*``, ``_``, ``<``, ``^{``, and ``#`` or ``|`` at a
-    line start are kept as characters."""
+    functions read: ``*``, ``_``, ``<``, ``&``, ``^{``, and ``#`` or ``|``
+    at a line start are kept as characters."""
     text = text.replace('\\', '\\\\')
-    text = re.sub(r'([*_<^])', r'\\\1', text)
+    text = re.sub(r'([*_<&^])', r'\\\1', text)
     return re.sub(r'(?m)^(\s*)([#|])', r'\1\\\2', text)
+
+
+def _unescape_entities(text: str) -> str:
+    """HTML character references decoded; a decoded ASCII punctuation
+    character is held as an escape, so ``&lt;i&gt;`` stays text."""
+    def decode(m: 're.Match[str]') -> str:
+        char = html.unescape(m.group(0))
+        if len(char) == 1 and char in string.punctuation:
+            return chr(_ESCAPE_BASE + ord(char))
+        return char
+    return _ENTITY.sub(decode, text)
 
 
 def _hold_escapes(text: str) -> str:
@@ -251,7 +266,7 @@ def tokens(markdown: str) -> List[Token]:
                        text)
     text = _EM_TAG.sub(lambda m: _EM_CLOSE if m.group(1) else _EM_OPEN,
                        text)
-    text = _TAG.sub('', text)
+    text = _unescape_entities(_TAG.sub('', text))
     text = _MARKED_HYPHEN.sub(r'\1\2\3', text)
     chars: List[Tuple[str, bool]] = []
     star = html = under = False
