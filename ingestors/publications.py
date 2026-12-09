@@ -901,6 +901,29 @@ class PublicationRegistry:
             'rate_limit_min_ms': 1000,
             'rate_limit_max_ms': 3000,
         },
+        'fries-elenchus-ia': {
+            # Fries, Elenchus fungorum (1828): BHL holds only a pointer
+            # to Madrid (Trello #514) and Open Library links no scan.
+            # Three Google scans on IA, all NOT_IN_COPYRIGHT (checked
+            # 2026-12-08): Michigan's copy (01, 409 images; both volumes)
+            # and Oxford's two (00, 153; 02, 263).  Every scan is kept;
+            # dedup is further up the stack (#405).  The 1952 reprint
+            # scans (elenchusfungorum0001elia, 0002elia, bwb_S0-CQS-833)
+            # are lending-library only.  InternetArchiveIngestor does no
+            # licence check, so the query names each item.
+            'name': 'Elias Magnus Fries, Elenchus fungorum (Internet Archive)',
+            'journal': None,  # a book
+            'address': 'https://archive.org/details/elenchusfungoru01friegoog',
+            'source': 'internet-archive',
+            'ingestor_class': 'InternetArchiveIngestor',
+            'mode': 'web',
+            'query': ('identifier:(elenchusfungoru00friegoog OR '
+                      'elenchusfungoru01friegoog OR '
+                      'elenchusfungoru02friegoog)'),
+            'download_xml': True,
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
+        },
         'persoonia-naturalis': {
             # Full run 1959-present as per-article PDFs with Highwire
             # metadata.  Overlaps persoonia-pmc (vol. 20+, 2008-) and the
