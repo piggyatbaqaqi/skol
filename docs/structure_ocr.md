@@ -154,6 +154,23 @@ The cost: the JSON is bulky. The MycoKeys 2018 article's file is 703 KB, against
 
 Neither format has given us italics so far. Docling leaves its `formatting` field empty, and Granite produced no inline formatting tags on the MycoKeys article. olmOCR marks a few (§7).
 
+### Granite Docling V2 dropped from the bake-off (2026-12-11)
+
+The operator decided (Trello JnXFTlbK) to stop running Granite in the
+bake-off:
+
+* **It's slow.** Locally on round100 (batch `20261211T004252`) it ran at
+  8.6 pages/min, against Docling's 106.5 and olmOCR's 43.7.
+* **It failed outright once.** On `taxpub_mycokeys_2022_3e6ee92a` it
+  stopped with "Invalid DocLang XML: unclosed CDATA section", in both
+  smoke runs.
+* **Its strength is tables,** and the Markdown it produces can't
+  represent cells that span several rows or columns.  Whether a second
+  tool reads table pages is a separate question (§9, E6-1a-2h5), and
+  olmOCR is the lead candidate there.
+
+Its code stays in `bin/` for now, so that question can still test it.
+
 ## 7. Smoke-test findings: olmOCR on scans (2026-12-03)
 
 The operator reviewed olmOCR's markdown for the three scans in the smoke
@@ -311,3 +328,34 @@ other publishers (see §7 for scans).
 
 These are measurements, not a decision: choosing the tool is the
 operator's (Trello JnXFTlbK).
+
+## 9. Plan from here (2026-12-11)
+
+The operator approved this order (Trello JnXFTlbK):
+
+1. **Rerun the 30 scans locally with the operator's languages,** scored
+   with `bin/ocr_bakeoff_handcheck.py`.  Three runs:
+   * Docling with each document's main languages
+     (`scans30/manifest.json`);
+   * Docling with the minority languages added
+     (`scans30/manifest-minority.json`; 11 of the 30 documents differ);
+   * olmOCR.
+
+   The languages were checked by hand by the operator (ocr-bakeoff
+   commits 321b0e1, 7c3441e).
+2. **E6-1a-2h4 (Trello v6omG0VW):** Tesseract `--user-words` built from
+   Index Fungorum.  Do taxon names improve?
+3. **Choose the main OCR tool,** record the decision in §6, and close
+   E6-1a-2.  Remove the stray "Use code with caution." line from §2 at
+   the same time.
+4. **E6-1a-2h5 (Trello 7KxB4Fvy):** hybrid OCR for tables.  Pages where
+   Docling finds a table, or where Tesseract's orientation check reports
+   a rotation, go to a second tool.  It starts with a scorer that checks
+   table structure: the current scorers only count cell text.
+
+Tables come after the main choice because they're 5% of scan pages and
+13% of born-digital ones, while taxon names and running text affect
+every page.  The main choice also shapes the table design.
+
+The small Trello card hcjiUpEw (the pytest network guard needs
+django.test) can be done alongside step 3.
