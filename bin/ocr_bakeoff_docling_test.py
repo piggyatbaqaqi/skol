@@ -74,13 +74,11 @@ class TestPipelineSettings:
             'do_table_structure': True,
             'generate_picture_images': True, 'images_scale': 2.0}
 
-    @pytest.mark.xfail(strict=True, reason='languages not implemented')
     def test_scan_languages_from_the_manifest(self) -> None:
         settings = pipeline_settings(True, ('deu', 'lat'))
         assert settings['languages'] == ['deu', 'lat']
         assert settings['ocr_engine'] == 'tesseract'
 
-    @pytest.mark.xfail(strict=True, reason='languages not implemented')
     def test_digital_ignores_languages(self) -> None:
         """RapidOCR reads only regions without a text layer."""
         assert pipeline_settings(False, ('deu',)) == pipeline_settings(False)
@@ -117,7 +115,6 @@ class TestConvertAll:
 
 
 class TestConvertAllLanguages:
-    @pytest.mark.xfail(strict=True, reason='languages not implemented')
     def test_one_converter_per_scan_and_languages(
             self, tmp_path: Path) -> None:
         built: List[Any] = []
@@ -214,7 +211,6 @@ def test_build_converter() -> None:
         assert hasattr(build_converter(scan), 'convert')
 
 
-@pytest.mark.xfail(strict=True, reason='languages not implemented')
 def test_build_converter_with_languages() -> None:
     pytest.importorskip('docling')
     converter = build_converter(True, ('deu', 'lat'))

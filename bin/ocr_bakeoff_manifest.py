@@ -17,6 +17,8 @@ A manifest is a JSON file listing the documents of one bake-off run::
 defaults to false.  A scan drawn by ``ocr_bakeoff_scans.py`` also has
 ``group``, ``dpi`` (the lowest page resolution) and ``source_pages``
 ([first, last] page of the original PDF that the excerpt holds).
+Any document may have ``languages``, a non-empty list of Tesseract
+language codes (``["deu", "lat"]``) for OCRing it.
 Relative paths are relative to the manifest's directory.  Standard
 library only: the Docling and olmOCR conda envs
 import it too.
@@ -42,6 +44,7 @@ class Entry:
     group: Optional[str] = None
     dpi: Optional[float] = None
     source_pages: Optional[Tuple[int, int]] = None
+    languages: Optional[Tuple[str, ...]] = None
 
 
 def _pages(value: Optional[List[int]]) -> Optional[Tuple[int, int]]:
@@ -49,11 +52,23 @@ def _pages(value: Optional[List[int]]) -> Optional[Tuple[int, int]]:
     return None if value is None else (int(value[0]), int(value[1]))
 
 
+def _languages(value: Any, where: str) -> Optional[Tuple[str, ...]]:
+    """``languages`` as a tuple; ValueError unless a non-empty list of
+    strings."""
+    if value is None:
+        return None
+    if (not isinstance(value, list) or not value
+            or not all(isinstance(code, str) and code for code in value)):
+        raise ValueError(f'{where}: languages must be a non-empty list of '
+                         f'language codes, not {value!r}')
+    return tuple(value)
+
+
 def load_manifest(path: Path) -> List[Entry]:
     """Read a manifest.
 
     Raises ValueError for an unknown version, a document without
-    ``stem`` or ``pdf``, or a repeated stem.
+    ``stem`` or ``pdf``, a repeated stem, or malformed ``languages``.
     """
     path = Path(path)
     data: Dict[str, Any] = json.loads(path.read_text(encoding='utf-8'))
@@ -80,5 +95,7 @@ def load_manifest(path: Path) -> List[Entry]:
                              resolve(doc.get('text')),
                              bool(doc.get('scan', False)),
                              doc.get('doc_id'), doc.get('group'),
-                             doc.get('dpi'), _pages(doc.get('source_pages'))))
+                             doc.get('dpi'), _pages(doc.get('source_pages')),
+                             _languages(doc.get('languages'),
+                                        f'{path}: document {stem!r}')))
     return entries

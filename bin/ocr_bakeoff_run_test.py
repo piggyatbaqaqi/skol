@@ -655,9 +655,6 @@ class TestGraniteOutputs:
             'b': out / 'b.md'}
 
 
-XFAIL = pytest.mark.xfail(strict=True, reason='not implemented')
-
-
 class TestPythonPath:
     """Our own scripts (Docling, Granite) import ``skol_share`` from the
     repo root and modules from ``bin/``; neither is installed in the
@@ -665,7 +662,6 @@ class TestPythonPath:
     started from.  Locally, Granite failed with ``No module named
     'skol_share'`` (2026-12-10)."""
 
-    @XFAIL
     @pytest.mark.parametrize('config', ['docling', 'granite'])
     @pytest.mark.parametrize('env_root', [None, Path('/opt/envs')])
     def test_repo_and_bin_first(self, config: str,
@@ -676,7 +672,6 @@ class TestPythonPath:
         assert env['PYTHONPATH'].split(os.pathsep) == [
             str(REPO), str(BIN), '/elsewhere']
 
-    @XFAIL
     def test_no_existing_pythonpath(self) -> None:
         env = tool_env('docling', None, {'PATH': '/bin'})
         assert env is not None
@@ -684,7 +679,6 @@ class TestPythonPath:
         assert env['PATH'] == '/bin'
         assert 'VIRTUAL_ENV' not in env
 
-    @XFAIL
     def test_defaults_to_os_environ(
             self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv('HF_HOME', '/cache/hf')
@@ -700,7 +694,6 @@ class TestPythonPath:
         assert olm is not None
         assert 'PYTHONPATH' not in olm
 
-    @XFAIL
     def test_run_config_passes_it(self, tmp_path: Path,
                                   entries: List[Entry]) -> None:
         fake = FakeRun()
@@ -711,7 +704,6 @@ class TestPythonPath:
         (kwargs,) = fake.kwargs
         assert kwargs['env']['PYTHONPATH'].startswith(str(REPO))
 
-    @XFAIL
     @pytest.mark.parametrize('config', ['docling', 'granite'])
     def test_script_starts_from_another_directory(
             self, config: str, tmp_path: Path,
@@ -748,7 +740,6 @@ ON_AC = {'ac_online': True, 'battery_percent': 99,
 
 
 class TestRunReport:
-    @XFAIL
     def test_pages_done_and_figures(self, tmp_path: Path,
                                     entries: List[Entry]) -> None:
         report = run_config('granite', tmp_path / 'm.json', entries,
@@ -760,7 +751,6 @@ class TestRunReport:
         assert report['pages_per_min'] == pytest.approx(4.0)
         assert report['figures'] == {'a': 3, 'b': 0}
 
-    @XFAIL
     def test_no_figure_index_is_none(self, tmp_path: Path,
                                      entries: List[Entry]) -> None:
         report = run_config('docling', tmp_path / 'm.json', entries,
@@ -769,7 +759,6 @@ class TestRunReport:
                             now=clock(0.0, 60.0), power=lambda: ON_AC)
         assert report['figures'] == {'a': None, 'b': None}
 
-    @XFAIL
     def test_speed_counts_only_documents_with_output(
             self, tmp_path: Path, entries: List[Entry]) -> None:
         """One of two 2-page documents came out: 2 pages in 60 s."""
@@ -783,7 +772,6 @@ class TestRunReport:
         assert report['pages_per_min'] == pytest.approx(2.0)
         assert report['est_pages_per_min'] == pytest.approx(20.0)
 
-    @XFAIL
     def test_no_output_means_no_speed(self, tmp_path: Path,
                                       entries: List[Entry]) -> None:
         report = run_config('olmocr', tmp_path / 'm.json', entries,
@@ -795,7 +783,6 @@ class TestRunReport:
         assert report['pages_per_min'] is None
         assert report['est_pages_per_min'] is None
 
-    @XFAIL
     def test_failure_means_no_speed(self, tmp_path: Path,
                                     entries: List[Entry]) -> None:
         """The time a failed run took is kept; a speed from it is not."""
@@ -810,7 +797,6 @@ class TestRunReport:
         assert report['est_pages_per_min'] is None
         assert report['est_seconds'] is None
 
-    @XFAIL
     def test_baseline_pages_done(self, tmp_path: Path,
                                  entries: List[Entry]) -> None:
         report = run_config('baseline', tmp_path / 'm.json', entries,
@@ -819,7 +805,6 @@ class TestRunReport:
         assert report['pages_per_min'] is None
         assert report['figures'] == {'a': None, 'b': None}
 
-    @XFAIL
     def test_power_is_recorded(self, tmp_path: Path,
                                entries: List[Entry]) -> None:
         report = run_config('docling', tmp_path / 'm.json', entries,
@@ -828,7 +813,6 @@ class TestRunReport:
                             now=clock(0.0, 60.0), power=lambda: ON_AC)
         assert report['power'] == ON_AC
 
-    @XFAIL
     def test_power_defaults_to_this_machine(
             self, tmp_path: Path, entries: List[Entry]) -> None:
         report = run_config('baseline', tmp_path / 'm.json', entries,
@@ -845,7 +829,6 @@ class TestOlmocrTemperature:
     (operator, 2026-12-10).  Runs are not reproducible at any
     temperature, so each configuration is run twice instead."""
 
-    @XFAIL
     def test_recorded(self, tmp_path: Path, entries: List[Entry]) -> None:
         report = run_config('olmocr', tmp_path / 'm.json', entries,
                             tmp_path / 'out', 2250.0, run=no_output,
@@ -867,7 +850,6 @@ class TestScanLanguages:
     """Docling's settings record the Tesseract languages of each scan:
     the manifest's ``languages``, or TESSERACT_LANGUAGES."""
 
-    @XFAIL
     def test_recorded(self, tmp_path: Path) -> None:
         entries = [Entry('a', make_pdf(tmp_path / 'a.pdf', 1)),
                    Entry('b', make_pdf(tmp_path / 'b.pdf', 1), scan=True),

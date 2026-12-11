@@ -5,14 +5,10 @@ import sys
 from pathlib import Path
 from typing import Dict, Optional
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from power_state import power_state  # noqa: E402
-
-pytestmark = pytest.mark.xfail(strict=True,
-                               reason='power_state not implemented')
 
 
 def supply(root: Path, name: str, files: Dict[str, str]) -> None:

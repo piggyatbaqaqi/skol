@@ -54,20 +54,17 @@ class TestLoadManifest:
         assert (entry.group, entry.dpi, entry.source_pages) == (
             None, None, None)
 
-    @pytest.mark.xfail(strict=True, reason='languages not implemented')
     def test_languages(self, tmp_path: Path) -> None:
         """Tesseract language codes for a scan (operator, 2026-12-10)."""
         path = write(tmp_path, [{'stem': 's', 'pdf': 's.pdf', 'scan': True,
                                  'languages': ['deu', 'lat']}])
         assert load_manifest(path)[0].languages == ('deu', 'lat')
 
-    @pytest.mark.xfail(strict=True, reason='languages not implemented')
     def test_languages_default_to_none(self, tmp_path: Path) -> None:
         entry = load_manifest(write(tmp_path, [{'stem': 't',
                                                 'pdf': 't.pdf'}]))[0]
         assert entry.languages is None
 
-    @pytest.mark.xfail(strict=True, reason='languages not implemented')
     @pytest.mark.parametrize('languages', ['fra', [], ['fra', 3]])
     def test_languages_must_be_a_list_of_codes(
             self, tmp_path: Path, languages: Any) -> None:

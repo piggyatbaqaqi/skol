@@ -14,8 +14,8 @@ and seconds per document.
 Settings: OCR on, with Docling's automatic engine choice (RapidOCR on
 this machine), table structure on, and picture images at 144 DPI.  A
 document the manifest marks as a scan is OCRed in full with Tesseract
-(``eng``, ``lat``, ``fra`` and ``deu``), so its old text layer is
-ignored.
+(``eng``, ``lat``, ``fra`` and ``deu``, or the manifest entry's
+``languages``), so its old text layer is ignored.
 
 ``--vram-limit-gib`` caps PyTorch's share of the GPU (see
 ``vram_limit``); the runner passes it on.
@@ -33,7 +33,7 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from env_config import common_parser, get_env_config
 # The manifest reader is shared with the runner.
@@ -47,28 +47,35 @@ TESSERACT_LANGUAGES = ['eng', 'lat', 'fra', 'deu']
 IMAGES_SCALE = 2.0
 
 
-def pipeline_settings(scan: bool) -> Dict[str, Any]:
-    """The Docling settings for one document, as recorded in run.json."""
+def pipeline_settings(scan: bool,
+                      languages: Optional[Tuple[str, ...]] = None,
+                      ) -> Dict[str, Any]:
+    """The Docling settings for one document, as recorded in run.json.
+    A scan's Tesseract uses ``languages``, default TESSERACT_LANGUAGES;
+    a digital PDF ignores them (RapidOCR reads only the regions without
+    a text layer)."""
     figures = {'generate_picture_images': True,
                'images_scale': IMAGES_SCALE}
     if scan:
         return {'do_ocr': True, 'ocr_engine': 'tesseract',
-                'languages': list(TESSERACT_LANGUAGES),
+                'languages': list(languages or TESSERACT_LANGUAGES),
                 'force_full_page_ocr': True, 'do_table_structure': True,
                 **figures}
     return {'do_ocr': True, 'ocr_engine': 'auto',
             'do_table_structure': True, **figures}
 
 
-def build_converter(scan: bool) -> Any:
-    """A Docling ``DocumentConverter`` with ``pipeline_settings(scan)``."""
+def build_converter(scan: bool,
+                    languages: Optional[Tuple[str, ...]] = None) -> Any:
+    """A Docling ``DocumentConverter`` with
+    ``pipeline_settings(scan, languages)``."""
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
         PdfPipelineOptions, TesseractOcrOptions)
     from docling.document_converter import (
         DocumentConverter, PdfFormatOption)
 
-    settings = pipeline_settings(scan)
+    settings = pipeline_settings(scan, languages)
     options = PdfPipelineOptions()
     options.do_ocr = settings['do_ocr']
     options.do_table_structure = settings['do_table_structure']
@@ -83,23 +90,25 @@ def build_converter(scan: bool) -> Any:
 
 
 def convert_all(entries: List[Entry], out_dir: Path,
-                make_converter: Callable[[bool], Any] = build_converter,
+                make_converter: Callable[..., Any] = build_converter,
                 ) -> Dict[str, Dict[str, Any]]:
     """Convert every entry's PDF into ``out_dir``.
 
     Returns, per stem, ``pages`` and ``seconds``, or ``error`` (the
     exception's text) for a document Docling failed on; one failure does
-    not stop the rest.  Converters are built once per ``scan`` value.
+    not stop the rest.  ``make_converter(scan, languages)`` is called
+    once per ``scan`` value and, for scans, per ``languages``.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    converters: Dict[bool, Any] = {}
+    converters: Dict[Tuple[bool, Optional[Tuple[str, ...]]], Any] = {}
     results: Dict[str, Dict[str, Any]] = {}
     for entry in entries:
-        if entry.scan not in converters:
-            converters[entry.scan] = make_converter(entry.scan)
+        key = (entry.scan, entry.languages if entry.scan else None)
+        if key not in converters:
+            converters[key] = make_converter(*key)
         started = time.time()
         try:
-            document = converters[entry.scan].convert(entry.pdf).document
+            document = converters[key].convert(entry.pdf).document
             (out_dir / f'{entry.stem}.md').write_text(
                 document.export_to_markdown(), encoding='utf-8')
             (out_dir / f'{entry.stem}.docling.json').write_text(
