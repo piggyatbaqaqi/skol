@@ -6,10 +6,13 @@ the clock are replaced by fakes.
 
 import hashlib
 import json
+import os
+import shutil
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 import pytest
 
@@ -17,7 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import ocr_bakeoff_run  # noqa: E402
 from gpu_clock import ClockSummary  # noqa: E402
-from ocr_bakeoff_docling import pipeline_settings  # noqa: E402
+from ocr_bakeoff_docling import (  # noqa: E402
+    TESSERACT_LANGUAGES, pipeline_settings)
 from ocr_bakeoff_granite import granite_settings  # noqa: E402
 from ocr_bakeoff_manifest import Entry  # noqa: E402
 from ocr_bakeoff_run import (  # noqa: E402
@@ -25,6 +29,9 @@ from ocr_bakeoff_run import (  # noqa: E402
     page_count, run_config, score_outputs, sha256, summary_dict,
     tool_command, tool_env)
 from vram_limit import vram_fraction  # noqa: E402
+
+BIN = Path(ocr_bakeoff_run.__file__).resolve().parent
+REPO = BIN.parent
 
 PARA = ('Hygrocybe is a genus of brightly coloured waxcap mushrooms that '
         'fruit in grassland.')
@@ -90,17 +97,25 @@ class FakeRun:
     """subprocess.run stand-in that writes Docling-style outputs."""
 
     def __init__(self, returncode: int = 0,
-                 stems: tuple = ('a', 'b')) -> None:
+                 stems: tuple = ('a', 'b'),
+                 figures: Optional[Dict[str, int]] = None) -> None:
         self.returncode = returncode
         self.stems = stems
+        self.figures = figures or {}
         self.commands: List[List[str]] = []
+        self.kwargs: List[Dict[str, Any]] = []
 
     def __call__(self, cmd: List[str], **kwargs: Any) -> Any:
         self.commands.append(cmd)
+        self.kwargs.append(kwargs)
         out = Path(cmd[cmd.index('--out-dir') + 1])
         out.mkdir(parents=True, exist_ok=True)
         for stem in self.stems:
             (out / f'{stem}.md').write_text(f'## Introduction\n\n{PARA}\n')
+        for stem, count in self.figures.items():
+            (out / f'{stem}.figures.json').write_text(
+                json.dumps([{'file': f'fig{i:03d}.png'}
+                            for i in range(count)]))
 
         class Done:
             returncode = self.returncode
@@ -230,6 +245,8 @@ class TestToolEnv:
     def test_venv_bin_first_on_path(self, config: str, env: str) -> None:
         result = tool_env(config, Path('/opt/envs'),
                           {'PATH': '/usr/bin:/bin', 'HF_HOME': '/cache/hf'})
+        assert result is not None
+        result.pop('PYTHONPATH', None)  # see TestPythonPath
         assert result == {'PATH': f'/opt/envs/{env}/bin:/usr/bin:/bin',
                           'VIRTUAL_ENV': f'/opt/envs/{env}',
                           'HF_HOME': '/cache/hf'}
@@ -322,8 +339,9 @@ class TestRunConfig:
         assert len(fake.commands) == 1
         assert sampler.paths == [out / 'gpu.csv']
         assert report['config'] == 'docling'
-        assert report['settings'] == {'digital': pipeline_settings(False),
-                                      'scan': pipeline_settings(True)}
+        # The whole dict also has scan_languages (TestScanLanguages).
+        assert report['settings']['digital'] == pipeline_settings(False)
+        assert report['settings']['scan'] == pipeline_settings(True)
         assert report['returncode'] == 0
         assert report['seconds'] == 60.0
         assert report['pages'] == 4
@@ -603,6 +621,8 @@ class TestGranite:
 
     def test_runs_in_the_docling_venv(self) -> None:
         result = tool_env('granite', Path('/opt/envs'), {'PATH': '/bin'})
+        assert result is not None
+        result.pop('PYTHONPATH', None)  # see TestPythonPath
         assert result == {'PATH': '/opt/envs/docling3.14/bin:/bin',
                           'VIRTUAL_ENV': '/opt/envs/docling3.14'}
 
@@ -633,3 +653,229 @@ class TestGraniteOutputs:
         (out / 'b.md').write_text('g')
         assert collect_outputs('granite', entries, out) == {
             'b': out / 'b.md'}
+
+
+XFAIL = pytest.mark.xfail(strict=True, reason='not implemented')
+
+
+class TestPythonPath:
+    """Our own scripts (Docling, Granite) import ``skol_share`` from the
+    repo root and modules from ``bin/``; neither is installed in the
+    tool envs, so both go first on PYTHONPATH, wherever the runner is
+    started from.  Locally, Granite failed with ``No module named
+    'skol_share'`` (2026-12-10)."""
+
+    @XFAIL
+    @pytest.mark.parametrize('config', ['docling', 'granite'])
+    @pytest.mark.parametrize('env_root', [None, Path('/opt/envs')])
+    def test_repo_and_bin_first(self, config: str,
+                                env_root: Optional[Path]) -> None:
+        env = tool_env(config, env_root,
+                       {'PATH': '/bin', 'PYTHONPATH': '/elsewhere'})
+        assert env is not None
+        assert env['PYTHONPATH'].split(os.pathsep) == [
+            str(REPO), str(BIN), '/elsewhere']
+
+    @XFAIL
+    def test_no_existing_pythonpath(self) -> None:
+        env = tool_env('docling', None, {'PATH': '/bin'})
+        assert env is not None
+        assert env['PYTHONPATH'].split(os.pathsep) == [str(REPO), str(BIN)]
+        assert env['PATH'] == '/bin'
+        assert 'VIRTUAL_ENV' not in env
+
+    @XFAIL
+    def test_defaults_to_os_environ(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv('HF_HOME', '/cache/hf')
+        env = tool_env('granite', None)
+        assert env is not None
+        assert env['HF_HOME'] == '/cache/hf'
+
+    def test_others_are_untouched(self) -> None:
+        """olmOCR is an installed package; the baseline runs nothing."""
+        assert tool_env('olmocr', None, {'PATH': '/bin'}) is None
+        assert tool_env('baseline', None, {'PATH': '/bin'}) is None
+        olm = tool_env('olmocr', Path('/opt/envs'), {'PATH': '/bin'})
+        assert olm is not None
+        assert 'PYTHONPATH' not in olm
+
+    @XFAIL
+    def test_run_config_passes_it(self, tmp_path: Path,
+                                  entries: List[Entry]) -> None:
+        fake = FakeRun()
+        run_config('granite', tmp_path / 'm.json', entries,
+                   tmp_path / 'out', 2000.0, run=fake,
+                   sampler=FakeSampler(THROTTLED), now=clock(0.0, 60.0),
+                   power=lambda: {})
+        (kwargs,) = fake.kwargs
+        assert kwargs['env']['PYTHONPATH'].startswith(str(REPO))
+
+    @XFAIL
+    @pytest.mark.parametrize('config', ['docling', 'granite'])
+    def test_script_starts_from_another_directory(
+            self, config: str, tmp_path: Path,
+            monkeypatch: pytest.MonkeyPatch) -> None:
+        """The regression: the tool's own ``--help`` in its conda env,
+        from a directory that is neither the repo nor bin/."""
+        if shutil.which('conda') is None:
+            pytest.skip('no conda')
+        envs = subprocess.run(['conda', 'env', 'list'], capture_output=True,
+                              text=True).stdout
+        if 'docling3.14' not in envs:
+            pytest.skip('no docling3.14 env')
+        monkeypatch.delenv('PYTHONPATH', raising=False)
+        command = tool_command(config, tmp_path / 'm.json', [],
+                               tmp_path / 'out')
+        assert command is not None
+        script = next(i for i, arg in enumerate(command)
+                      if arg.endswith('.py'))
+        done = subprocess.run(command[:script + 1] + ['--help'],
+                              cwd=tmp_path, env=tool_env(config, None),
+                              capture_output=True, text=True, timeout=300)
+        assert done.returncode == 0, done.stderr[-2000:]
+
+
+def no_output(cmd: List[str], **kwargs: Any) -> Any:
+    class Done:
+        returncode = 0
+    return Done()
+
+
+ON_AC = {'ac_online': True, 'battery_percent': 99,
+         'battery_status': 'Not charging', 'rapid_charge': False,
+         'platform_profile': 'performance'}
+
+
+class TestRunReport:
+    @XFAIL
+    def test_pages_done_and_figures(self, tmp_path: Path,
+                                    entries: List[Entry]) -> None:
+        report = run_config('granite', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0,
+                            run=FakeRun(figures={'a': 3, 'b': 0}),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['pages_done'] == 4
+        assert report['pages_per_min'] == pytest.approx(4.0)
+        assert report['figures'] == {'a': 3, 'b': 0}
+
+    @XFAIL
+    def test_no_figure_index_is_none(self, tmp_path: Path,
+                                     entries: List[Entry]) -> None:
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=FakeRun(),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['figures'] == {'a': None, 'b': None}
+
+    @XFAIL
+    def test_speed_counts_only_documents_with_output(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        """One of two 2-page documents came out: 2 pages in 60 s."""
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0,
+                            run=FakeRun(stems=('a',)),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['pages'] == 4
+        assert report['pages_done'] == 2
+        assert report['pages_per_min'] == pytest.approx(2.0)
+        assert report['est_pages_per_min'] == pytest.approx(20.0)
+
+    @XFAIL
+    def test_no_output_means_no_speed(self, tmp_path: Path,
+                                      entries: List[Entry]) -> None:
+        report = run_config('olmocr', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=no_output,
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['pages_done'] == 0
+        assert report['seconds'] == 60.0
+        assert report['pages_per_min'] is None
+        assert report['est_pages_per_min'] is None
+
+    @XFAIL
+    def test_failure_means_no_speed(self, tmp_path: Path,
+                                    entries: List[Entry]) -> None:
+        """The time a failed run took is kept; a speed from it is not."""
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0,
+                            run=FakeRun(returncode=1, stems=('a',)),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['seconds'] == 60.0
+        assert report['pages_done'] == 2
+        assert report['pages_per_min'] is None
+        assert report['est_pages_per_min'] is None
+        assert report['est_seconds'] is None
+
+    @XFAIL
+    def test_baseline_pages_done(self, tmp_path: Path,
+                                 entries: List[Entry]) -> None:
+        report = run_config('baseline', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, power=lambda: ON_AC)
+        assert report['pages_done'] == 2
+        assert report['pages_per_min'] is None
+        assert report['figures'] == {'a': None, 'b': None}
+
+    @XFAIL
+    def test_power_is_recorded(self, tmp_path: Path,
+                               entries: List[Entry]) -> None:
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=FakeRun(),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['power'] == ON_AC
+
+    @XFAIL
+    def test_power_defaults_to_this_machine(
+            self, tmp_path: Path, entries: List[Entry]) -> None:
+        report = run_config('baseline', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0)
+        assert set(report['power']) == {
+            'ac_online', 'battery_percent', 'battery_status',
+            'rapid_charge', 'platform_profile'}
+        json.dumps(report)
+
+
+class TestOlmocrTemperature:
+    """0.1 is olmOCR's own default; the runner records it but passes no
+    flag, since the PyPI olmOCR on Modal has no --temperature or --seed
+    (operator, 2026-12-10).  Runs are not reproducible at any
+    temperature, so each configuration is run twice instead."""
+
+    @XFAIL
+    def test_recorded(self, tmp_path: Path, entries: List[Entry]) -> None:
+        report = run_config('olmocr', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=no_output,
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['settings']['temperature'] == 0.1
+        assert 'seed' not in report['settings']
+
+    def test_not_passed(self, tmp_path: Path,
+                        entries: List[Entry]) -> None:
+        command = tool_command('olmocr', tmp_path / 'm.json', entries,
+                               tmp_path / 'out')
+        assert command is not None
+        assert '--temperature' not in command
+        assert '--seed' not in command
+
+
+class TestScanLanguages:
+    """Docling's settings record the Tesseract languages of each scan:
+    the manifest's ``languages``, or TESSERACT_LANGUAGES."""
+
+    @XFAIL
+    def test_recorded(self, tmp_path: Path) -> None:
+        entries = [Entry('a', make_pdf(tmp_path / 'a.pdf', 1)),
+                   Entry('b', make_pdf(tmp_path / 'b.pdf', 1), scan=True),
+                   Entry('c', make_pdf(tmp_path / 'c.pdf', 1), scan=True,
+                         languages=('deu', 'lat'))]
+        report = run_config('docling', tmp_path / 'm.json', entries,
+                            tmp_path / 'out', 2250.0, run=FakeRun(),
+                            sampler=FakeSampler(THROTTLED),
+                            now=clock(0.0, 60.0), power=lambda: ON_AC)
+        assert report['settings']['scan_languages'] == {
+            'b': list(TESSERACT_LANGUAGES), 'c': ['deu', 'lat']}

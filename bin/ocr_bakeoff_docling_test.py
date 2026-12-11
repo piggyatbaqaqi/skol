@@ -8,7 +8,7 @@ importable (the docling3.14 env).
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pytest
 
@@ -48,6 +48,15 @@ class FakeConverter:
         return Result()
 
 
+def factory(built: List[bool]) -> Callable[..., FakeConverter]:
+    """A converter factory taking ``(scan, languages)``, as
+    ``build_converter`` does."""
+    def make(scan: bool,
+             languages: Optional[Tuple[str, ...]] = None) -> FakeConverter:
+        return FakeConverter(scan, built)
+    return make
+
+
 class TestPipelineSettings:
     def test_digital(self) -> None:
         assert pipeline_settings(False) == {
@@ -65,6 +74,17 @@ class TestPipelineSettings:
             'do_table_structure': True,
             'generate_picture_images': True, 'images_scale': 2.0}
 
+    @pytest.mark.xfail(strict=True, reason='languages not implemented')
+    def test_scan_languages_from_the_manifest(self) -> None:
+        settings = pipeline_settings(True, ('deu', 'lat'))
+        assert settings['languages'] == ['deu', 'lat']
+        assert settings['ocr_engine'] == 'tesseract'
+
+    @pytest.mark.xfail(strict=True, reason='languages not implemented')
+    def test_digital_ignores_languages(self) -> None:
+        """RapidOCR reads only regions without a text layer."""
+        assert pipeline_settings(False, ('deu',)) == pipeline_settings(False)
+
 
 class TestConvertAll:
     def test_writes_markdown_json_and_timings(self, tmp_path: Path) -> None:
@@ -74,7 +94,7 @@ class TestConvertAll:
                    Entry('c', tmp_path / 'c.pdf')]
         out = tmp_path / 'out'
         result = convert_all(entries, out,
-                             lambda scan: FakeConverter(scan, built))
+                             factory(built))
         assert sorted(result) == ['a', 'b', 'c']
         assert result['a']['pages'] == 3
         assert result['a']['seconds'] >= 0
@@ -91,9 +111,33 @@ class TestConvertAll:
         entries = [Entry('bad', tmp_path / 'bad.pdf'),
                    Entry('ok', tmp_path / 'ok.pdf')]
         result = convert_all(entries, tmp_path,
-                             lambda scan: FakeConverter(scan, []))
+                             factory([]))
         assert result['bad'] == {'error': 'cannot parse'}
         assert result['ok']['pages'] == 3
+
+
+class TestConvertAllLanguages:
+    @pytest.mark.xfail(strict=True, reason='languages not implemented')
+    def test_one_converter_per_scan_and_languages(
+            self, tmp_path: Path) -> None:
+        built: List[Any] = []
+
+        def make(scan: bool, languages: Optional[Tuple[str, ...]]) -> Any:
+            built.append((scan, languages))
+            return FakeConverter(scan, [])
+        entries = [Entry('a', tmp_path / 'a.pdf'),
+                   Entry('b', tmp_path / 'b.pdf', scan=True),
+                   Entry('c', tmp_path / 'c.pdf', scan=True,
+                         languages=('deu', 'lat')),
+                   Entry('d', tmp_path / 'd.pdf', scan=True,
+                         languages=('deu', 'lat')),
+                   Entry('e', tmp_path / 'e.pdf', scan=True,
+                         languages=('fra', 'lat'))]
+        result = convert_all(entries, tmp_path / 'out', make)
+        assert sorted(result) == ['a', 'b', 'c', 'd', 'e']
+        assert sorted(built, key=repr) == sorted(
+            [(False, None), (True, None), (True, ('deu', 'lat')),
+             (True, ('fra', 'lat'))], key=repr)
 
 
 class TestCli:
@@ -108,7 +152,7 @@ class TestCli:
         manifest.write_text(json.dumps({'version': 1, 'documents': [
             {'stem': 'a', 'pdf': 'a.pdf'}]}))
         monkeypatch.setattr('ocr_bakeoff_docling.build_converter',
-                            lambda scan: FakeConverter(scan, []))
+                            factory([]))
         assert main(['--manifest', str(manifest),
                      '--out-dir', str(tmp_path / 'out')]) == 0
         timings = json.loads((tmp_path / 'out' / 'timings.json').read_text())
@@ -120,7 +164,7 @@ class TestCli:
         manifest.write_text(json.dumps({'version': 1, 'documents': [
             {'stem': 'bad', 'pdf': 'bad.pdf'}]}))
         monkeypatch.setattr('ocr_bakeoff_docling.build_converter',
-                            lambda scan: FakeConverter(scan, []))
+                            factory([]))
         assert main(['--manifest', str(manifest),
                      '--out-dir', str(tmp_path / 'out')]) == 1
 
@@ -141,7 +185,8 @@ class TestVramLimit:
             return 0.5
         monkeypatch.setattr('ocr_bakeoff_docling.limit_torch_vram', limit)
 
-        def converter(scan: bool) -> FakeConverter:
+        def converter(scan: bool, languages: Optional[Tuple[str, ...]] = None,
+                      ) -> FakeConverter:
             events.append('converter')
             return FakeConverter(scan, [])
         monkeypatch.setattr('ocr_bakeoff_docling.build_converter', converter)
@@ -156,7 +201,7 @@ class TestVramLimit:
             raise AssertionError('no limit was asked for')
         monkeypatch.setattr('ocr_bakeoff_docling.limit_torch_vram', never)
         monkeypatch.setattr('ocr_bakeoff_docling.build_converter',
-                            lambda scan: FakeConverter(scan, []))
+                            factory([]))
         assert main(['--manifest', str(self._manifest(tmp_path)),
                      '--out-dir', str(tmp_path / 'out')]) == 0
         assert build_parser().parse_args(
@@ -167,3 +212,10 @@ def test_build_converter() -> None:
     pytest.importorskip('docling')
     for scan in (False, True):
         assert hasattr(build_converter(scan), 'convert')
+
+
+@pytest.mark.xfail(strict=True, reason='languages not implemented')
+def test_build_converter_with_languages() -> None:
+    pytest.importorskip('docling')
+    converter = build_converter(True, ('deu', 'lat'))
+    assert hasattr(converter, 'convert')
