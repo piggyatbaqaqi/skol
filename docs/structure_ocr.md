@@ -412,3 +412,65 @@ What it shows:
   by Claude from the page images, not from olmOCR's output; both are
   vision models, though, so shared habits (silently normalised
   spellings) would not show up as errors.
+
+## 11. Why Docling loses text on scans (2026-12-11)
+
+Diagnosis of the Cryptogamie and Mycotaxon losses in §10.  Scripts,
+outputs and scores are in `/data/skol/ocr-bakeoff/experiments/
+docling-textloss/` (ocr-bakeoff commit 7324286).  Docling 2.152.0 with
+its tesserocr engine.  Three causes, each confirmed on the pages
+themselves:
+
+1. **Docling trusts Tesseract's orientation check at any
+   confidence.**  It runs the check (OSD) on every page and rotates the
+   page by whatever it reports.  On its own 216 DPI renders, the check
+   wrongly says 180° for an upright Cryptogamie page (confidence 1.68)
+   and an upright Mycotaxon page (0.30), so those pages are read upside
+   down as garbage.  A truly rotated page (Persoonia Table II) scored
+   10.95.
+2. **Docling recognises each detected line with the page's
+   segmentation mode.**  It finds text lines on the whole page, then
+   reads each line box on its own with `psm` AUTO, which re-analyses a
+   thin strip as a page.  Some lines come back empty (both lines starting
+   with an italic *Stropharia* on Mycotaxon page 372), and others lose
+   their bold run-in labels.  Reading each box as a single line
+   (`psm` 7) recovers them.  Plain `tesseract` on the same render reads
+   the page well.
+3. **Undersized PDF pages are read as pictures.**  Some source PDFs
+   place a ~160 DPI scan on a page sized as if it were 300 DPI: Mycotaxon
+   pages are 234 × 386 pt (3.25 in wide; the printed page is about
+   6 in).  Docling's layout model then labels whole text pages as
+   pictures, and its Markdown export leaves out text inside a picture.
+   Five Mycotaxon text pages were lost this way.  `bin/ocr_bakeoff_scans.py`
+   copies source pages unchanged, so production ingest has the same
+   geometry.
+
+Fixes 1 and 2 were tested by wrapping `tesserocr.PyTessBaseAPI` in an
+experiment script, not by changing Docling.  All 30 scans:
+
+| Docling variant | Char. error rate | Lines dropped | Latin names exact | Captions read |
+|---|---|---|---|---|
+| As run (§10, main languages) | 0.177 | 0.178 | 0.606 | 0.293 |
+| + line fix (2) | 0.170 | 0.166 | 0.606 | 0.293 |
+| + orientation only if confidence ≥ 3 (1) | 0.110 | 0.123 | 0.614 | 0.805 |
+| + OCR render scale 4.5 instead of 3 | 0.096 | 0.109 | 0.657 | 0.829 |
+| olmOCR, for comparison | 0.014 | 0.005 | 0.927 | 0.976 |
+
+The orientation fix carries most of the gain: Cryptogamie's character
+error rate falls from 0.47 to 0.07.
+
+Fix 3, on the three affected Mycotaxon documents (v84, v89, v96), with
+each page enlarged 1.875× so the scan sits at 160 DPI, plus fixes 1
+and 2:
+
+| Variant | Char. error rate | Lines dropped | Latin names exact |
+|---|---|---|---|
+| As run | 0.657 | 0.715 | 0.093 |
+| Fixes 1, 2 and scale 4.5 | 0.492 | 0.496 | 0.206 |
+| Fixes 1 and 2, pages enlarged | 0.028 | 0.029 | 0.440 |
+| olmOCR | 0.006 | 0.007 | 0.944 |
+
+Not yet done: all three fixes together on all 30 scans.  The confidence
+threshold of 3 is a guess from five pages.  The page enlargement needs a
+rule for production (the real DPI isn't recorded in the PDF).  Even with
+the fixes, Docling reads Latin names much worse than olmOCR.
