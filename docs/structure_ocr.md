@@ -171,6 +171,17 @@ bake-off:
 
 Its code stays in `bin/` for now, so that question can still test it.
 
+### olmOCR is the OCR tool for scans (2026-12-11)
+
+The operator decided (Trello JnXFTlbK) that scanned PDFs are read with
+olmOCR.  On the 30 scans (§10, §11) it leads on every text measure:
+character error rate 0.014 against Docling's 0.177 as run and 0.096 with
+experimental fixes, and Latin names read exactly 0.93 against 0.61–0.66.
+Docling remains the candidate for born-digital PDFs (§8).
+
+E6-1a-2h4 (Index Fungorum user words for Tesseract) is dropped: only
+Docling's Tesseract could use it.
+
 ## 7. Smoke-test findings: olmOCR on scans (2026-12-03)
 
 The operator reviewed olmOCR's markdown for the three scans in the smoke
@@ -474,3 +485,10 @@ Not yet done: all three fixes together on all 30 scans.  The confidence
 threshold of 3 is a guess from five pages.  The page enlargement needs a
 rule for production (the real DPI isn't recorded in the PDF).  Even with
 the fixes, Docling reads Latin names much worse than olmOCR.
+
+Fixes 1 and 2 were offered to Docling as two independent branches in the
+operator's fork (2026-12-11): `fix/tesseract-osd-min-confidence` (an
+`orientation_min_confidence` option, default 2.0, for both Tesseract
+engines) and `fix/tesserocr-single-line-recognition`.  The default had
+to come down from 5.0: Docling's own two-line rotated test pages score
+only 2.8–3.1.
