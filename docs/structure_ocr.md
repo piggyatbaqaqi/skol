@@ -359,3 +359,56 @@ every page.  The main choice also shapes the table design.
 
 The small Trello card hcjiUpEw (the pytest network guard needs
 django.test) can be done alongside step 3.
+
+## 10. Scans rerun with the operator's languages (2026-12-11)
+
+Step 1 of §9.  The 30 scans (120 pages), run locally and scored with
+`bin/ocr_bakeoff_handcheck.py`; the reports are `handcheck.md` in each
+batch directory under `/data/skol/ocr-bakeoff/scans30/runs/`.
+
+* Batch `20261211T164144`: baseline, Docling with each document's main
+  languages, and olmOCR.
+* Batch `20261211T164720`: Docling with the minority languages added.
+* Batch `20261208T203228`, rescored for comparison: Docling with
+  `eng, lat, fra, deu` for every document.
+
+Power: AC on, battery 99 % and not charging, Rapid Charge off, platform
+profile `performance` (not `max-power` as in earlier runs).
+
+All 30 documents, pooled:
+
+| Measure | Baseline | Docling, 4 fixed | Docling, main | Docling, + minority | olmOCR |
+|---|---|---|---|---|---|
+| Character error rate | 0.113 | 0.173 | 0.177 | 0.175 | 0.014 |
+| Word error rate | 0.203 | 0.276 | 0.283 | 0.278 | 0.038 |
+| Lines dropped | 0.057 | 0.160 | 0.178 | 0.170 | 0.005 |
+| Lines invented | 0.091 | 0.148 | 0.187 | 0.165 | 0.005 |
+| Latin names read exactly | 0.750 | 0.660 | 0.606 | 0.618 | 0.927 |
+| Special characters kept | 0.659 | 0.468 | 0.602 | 0.606 | 0.838 |
+| Captions read | 0.805 | 0.341 | 0.293 | 0.317 | 0.976 |
+| Pages/min | – | 15.4 | 45.6 | 35.1 | 40.7 |
+
+What it shows:
+
+* **The language list barely changes Docling's text.**  Character
+  error rate stays at 0.173–0.177 whichever list it gets.  Shorter
+  lists make it faster: 45.6 pages/min with the main languages against
+  15.4 with four for every document.
+* **Leaving out `lat` costs Latin names.**  Names read exactly fall from
+  0.660 to 0.606.  In Sydowia, whose main languages are mostly `deu`
+  alone, they fall from 0.650 to 0.427.
+* **Docling is worse than the existing text layer** (0.177 against
+  0.113), and its errors sit in two groups: Cryptogamie (0.47) and
+  Mycotaxon (0.50), against 0.02–0.08 elsewhere.
+* **The loss is in Docling's pipeline, not in Tesseract.**  On
+  Mycotaxon v89 page 372 (`page-143.png`), plain `tesseract -l eng`
+  reads the page almost perfectly.  Docling's output drops the start of
+  lines and the bold run-in labels ("Material examined:",
+  "Distribution:", "Remarks: St…" becomes "ropharia").  These PDFs carry
+  an old, poor text layer, and the pages are small (234 × 386 pt).
+  Cause not yet found.
+* **olmOCR is far ahead on every text measure** at about the same speed
+  as Docling with the main languages.  The references were transcribed
+  by Claude from the page images, not from olmOCR's output; both are
+  vision models, though, so shared habits (silently normalised
+  spellings) would not show up as errors.
