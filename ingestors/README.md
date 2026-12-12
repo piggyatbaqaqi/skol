@@ -85,6 +85,9 @@ The following publication sources are defined:
 | `fries-openlibrary` | Elias Magnus Fries (Open Library → Internet Archive scans; 13 fungal/lichen works across 5 author records) | API | https://openlibrary.org/authors/OL158825A (`author_ids`, `work_ids`) |
 | `fries-elenchus-ia` | Fries, *Elenchus fungorum* (1828; three Google scans on Internet Archive) | Web | https://archive.org/details/elenchusfungoru01friegoog (`query` naming the three items) |
 
+Sources investigated and declined (Elsevier/ScienceDirect, …) are
+recorded with their evidence in `docs/declined-sources.md`.
+
 ### Verbosity Levels
 
 - `0` - Silent (no output except errors)
