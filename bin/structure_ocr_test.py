@@ -463,7 +463,6 @@ def test_parser_refuses(argv: List[str]) -> None:
         build_parser().parse_args(argv)
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: per-route defaults')
 def test_parser_defaults() -> None:
     args = build_parser().parse_args(['--route', 'docling'])
     assert args.shard == (1, 1)
@@ -572,14 +571,12 @@ def _scan_ingest(n: int) -> FakeDatabase:
     return db
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: per-route batch size')
 def test_route_defaults() -> None:
     assert structure_ocr.BATCH_SIZES == {Route.DOCLING: 50, Route.OLMOCR: 5}
     assert structure_ocr.MEMORY_MAX_GIB == {Route.DOCLING: 8.0,
                                             Route.OLMOCR: 40.0}
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: per-route batch size')
 def test_main_olmocr_uses_its_own_batch_size(tmp_path: Path) -> None:
     server = FakeServer()
     server._dbs['skol_dev'] = _scan_ingest(7)
@@ -621,7 +618,6 @@ def _version(command: List[str], **kwargs: Any) -> Any:
     return subprocess.CompletedProcess(command, 0, stdout='2.66.0\n')
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: memory cap')
 @pytest.mark.parametrize('route, flags, cap', [
     ('docling', [], 8.0),
     ('olmocr', [], 40.0),
@@ -644,7 +640,6 @@ def test_main_gives_the_engine_its_memory_cap(
     assert made['memory_max_gib'] == cap
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: memory cap')
 def test_subprocess_engine_runs_in_a_capped_scope(tmp_path: Path) -> None:
     run = _Recorder()
     SubprocessEngine('cpu', 4.0, run=run, memory_max_gib=40.0)(
@@ -658,7 +653,6 @@ def test_subprocess_engine_runs_in_a_capped_scope(tmp_path: Path) -> None:
     assert tool[tool.index('-m') + 1] == 'olmocr.pipeline'
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: memory cap')
 def test_subprocess_engine_cap_in_whole_mebibytes(tmp_path: Path) -> None:
     run = _Recorder()
     SubprocessEngine('cuda', 4.0, run=run, memory_max_gib=2.5)(

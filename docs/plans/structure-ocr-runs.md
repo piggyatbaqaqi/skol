@@ -107,8 +107,29 @@ bin/structure_ocr.py --route olmocr
 run with the GPU hidden (`--docling-device cpu`).
 
 **Each Docling process is held to its VRAM share** by the existing
-`--vram-limit-gib`.  The tools enforce their own memory budgets;
+`--vram-limit-gib`.  The tools enforce their own VRAM budgets;
 nothing outside them can.
+
+**Host memory is capped per engine run** (added 2026-12-12).  The
+first olmOCR run beside Docling grew vLLM to 37 GiB of host RAM on a
+50-scan batch.  Memory use climbed for about half an hour until the
+kernel's OOM killer took vLLM, and with it the editor whose memory
+group it shared.  So now:
+
+* **Batch size per route:** olmOCR runs 5 scans per batch and Docling
+  50 PDFs (`BATCH_SIZES`).  `--batch-size` overrides both.
+* **A memory cap per engine run:** each run goes in its own systemd
+  user scope, with `MemoryMax` set and swap off.  The defaults are
+  8 GiB for Docling (peak about 4.4 GiB a process) and 40 GiB for
+  olmOCR (`MEMORY_MAX_GIB`).
+  * A run over its cap is killed alone.  Its batch is recorded as
+    `error` and retried on the next pass.
+  * `--memory-max-gib` overrides the cap.  `0` turns it off, which a
+    run without a systemd user session (cron, a service account)
+    needs.
+
+Both defaults are provisional until the CPU-alongside-olmOCR
+measurement below confirms them.
 
 ### Measured so far
 

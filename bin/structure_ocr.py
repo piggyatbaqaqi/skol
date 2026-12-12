@@ -74,9 +74,15 @@ from ocr_bakeoff_run import (  # noqa: E402
     DOCLING_ENV, tool_command, tool_env)
 
 WORK_DIR = Path('/data/skol/structure-ocr')
-BATCH_SIZE = 50
 PDF = 'article.pdf'
 ENGINE_ROUTES = (Route.DOCLING, Route.OLMOCR)
+# Documents per engine run.  olmOCR's are small: a 50-scan batch grew
+# vLLM to 37 GiB of host RAM on 2026-12-12.
+BATCH_SIZES: Dict[Route, int] = {Route.DOCLING: 50, Route.OLMOCR: 5}
+# Host-memory cap per engine run (a systemd scope's MemoryMax).  Docling
+# peaked at about 4.4 GiB a process on 2026-12-12.
+MEMORY_MAX_GIB: Dict[Route, float] = {Route.DOCLING: 8.0,
+                                      Route.OLMOCR: 40.0}
 
 # Runs one engine over a batch: (route, entries, output directory).
 # Docling writes ``<out>/<stem>.docling.json``; olmOCR writes its results
@@ -241,12 +247,13 @@ def engine_pass(ingest: Any, store: Any, *, route: Route,
                 shard: Tuple[int, int], recorded_at: str, work_dir: Path,
                 run_engine: EngineRunner,
                 engine_version: Optional[str] = None,
-                batch_size: int = BATCH_SIZE,
+                batch_size: Optional[int] = None,
                 doc_ids: Optional[Sequence[str]] = None,
                 limit: Optional[int] = None,
                 force: bool = False) -> collections.Counter:
     """Run ``route``'s engine over its documents in ``shard`` and store
-    the results.
+    the results, ``batch_size`` documents per engine run (default
+    ``BATCH_SIZES[route]``).
 
     Returns counts of ``read``, ``reread``, ``skipped`` and ``error``,
     and ``stale`` for documents whose PDF changed since classification
@@ -262,6 +269,8 @@ def engine_pass(ingest: Any, store: Any, *, route: Route,
         raise ValueError('a Docling run needs engine_version: Docling\'s '
                          'output does not record it')
     reader: Any = DoclingReader() if route is Route.DOCLING else OlmocrReader()
+    if batch_size is None:
+        batch_size = BATCH_SIZES[route]
     counts: collections.Counter = collections.Counter()
     ingest_name = getattr(ingest, 'name', '')
     tag = f'{route.value}-{shard[0]}of{shard[1]}'
@@ -353,16 +362,21 @@ class SubprocessEngine:
     bake-off's command builder (``ocr_bakeoff_run.tool_command``).
 
     ``device`` ``cpu`` hides the GPU from Docling; ``vram_limit_gib``
-    holds each Docling process to that much VRAM.  The tool's output
-    goes to ``<out>/tool.log``.
+    holds each Docling process to that much VRAM.  ``memory_max_gib``
+    runs the tool in a systemd user scope with that ``MemoryMax`` and no
+    swap, so a runaway run is killed at its own limit instead of
+    starving the machine; it needs a systemd user session.  The tool's
+    output goes to ``<out>/tool.log``.
     """
 
     def __init__(self, device: str = 'cuda',
                  vram_limit_gib: Optional[float] = None,
-                 run: Callable[..., Any] = subprocess.run) -> None:
+                 run: Callable[..., Any] = subprocess.run,
+                 memory_max_gib: Optional[float] = None) -> None:
         self.device = device
         self.vram_limit_gib = vram_limit_gib
         self.run = run
+        self.memory_max_gib = memory_max_gib
 
     def __call__(self, route: Route, entries: List[Entry],
                  out_dir: Path) -> None:
@@ -376,6 +390,11 @@ class SubprocessEngine:
             route.value, manifest, entries, out_dir,
             vram_limit_gib=self.vram_limit_gib if docling else None)
         assert command is not None
+        if self.memory_max_gib:
+            command = [
+                'systemd-run', '--user', '--scope', '--quiet',
+                '-p', f'MemoryMax={int(self.memory_max_gib * 1024)}M',
+                '-p', 'MemorySwapMax=0', '--', *command]
         env = tool_env(route.value, None)
         if docling and self.device == 'cpu':
             env = dict(env if env is not None else os.environ)
@@ -401,8 +420,10 @@ def build_parser() -> argparse.ArgumentParser:
                         metavar='K/N', help='shard K of N (default 1/1)')
     parser.add_argument('--work-dir', type=Path, default=WORK_DIR,
                         help=f'batch scratch space (default {WORK_DIR})')
-    parser.add_argument('--batch-size', type=int, default=BATCH_SIZE,
-                        help='documents per engine run')
+    parser.add_argument('--batch-size', type=int, default=None,
+                        help='documents per engine run (default: '
+                             + ', '.join(f'{r.value} {n}' for r, n
+                                         in BATCH_SIZES.items()) + ')')
     parser.add_argument('--documents-db', default=DOCUMENTS_DB,
                         help=f'results database (default {DOCUMENTS_DB})')
     parser.add_argument('--docling-device', choices=['cuda', 'cpu'],
@@ -410,6 +431,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help='cpu hides the GPU from Docling')
     parser.add_argument('--vram-limit-gib', type=float, default=None,
                         help='VRAM cap per Docling process')
+    parser.add_argument('--memory-max-gib', type=float, default=None,
+                        help='host-memory cap per engine run, in a systemd '
+                             'user scope; 0 for none (default: '
+                             + ', '.join(f'{r.value} {g:g}' for r, g
+                                         in MEMORY_MAX_GIB.items()) + ')')
     return parser
 
 
@@ -446,11 +472,14 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
                                limit=args.limit, force=bool(args.force))
     else:
         route = Route(args.route)
+        memory = (args.memory_max_gib if args.memory_max_gib is not None
+                  else MEMORY_MAX_GIB[route])
         counts = engine_pass(
             ingest, store, route=route, shard=args.shard,
             recorded_at=recorded_at, work_dir=args.work_dir,
             run_engine=run_engine or SubprocessEngine(
-                args.docling_device, args.vram_limit_gib),
+                args.docling_device, args.vram_limit_gib,
+                memory_max_gib=memory or None),
             engine_version=(docling_version(run)
                             if route is Route.DOCLING else None),
             batch_size=args.batch_size, doc_ids=doc_ids, limit=args.limit,
