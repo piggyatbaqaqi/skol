@@ -13,15 +13,14 @@ read, the document model's provenance.  Its attachments are the model
 (:data:`DOCUMENT_ATTACHMENT`) and the engine's raw output
 (:func:`raw_attachment`), so a new reader version re-reads without
 OCR.
-
-Skeleton: tests in structure_store_test.py.
 """
 from __future__ import annotations
 
 import enum
-from typing import Any, Mapping, Optional
+import json
+from typing import Any, Dict, Mapping, Optional
 
-from ingestors.document_model import Document
+from ingestors.document_model import Document, SourceKind
 from ingestors.pdf_kind import PdfKind
 
 DOCUMENTS_DB = 'skol_exp_experiment6_documents'
@@ -46,9 +45,16 @@ class Action(str, enum.Enum):
     SKIP = 'skip'
 
 
+_RAW = {Route.DOCLING: 'docling.json', Route.OLMOCR: 'olmocr.json'}
+
+
 def route_for(kind: PdfKind) -> Route:
     """The engine route for a classified PDF."""
-    raise NotImplementedError
+    if kind.source_kind is SourceKind.SCAN:
+        return Route.OLMOCR
+    if kind.source_kind is None:
+        return Route.EMPTY
+    return Route.DOCLING
 
 
 def raw_attachment(route: Route) -> str:
@@ -57,7 +63,22 @@ def raw_attachment(route: Route) -> str:
     Raises:
         ValueError: For a route that runs no engine.
     """
-    raise NotImplementedError
+    if route not in _RAW:
+        raise ValueError(f'route {route.value} runs no engine')
+    return _RAW[route]
+
+
+def kind_of(record: Mapping[str, Any]) -> Optional[PdfKind]:
+    """The classification stored in ``record``; None when the PDF was
+    never classified (a JATS document, or a PDF that couldn't be
+    read)."""
+    if record.get('pages') is None:
+        return None
+    source = record.get('source_kind')
+    return PdfKind(
+        source_kind=SourceKind(source) if source else None,
+        pages=record['pages'], scanned_pages=record['scanned_pages'],
+        min_ppi=record.get('min_ppi'))
 
 
 def plan(record: Optional[Mapping[str, Any]], pdf_digest: str,
@@ -67,7 +88,22 @@ def plan(record: Optional[Mapping[str, Any]], pdf_digest: str,
     and the current digest of the PDF attachment.  ``reader_name`` and
     ``reader_version`` are the current reader's for the record's route;
     None for routes without a reader."""
-    raise NotImplementedError
+    if record is None or force or record.get('pdf_digest') != pdf_digest:
+        return Action.RUN
+    route = Route(record['route'])
+    if route in (Route.JATS, Route.EMPTY):
+        return Action.SKIP
+    if route is Route.ERROR:
+        return Action.RUN
+    attachments = record.get('_attachments') or {}
+    provenance = record.get('provenance')
+    if (raw_attachment(route) not in attachments
+            or DOCUMENT_ATTACHMENT not in attachments or not provenance):
+        return Action.RUN
+    if (provenance.get('reader'), provenance.get('reader_version')) != (
+            reader_name, reader_version):
+        return Action.REREAD
+    return Action.SKIP
 
 
 def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
@@ -77,15 +113,68 @@ def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
                  raw: Optional[bytes] = None,
                  error: Optional[str] = None) -> None:
     """Write the record for ``ingest_id``, replacing any earlier one and
-    its attachments."""
-    raise NotImplementedError
+    its attachments.
+
+    An engine route's result needs both ``document`` and ``raw``; a
+    record from the classify pass has neither.  Without ``kind`` the
+    earlier record's classification is kept, so a failed engine run
+    still says which engine the document needs.
+
+    Raises:
+        ValueError: When only one of ``document`` and ``raw`` is given.
+    """
+    if (document is None) != (raw is None):
+        missing = 'raw output' if raw is None else 'document'
+        raise ValueError(f'{ingest_id}: a read needs its {missing} too')
+    current = db.get(ingest_id)
+    if kind is None and current is not None and route is not Route.JATS:
+        kind = kind_of(current)
+    record: Dict[str, Any] = {
+        '_id': ingest_id,
+        'ingest_db': ingest_db,
+        'pdf_digest': pdf_digest,
+        'route': route.value,
+        'recorded_at': recorded_at,
+        'source_kind': (kind.source_kind.value
+                        if kind is not None and kind.source_kind else None),
+        'pages': kind.pages if kind is not None else None,
+        'scanned_pages': kind.scanned_pages if kind is not None else None,
+        'min_ppi': kind.min_ppi if kind is not None else None,
+        'error': error,
+        'provenance': (document.to_dict()['provenance']
+                       if document is not None else None),
+    }
+    if current is not None:
+        record['_rev'] = current['_rev']
+    # Saved without attachment stubs, CouchDB drops the old attachments.
+    db.save(record)
+    if document is not None and raw is not None:
+        db.put_attachment(record, json.dumps(document.to_dict()),
+                          DOCUMENT_ATTACHMENT, 'application/json')
+        db.put_attachment(record, raw, raw_attachment(route),
+                          'application/json')
+
+
+def _attachment(db: Any, ingest_id: str, name: str) -> Optional[bytes]:
+    blob = db.get_attachment(ingest_id, name)
+    if blob is None:
+        return None
+    data: bytes = blob.read()
+    return data
 
 
 def load_document(db: Any, ingest_id: str) -> Optional[Document]:
     """The stored document model; None when there is none."""
-    raise NotImplementedError
+    data = _attachment(db, ingest_id, DOCUMENT_ATTACHMENT)
+    return None if data is None else Document.from_dict(json.loads(data))
 
 
 def load_raw(db: Any, ingest_id: str) -> Optional[bytes]:
     """The stored raw engine output; None when there is none."""
-    raise NotImplementedError
+    record = db.get(ingest_id)
+    if record is None:
+        return None
+    for name in _RAW.values():
+        if name in (record.get('_attachments') or {}):
+            return _attachment(db, ingest_id, name)
+    return None

@@ -25,6 +25,7 @@ from ingestors.structure_store import (  # noqa: E402
     DOCUMENTS_DB,
     Action,
     Route,
+    kind_of,
     load_document,
     load_raw,
     plan,
@@ -33,8 +34,6 @@ from ingestors.structure_store import (  # noqa: E402
     save_outcome,
 )
 
-NOT_YET = pytest.mark.xfail(
-    strict=True, reason='E6-1a-4: structure store not implemented yet')
 
 WHEN = '2026-12-11T00:00:00+00:00'
 SCAN_KIND = PdfKind(source_kind=SourceKind.SCAN, pages=4, scanned_pages=4,
@@ -82,20 +81,17 @@ def test_database_name_follows_the_experiment_convention() -> None:
 # Routes
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_route_for() -> None:
     assert route_for(DIGITAL_KIND) is Route.DOCLING
     assert route_for(SCAN_KIND) is Route.OLMOCR
     assert route_for(PdfKind(None, 2, 0, None)) is Route.EMPTY
 
 
-@NOT_YET
 def test_raw_attachment_names() -> None:
     assert raw_attachment(Route.DOCLING) == 'docling.json'
     assert raw_attachment(Route.OLMOCR) == 'olmocr.json'
 
 
-@NOT_YET
 @pytest.mark.parametrize('route', [Route.JATS, Route.EMPTY, Route.ERROR])
 def test_routes_without_an_engine_have_no_raw_output(route: Route) -> None:
     with pytest.raises(ValueError, match=route.value):
@@ -106,27 +102,22 @@ def test_routes_without_an_engine_have_no_raw_output(route: Route) -> None:
 # Planning a run
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_plan_runs_a_new_document() -> None:
     assert plan(None, 'abc', 'olmocr_reader', '1') is Action.RUN
 
 
-@NOT_YET
 def test_plan_skips_an_unchanged_document() -> None:
     assert plan(_record(), 'abc', 'olmocr_reader', '1') is Action.SKIP
 
 
-@NOT_YET
 def test_plan_reruns_a_changed_pdf() -> None:
     assert plan(_record(), 'def', 'olmocr_reader', '1') is Action.RUN
 
 
-@NOT_YET
 def test_plan_rereads_for_a_new_reader_version() -> None:
     assert plan(_record(), 'abc', 'olmocr_reader', '2') is Action.REREAD
 
 
-@NOT_YET
 def test_plan_runs_when_the_raw_output_is_missing() -> None:
     # Classified but not yet run, or the engine failed last time.
     record = _record(_attachments={}, provenance=None)
@@ -136,7 +127,6 @@ def test_plan_runs_when_the_raw_output_is_missing() -> None:
     assert plan(failed, 'abc', None, None) is Action.RUN
 
 
-@NOT_YET
 @pytest.mark.parametrize('route', ['jats', 'empty'])
 def test_plan_skips_settled_routes_without_a_reader(route: str) -> None:
     record = _record(route=route, _attachments={}, provenance=None)
@@ -144,7 +134,6 @@ def test_plan_skips_settled_routes_without_a_reader(route: str) -> None:
     assert plan(record, 'def', None, None) is Action.RUN
 
 
-@NOT_YET
 def test_force_always_runs() -> None:
     assert plan(_record(), 'abc', 'olmocr_reader', '1',
                 force=True) is Action.RUN
@@ -154,7 +143,6 @@ def test_force_always_runs() -> None:
 # Saving and loading
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_saved_record_fields() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
     _save_read(db)
@@ -169,7 +157,6 @@ def test_saved_record_fields() -> None:
     assert record['provenance'] == _document().to_dict()['provenance']
 
 
-@NOT_YET
 def test_saved_attachments_round_trip() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
     _save_read(db)
@@ -182,7 +169,6 @@ def test_saved_attachments_round_trip() -> None:
     assert json.loads(stored.read()) == _document().to_dict()
 
 
-@NOT_YET
 def test_classified_but_unread_record() -> None:
     # The classification pass records the route before any engine runs.
     db = FakeDatabase(DOCUMENTS_DB)
@@ -195,7 +181,6 @@ def test_classified_but_unread_record() -> None:
     assert load_raw(db, 'ing-1') is None
 
 
-@NOT_YET
 def test_jats_record_has_no_classification() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
     save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
@@ -205,7 +190,6 @@ def test_jats_record_has_no_classification() -> None:
             record['min_ppi']) == (None, None, None)
 
 
-@NOT_YET
 def test_error_is_recorded() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
     save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
@@ -214,7 +198,6 @@ def test_error_is_recorded() -> None:
     assert db['ing-1']['error'] == 'ValueError: not a PDF'
 
 
-@NOT_YET
 def test_saving_again_replaces_record_and_stale_attachments() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
     _save_read(db)
@@ -235,7 +218,6 @@ def test_saving_again_replaces_record_and_stale_attachments() -> None:
     assert load_document(db, 'ing-1') == docling_doc
 
 
-@NOT_YET
 def test_an_engine_route_needs_both_document_and_raw() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
     with pytest.raises(ValueError, match='raw'):
@@ -243,3 +225,26 @@ def test_an_engine_route_needs_both_document_and_raw() -> None:
     doc: Optional[Document] = None
     with pytest.raises(ValueError, match='document'):
         _save_read(db, document=doc)
+
+
+def test_kind_of_reads_back_the_classification() -> None:
+    db = FakeDatabase(DOCUMENTS_DB)
+    _save_read(db)
+    assert kind_of(db['ing-1']) == SCAN_KIND
+    assert kind_of({'pages': 2, 'scanned_pages': 0, 'min_ppi': None,
+                    'source_kind': None}) == PdfKind(None, 2, 0, None)
+    assert kind_of({'route': 'jats', 'pages': None}) is None
+
+
+def test_an_engine_failure_keeps_the_classification() -> None:
+    # So the next pass of that engine knows the document is its own.
+    db = FakeDatabase(DOCUMENTS_DB)
+    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
+                 route=Route.OLMOCR, recorded_at=WHEN, kind=SCAN_KIND)
+    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
+                 route=Route.ERROR, recorded_at=WHEN,
+                 error='olmOCR wrote no output')
+    record = db['ing-1']
+    assert record['route'] == 'error'
+    assert kind_of(record) == SCAN_KIND
+    assert record['source_kind'] == 'scan'
