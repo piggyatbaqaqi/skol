@@ -103,6 +103,34 @@ class TestShippedPolicy:
         assert policy.classify(raw) == 'CDLA-Permissive-2.0'
         assert policy.is_approved('CDLA-Permissive-2.0')
 
+    @pytest.mark.xfail(strict=True,
+                       reason='elsevier-oa-user-license not yet in policy')
+    @pytest.mark.parametrize('raw', [
+        # Crossref deposits both spellings for Fungal Genetics and
+        # Biology (1087-1845); Elsevier's API gives the same URL in
+        # coredata/openaccessUserLicense.
+        'http://www.elsevier.com/open-access/userlicense/1.0/',
+        'https://www.elsevier.com/open-access/userlicense/1.0/',
+        'https://www.elsevier.com/about/policies-and-standards/'
+        'open-access-licenses/elsevier-user',
+    ])
+    def test_elsevier_user_license_is_recognised_and_rejected(
+            self, policy: LicensePolicy, raw: str) -> None:
+        # Operator, 2026-12-12: "may not redistribute, display or adapt"
+        # -- stricter than ND, so rejected.
+        assert policy.classify(raw) == 'elsevier-oa-user-license'
+        assert not policy.is_approved('elsevier-oa-user-license')
+
+    @pytest.mark.xfail(strict=True,
+                       reason='elsevier-oa-user-license not yet in policy')
+    def test_date_rule_does_not_override_elsevier_user_license(
+            self, policy: LicensePolicy) -> None:
+        # A recognised licence keeps its verdict; only unestablished
+        # statements fall to public-domain-by-date.
+        raw = 'http://www.elsevier.com/open-access/userlicense/1.0/'
+        assert policy.evaluate([raw], year=1900, current_year=2026) == (
+            'elsevier-oa-user-license', raw, False)
+
     def test_bhl_in_copyright_statement_is_unrecognised(
             self, policy: LicensePolicy) -> None:
         # BHL pairs this status with a LicenseUrl; the URL decides.
