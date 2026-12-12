@@ -18,6 +18,7 @@ SKOL is a non-commercial, permanently free-access GPL-3.0 project
 | CC BY-NC, CC BY-NC-SA (any version) | yes | SKOL is non-commercial |
 | CC BY-ND, CC BY-NC-ND (any version) | **no** | SKOL derives text (extraction, JSON) |
 | CDLA-Permissive-2.0 | yes | permissive data licence (operator, 2026-11-27) |
+| Elsevier open-access user licence | **no** | "may not redistribute, display or adapt" — stricter than ND (operator, 2026-12-12) |
 | "No known copyright restrictions" | **no** | not positive evidence; BHL itself says "proceed with caution" |
 | Blank, "Not specified", "Other" | **no** | not positive evidence, although BHL counts them as public domain |
 | Anything unrecognised | **no** | recorded on the document so it can be added |

@@ -28,6 +28,13 @@
       "urls": ["cdla.dev/permissive-2-0"]
     },
     {
+      "id": "elsevier-oa-user-license",
+      "approved": false,
+      "strings": ["Elsevier user license", "Elsevier user licence"],
+      "urls": ["elsevier.com/open-access/userlicense/1.0",
+               "elsevier.com/about/policies-and-standards/open-access-licenses/elsevier-user"]
+    },
+    {
       "id": "no-known-copyright",
       "approved": false,
       "strings": [

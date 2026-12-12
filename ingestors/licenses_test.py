@@ -103,8 +103,6 @@ class TestShippedPolicy:
         assert policy.classify(raw) == 'CDLA-Permissive-2.0'
         assert policy.is_approved('CDLA-Permissive-2.0')
 
-    @pytest.mark.xfail(strict=True,
-                       reason='elsevier-oa-user-license not yet in policy')
     @pytest.mark.parametrize('raw', [
         # Crossref deposits both spellings for Fungal Genetics and
         # Biology (1087-1845); Elsevier's API gives the same URL in
@@ -121,8 +119,6 @@ class TestShippedPolicy:
         assert policy.classify(raw) == 'elsevier-oa-user-license'
         assert not policy.is_approved('elsevier-oa-user-license')
 
-    @pytest.mark.xfail(strict=True,
-                       reason='elsevier-oa-user-license not yet in policy')
     def test_date_rule_does_not_override_elsevier_user_license(
             self, policy: LicensePolicy) -> None:
         # A recognised licence keeps its verdict; only unestablished
