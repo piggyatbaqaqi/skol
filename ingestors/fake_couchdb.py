@@ -9,12 +9,20 @@ read.
 """
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import io
 import itertools
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
 import couchdb
+
+
+def attachment_digest(data: bytes) -> str:
+    """CouchDB's digest of attachment bytes: ``md5-`` and the base64
+    MD5."""
+    return 'md5-' + base64.b64encode(hashlib.md5(data).digest()).decode()
 
 
 class Row:
@@ -98,7 +106,8 @@ class FakeDatabase:
             data = content.read()
         self._blobs[(doc_id, filename)] = data
         current.setdefault('_attachments', {})[filename] = {
-            'content_type': content_type, 'length': len(data), 'stub': True}
+            'content_type': content_type, 'length': len(data), 'stub': True,
+            'digest': attachment_digest(data)}
         doc['_rev'] = current['_rev'] = self._next_rev()
         doc['_attachments'] = copy.deepcopy(current['_attachments'])
         self.writes += 1

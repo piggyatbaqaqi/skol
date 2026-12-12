@@ -57,7 +57,7 @@ def _document(reader_version: str = '1') -> Document:
 
 def _save_read(db: FakeDatabase, **overrides: Any) -> None:
     args: Dict[str, Any] = dict(
-        ingest_db='skol_dev', pdf_sha256='abc', route=Route.OLMOCR,
+        ingest_db='skol_dev', pdf_digest='abc', route=Route.OLMOCR,
         recorded_at=WHEN, kind=SCAN_KIND, document=_document(),
         raw=b'{"id": "olmocr record"}')
     args.update(overrides)
@@ -66,7 +66,7 @@ def _save_read(db: FakeDatabase, **overrides: Any) -> None:
 
 def _record(**fields: Any) -> Dict[str, Any]:
     record: Dict[str, Any] = {
-        '_id': 'ing-1', 'pdf_sha256': 'abc', 'route': 'olmocr',
+        '_id': 'ing-1', 'pdf_digest': 'abc', 'route': 'olmocr',
         'provenance': {'reader': 'olmocr_reader', 'reader_version': '1'},
         '_attachments': {DOCUMENT_ATTACHMENT: {}, 'olmocr.json': {}}}
     record.update(fields)
@@ -160,9 +160,9 @@ def test_saved_record_fields() -> None:
     _save_read(db)
     record = db['ing-1']
     assert {k: record[k] for k in (
-        'ingest_db', 'pdf_sha256', 'route', 'recorded_at', 'pages',
+        'ingest_db', 'pdf_digest', 'route', 'recorded_at', 'pages',
         'scanned_pages', 'min_ppi', 'error')} == {
-        'ingest_db': 'skol_dev', 'pdf_sha256': 'abc', 'route': 'olmocr',
+        'ingest_db': 'skol_dev', 'pdf_digest': 'abc', 'route': 'olmocr',
         'recorded_at': WHEN, 'pages': 4, 'scanned_pages': 4,
         'min_ppi': 300, 'error': None}
     # Queryable without opening the attachment.
@@ -186,7 +186,7 @@ def test_saved_attachments_round_trip() -> None:
 def test_classified_but_unread_record() -> None:
     # The classification pass records the route before any engine runs.
     db = FakeDatabase(DOCUMENTS_DB)
-    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_sha256='abc',
+    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
                  route=Route.DOCLING, recorded_at=WHEN, kind=DIGITAL_KIND)
     record = db['ing-1']
     assert (record['route'], record['provenance']) == ('docling', None)
@@ -198,7 +198,7 @@ def test_classified_but_unread_record() -> None:
 @NOT_YET
 def test_jats_record_has_no_classification() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
-    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_sha256='abc',
+    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
                  route=Route.JATS, recorded_at=WHEN)
     record = db['ing-1']
     assert (record['pages'], record['scanned_pages'],
@@ -208,7 +208,7 @@ def test_jats_record_has_no_classification() -> None:
 @NOT_YET
 def test_error_is_recorded() -> None:
     db = FakeDatabase(DOCUMENTS_DB)
-    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_sha256='abc',
+    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest='abc',
                  route=Route.ERROR, recorded_at=WHEN,
                  error='ValueError: not a PDF')
     assert db['ing-1']['error'] == 'ValueError: not a PDF'
@@ -226,10 +226,10 @@ def test_saving_again_replaces_record_and_stale_attachments() -> None:
                        'engine_version': '2.66.0',
                        'reader': 'docling_reader', 'min_ppi': None,
                        'text_layer_discarded': False}})
-    _save_read(db, pdf_sha256='def', route=Route.DOCLING, kind=DIGITAL_KIND,
+    _save_read(db, pdf_digest='def', route=Route.DOCLING, kind=DIGITAL_KIND,
                document=docling_doc, raw=b'{"schema_name": "DoclingDocument"}')
     record = db['ing-1']
-    assert (record['pdf_sha256'], record['route']) == ('def', 'docling')
+    assert (record['pdf_digest'], record['route']) == ('def', 'docling')
     assert set(record['_attachments']) == {DOCUMENT_ATTACHMENT,
                                            'docling.json'}
     assert load_document(db, 'ing-1') == docling_doc

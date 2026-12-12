@@ -3,11 +3,13 @@
 One record per ingest document in :data:`DOCUMENTS_DB`, under the
 ingest document's id (operator, 2026-12-11).  The ingest database is
 only read, and ``article.txt`` is untouched until E6-8 (plan §8.5).
+The design and the runs: docs/plans/structure-ocr-runs.md.
 
 A record's fields are queryable: the ingest database it came from, the
-PDF's sha256, the route taken, the classification evidence (pages,
-scanned pages, lowest scan resolution), the time and, once read, the
-document model's provenance.  Its attachments are the model
+PDF's CouchDB attachment digest (so a re-run spots an unchanged PDF
+without downloading it), the route taken, the classification evidence
+(pages, scanned pages, lowest scan resolution), the time and, once
+read, the document model's provenance.  Its attachments are the model
 (:data:`DOCUMENT_ATTACHMENT`) and the engine's raw output
 (:func:`raw_attachment`), so a new reader version re-reads without
 OCR.
@@ -58,18 +60,18 @@ def raw_attachment(route: Route) -> str:
     raise NotImplementedError
 
 
-def plan(record: Optional[Mapping[str, Any]], pdf_sha256: str,
+def plan(record: Optional[Mapping[str, Any]], pdf_digest: str,
          reader_name: Optional[str], reader_version: Optional[str],
          force: bool = False) -> Action:
     """What to do, given the stored ``record`` (None when there is none)
-    and the PDF's current hash.  ``reader_name`` and ``reader_version``
-    are the current reader's for the record's route; None for routes
-    without a reader."""
+    and the current digest of the PDF attachment.  ``reader_name`` and
+    ``reader_version`` are the current reader's for the record's route;
+    None for routes without a reader."""
     raise NotImplementedError
 
 
 def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
-                 pdf_sha256: str, route: Route, recorded_at: str,
+                 pdf_digest: str, route: Route, recorded_at: str,
                  kind: Optional[PdfKind] = None,
                  document: Optional[Document] = None,
                  raw: Optional[bytes] = None,

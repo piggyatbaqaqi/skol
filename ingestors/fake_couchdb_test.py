@@ -9,7 +9,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ingestors.fake_couchdb import FakeDatabase, FakeServer  # noqa: E402
+from ingestors.fake_couchdb import (  # noqa: E402
+    FakeDatabase,
+    FakeServer,
+    attachment_digest,
+)
 
 
 def test_save_sets_id_and_rev_and_counts_writes() -> None:
@@ -101,3 +105,14 @@ def test_server() -> None:
         server.create('x')
     with pytest.raises(couchdb.ResourceNotFound):
         server['y']
+
+
+def test_attachment_digest_is_couchdbs() -> None:
+    # CouchDB's digest of b'hello': md5, base64.
+    assert attachment_digest(b'hello') == 'md5-XUFAKrxLKna5cZ2REBfFkg=='
+    db = FakeDatabase('d')
+    doc = {'_id': 'a'}
+    db.save(doc)
+    db.put_attachment(doc, b'hello', 'x.bin')
+    assert db['a']['_attachments']['x.bin']['digest'] == (
+        'md5-XUFAKrxLKna5cZ2REBfFkg==')
