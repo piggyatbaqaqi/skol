@@ -404,13 +404,14 @@ def test_new_reader_version_rereads_without_the_engine(
     ingest = _ingest()
     store = _classified(ingest)
     _engine(ingest, store, Route.DOCLING, tmp_path, FakeEngine())
-    monkeypatch.setattr(DoclingReader, 'version', '2')
+    new_version = DoclingReader.version + '-next'
+    monkeypatch.setattr(DoclingReader, 'version', new_version)
     engine = FakeEngine()
     counts = _engine(ingest, store, Route.DOCLING, tmp_path, engine)
     assert engine.batches == []
     assert counts == collections.Counter(reread=1)
     doc = load_document(store, 'digital')
-    assert doc is not None and doc.provenance.reader_version == '2'
+    assert doc is not None and doc.provenance.reader_version == new_version
 
 
 def test_docling_needs_its_version(tmp_path: Path) -> None:

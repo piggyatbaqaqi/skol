@@ -14,7 +14,11 @@ recorded in §12 (2026-12-11):
 * Table text is HTML, so cells spanning rows or columns survive.
 * A list item keeps its number ("5. …"); bullet characters are dropped.
 * Boxes are in PDF points with the origin at the top left.
-* A figure's text is empty: its caption is a block of its own.
+* A figure's text is empty: its caption is a block of its own.  A
+  caption Docling nests inside the picture, instead of linking it, is
+  read too, right after its figure (2026-12-12).  Other text inside a
+  picture (tree labels, axis text) is left out; E6-1a-6 decides about
+  it.
 * A block's element is the item's reference in the Docling JSON
   (``#/texts/3``), so the item can be found again.
 """
@@ -29,6 +33,8 @@ from docling_core.types.doc import (
     DocItem,
     DoclingDocument,
     ListItem,
+    NodeItem,
+    PictureItem,
     SectionHeaderItem,
     TableItem,
     TextItem,
@@ -48,7 +54,7 @@ from ingestors.document_model import (
 from ingestors.document_reader import ReadContext
 
 READER_NAME = 'docling_reader'
-READER_VERSION = '1'
+READER_VERSION = '2'   # 2: captions nested in pictures
 ENGINE = 'docling'
 LAYOUT_ORIGIN = 'ocr-layout'
 
@@ -106,6 +112,17 @@ def _level(item: DocItem, kind: BlockKind) -> Optional[int]:
     return 1   # a title
 
 
+def _inside_picture(item: NodeItem, doc: DoclingDocument) -> bool:
+    """Whether ``item`` is a descendant of a picture."""
+    parent = item.parent
+    while parent is not None:
+        node = parent.resolve(doc)
+        if isinstance(node, PictureItem):
+            return True
+        parent = node.parent
+    return False
+
+
 class DoclingReader:
     """Reads a Docling document saved as JSON."""
 
@@ -127,10 +144,13 @@ class DoclingReader:
         blocks: List[Block] = []
         for item, _depth in doc.iterate_items(
                 included_content_layers={ContentLayer.BODY,
-                                         ContentLayer.FURNITURE}):
+                                         ContentLayer.FURNITURE},
+                traverse_pictures=True):
             if not isinstance(item, DocItem):
                 continue
             kind, assertion = block_kind_for(item.label.value)
+            if kind is not BlockKind.CAPTION and _inside_picture(item, doc):
+                continue
             boxes = _boxes(item, doc)
             blocks.append(Block(
                 kind=kind,

@@ -310,7 +310,6 @@ def pictures(tmp_path: Path) -> Document:
     return DoclingReader().read(path, CONTEXT)
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: captions inside pictures')
 def test_caption_inside_a_picture_is_a_caption_block(
         pictures: Document) -> None:
     block = _by_text(pictures, 'Fig. 2. Phylogeny of Russula.')
@@ -319,7 +318,6 @@ def test_caption_inside_a_picture_is_a_caption_block(
                                       y1=395),)
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: captions inside pictures')
 def test_caption_inside_a_picture_follows_its_figure(
         pictures: Document) -> None:
     order = [(b.kind, b.text) for b in pictures.blocks]
@@ -343,7 +341,6 @@ def test_linked_caption_is_read_once(pictures: Document) -> None:
     assert _by_text(pictures, 'Fig. 3. Basidia.').kind is BlockKind.CAPTION
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1a-4: captions inside pictures')
 def test_reader_version_marks_the_change() -> None:
     # A new version makes the next engine pass re-read stored Docling
     # output (structure_store.plan), so documents already read get
