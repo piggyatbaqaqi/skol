@@ -98,13 +98,22 @@ One machine (puchpuchobs: 24 CPUs, 96 GB, an RTX 5090 Laptop GPU with
 
 ```sh
 bin/structure_ocr.py --classify
-parallel -j 4 bin/structure_ocr.py --route docling --shard {}/4 ::: 1 2 3 4
+parallel -j 6 bin/structure_ocr.py --route docling --vram-limit-gib 4 \
+    --shard {}/6 ::: 1 2 3 4 5 6
 bin/structure_ocr.py --route olmocr
 ```
 
-**olmOCR runs as one process,** because it takes most of the GPU
-(`--gpu-memory-utilization`).  While it runs, Docling shards can still
-run with the GPU hidden (`--docling-device cpu`).
+**Run the two engines one after the other:** Docling first, on the
+GPU, then olmOCR alone.  The measurements below show why.
+
+* **Docling** reads about 4 times faster with the GPU than without it.
+* **olmOCR** takes most of the GPU (`--gpu-memory-utilization`), so
+  the two can't share it.  It runs as one process.
+* **olmOCR barely notices CPU Docling beside it** (about 8% slower),
+  but that Docling runs at a quarter of its GPU speed.
+
+If the two must overlap, run 4 Docling shards with the GPU hidden
+(`--docling-device cpu`); 6 is slower than 4 there.
 
 **Each Docling process is held to its VRAM share** by the existing
 `--vram-limit-gib`.  The tools enforce their own VRAM budgets;
@@ -128,8 +137,13 @@ group it shared.  So now:
     run without a systemd user session (cron, a service account)
     needs.
 
-Both defaults are provisional until the CPU-alongside-olmOCR
-measurement below confirms them.
+The CPU-alongside-olmOCR measurement (2026-12-12) confirmed both
+defaults:
+* olmOCR's 5-scan batches peaked between 6 and 40 GiB.  The 40 GiB
+  peak counts page cache, which the kernel reclaims under the cap; the
+  process memory itself topped out at about 34 GiB.  No batch was
+  killed.
+* Docling batches peaked at 3.9–5.2 GiB.
 
 ### Measured so far
 
@@ -143,16 +157,34 @@ Six MycoKeys papers (134 pages), one Docling process, 2026-12-11:
 Docling on born-digital PDFs is bound by CPU-side parsing, not by the
 GPU, so parallel processes are the lever.
 
-### To measure before setting defaults
+### Docling shards, 2026-12-11 and 2026-12-12
 
-Two setups, each with 2, 4 and 6 Docling shards at once:
+A fixed subset of 178 documents (2,401 pages; every document of 60
+pages or fewer from the store), all read with no errors in every setup.
+Machine figures include about 14 GiB of baseline use.
 
-* the GPU visible, each process capped at 4 GiB of VRAM;
-* the GPU hidden, while olmOCR runs.
+| Shards | GPU visible, 4 GiB VRAM cap each, Docling alone | GPU hidden, olmOCR running |
+|---|---|---|
+| 2 | 1,073 s, 134 pages/min; 4.6 GiB VRAM, 24.5 GiB RAM, CPU 42% busy | 3,208 s, 45 pages/min; 58.7 GiB RAM, CPU 59% busy |
+| 4 | 719 s, 200 pages/min; 8.4 GiB VRAM, 32.1 GiB RAM, CPU 71% busy | 2,717 s, 53 pages/min; 61.8 GiB RAM, CPU 84% busy |
+| 6 | 654 s, 220 pages/min; 11.8 GiB VRAM, 38.9 GiB RAM, CPU 86% busy | 2,991 s, 48 pages/min; 69.7 GiB RAM, CPU 91% busy |
+| 8 (2.5 GiB cap) | 670 s, 215 pages/min; 16.0 GiB VRAM, 46.0 GiB RAM, CPU 93% busy | — |
 
-The measurement records pages per minute overall, CPU load, RAM and
-VRAM.  The defaults for `--docling-device`, `--vram-limit-gib` and the
-suggested `parallel -j` come from it, and the numbers are added here.
+* **With the GPU, throughput plateaus at about 6 shards** because the
+  CPU saturates.  The GPU stays under 20% busy.
+* **Without it, 4 shards is the best:** 6 is slower than 4.
+
+### olmOCR, 2026-12-12
+
+58 documents, 4,289 pages, 5 scans per batch, read twice:
+
+* **Beside CPU Docling throughout:** 7,463 s, 34 pages/min.
+* **Beside CPU Docling for its first 26 minutes, then alone:** 6,872 s,
+  37 pages/min.
+
+olmOCR is bound by the GPU, so Docling on the CPU beside it costs it
+little.  The GPU was about 60% busy on average and about 20 GiB of
+VRAM was in use throughout.
 
 ## Why not Slurm (operator question, 2026-12-11)
 
