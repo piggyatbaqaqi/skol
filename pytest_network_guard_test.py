@@ -208,11 +208,14 @@ def test_allow_network_exempts_one_test(isolated: pytest.Pytester) -> None:
 
 
 def test_the_guard_loads_and_blocks_without_django(
-        isolated: pytest.Pytester) -> None:
+        isolated: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
     # Tool environments such as docling3.14 have no Django, and the
     # plugin used to fail to load there (Trello hcjiUpEw).  A django
     # package that refuses to import stands in for the missing one: the
-    # subprocess's working directory comes first on its path.
+    # subprocess's working directory comes first on its path.  Such an
+    # environment has no pytest-django either, and other root-suite
+    # modules set DJANGO_SETTINGS_MODULE, which pytest-django acts on.
+    monkeypatch.delenv('DJANGO_SETTINGS_MODULE', raising=False)
     isolated.mkpydir('django').joinpath('__init__.py').write_text(
         "raise ImportError('no Django in this environment')\n")
     isolated.makepyfile('''
@@ -233,7 +236,7 @@ def test_the_guard_loads_and_blocks_without_django(
             finally:
                 s.close()
     ''')
-    result = _run(isolated)
+    result = _run(isolated, '-p', 'no:django')
     result.assert_outcomes(passed=1, failed=1)
     result.stdout.fnmatch_lines(['*outbound network*127.0.0.1*'])
 
