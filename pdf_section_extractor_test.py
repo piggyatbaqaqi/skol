@@ -69,9 +69,7 @@ class TestPdfToText:
             ext = PDFSectionExtractor(verbosity=1)
         pdf = _make_pdf("Warning test")
         with patch("fitz.Page.get_label", side_effect=AssertionError("m_internal")):
-            import builtins
             printed: list = []
-            orig_print = builtins.print
             with patch("builtins.print", side_effect=lambda *a, **kw: printed.append(str(a))):
                 ext.pdf_to_text(pdf)
             assert any("Warning" in s or "get_label" in s for s in printed)
