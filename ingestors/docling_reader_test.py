@@ -268,3 +268,84 @@ def test_needs_the_engine_version(tmp_path: Path) -> None:
 
 def test_result_survives_a_round_trip(read: Document) -> None:
     assert Document.from_dict(read.to_dict()) == read
+
+
+# ---------------------------------------------------------------------
+# Text inside pictures (E6-1a-4, 2026-12-12)
+#
+# Docling sometimes puts a figure's caption inside the picture, as one
+# of its children, instead of linking it in the picture's ``captions``.
+# 8 captions in 4 of 184 documents were lost that way.  The reader
+# keeps those captions; other text inside a picture (tree labels, axis
+# text) stays out until E6-1a-6 decides about it.
+# ---------------------------------------------------------------------
+
+def _pictures_with_text() -> DoclingDocument:
+    """A tree whose caption and labels are children of the picture,
+    followed by a paragraph, then a picture with a linked caption."""
+    doc = DoclingDocument(name='pictures')
+    doc.add_page(page_no=1, size=Size(width=600, height=PAGE_HEIGHT))
+    doc.add_text(label=DocItemLabel.TEXT, text='Before the tree.',
+                 prov=_prov(1, 780, 760))
+    tree = doc.add_picture(prov=_prov(1, 740, 400))
+    doc.add_text(label=DocItemLabel.TEXT, text='Russula alba KX000001',
+                 parent=tree, prov=_prov(1, 700, 690))
+    doc.add_text(label=DocItemLabel.TEXT, text='0.98/100',
+                 parent=tree, prov=_prov(1, 680, 670))
+    doc.add_text(label=DocItemLabel.CAPTION,
+                 text='Fig. 2. Phylogeny of Russula.',
+                 parent=tree, prov=_prov(1, 420, 405))
+    doc.add_text(label=DocItemLabel.TEXT, text='After the tree.',
+                 prov=_prov(1, 390, 370))
+    linked = doc.add_text(label=DocItemLabel.CAPTION,
+                          text='Fig. 3. Basidia.', prov=_prov(1, 120, 110))
+    doc.add_picture(caption=linked, prov=_prov(1, 350, 130))
+    return doc
+
+
+@pytest.fixture
+def pictures(tmp_path: Path) -> Document:
+    path = tmp_path / 'pictures.docling.json'
+    _pictures_with_text().save_as_json(path)
+    return DoclingReader().read(path, CONTEXT)
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: captions inside pictures')
+def test_caption_inside_a_picture_is_a_caption_block(
+        pictures: Document) -> None:
+    block = _by_text(pictures, 'Fig. 2. Phylogeny of Russula.')
+    assert block.kind is BlockKind.CAPTION
+    assert block.source.boxes == (Box(page=1, x0=50, y0=380, x1=550,
+                                      y1=395),)
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: captions inside pictures')
+def test_caption_inside_a_picture_follows_its_figure(
+        pictures: Document) -> None:
+    order = [(b.kind, b.text) for b in pictures.blocks]
+    assert order[:4] == [
+        (BlockKind.PARAGRAPH, 'Before the tree.'),
+        (BlockKind.FIGURE, ''),
+        (BlockKind.CAPTION, 'Fig. 2. Phylogeny of Russula.'),
+        (BlockKind.PARAGRAPH, 'After the tree.'),
+    ]
+
+
+def test_other_text_inside_a_picture_is_left_out(pictures: Document) -> None:
+    texts = {b.text for b in pictures.blocks}
+    assert 'Russula alba KX000001' not in texts
+    assert '0.98/100' not in texts
+    assert {b.text for b in pictures.blocks
+            if b.kind is BlockKind.FIGURE} == {''}
+
+
+def test_linked_caption_is_read_once(pictures: Document) -> None:
+    assert _by_text(pictures, 'Fig. 3. Basidia.').kind is BlockKind.CAPTION
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: captions inside pictures')
+def test_reader_version_marks_the_change() -> None:
+    # A new version makes the next engine pass re-read stored Docling
+    # output (structure_store.plan), so documents already read get
+    # their nested captions without running Docling again.
+    assert READER_VERSION == '2'
