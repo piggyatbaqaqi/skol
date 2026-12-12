@@ -34,6 +34,7 @@ from ocr_bakeoff_manifest import Entry  # noqa: E402
 from structure_ocr import (  # noqa: E402
     WORK_DIR,
     EngineRunner,
+    SubprocessEngine,
     build_parser,
     classify_pass,
     docling_version,
@@ -43,8 +44,6 @@ from structure_ocr import (  # noqa: E402
     shard_of,
 )
 
-NOT_YET = pytest.mark.xfail(
-    strict=True, reason='E6-1a-4: structure_ocr not implemented yet')
 
 WHEN = '2026-12-11T00:00:00+00:00'
 TEXT = ('Pileus convex, 3-5 cm broad, surface dry, '
@@ -179,28 +178,24 @@ def _text(store: FakeDatabase, doc_id: str) -> str:
 # Shards
 # ---------------------------------------------------------------------
 
-@NOT_YET
 @pytest.mark.parametrize('text, shard', [('1/4', (1, 4)), ('4/4', (4, 4)),
                                          ('1/1', (1, 1))])
 def test_parse_shard(text: str, shard: Any) -> None:
     assert parse_shard(text) == shard
 
 
-@NOT_YET
 @pytest.mark.parametrize('text', ['0/4', '5/4', '1/0', '1', 'a/b', ''])
 def test_parse_shard_refuses(text: str) -> None:
     with pytest.raises(ValueError):
         parse_shard(text)
 
 
-@NOT_YET
 def test_shard_rule() -> None:
     digest = int(hashlib.sha256(b'abc').hexdigest(), 16)
     assert shard_of('abc', 4) == digest % 4 + 1
     assert shard_of('abc', 1) == 1
 
 
-@NOT_YET
 def test_shards_partition_and_roughly_balance() -> None:
     ids = [f'doc-{i}' for i in range(400)]
     counts = collections.Counter(shard_of(i, 4) for i in ids)
@@ -213,7 +208,6 @@ def test_shards_partition_and_roughly_balance() -> None:
 # Classify pass
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_classify_records_a_route_per_pdf() -> None:
     ingest = _ingest()
     store = FakeDatabase(DOCUMENTS_DB)
@@ -226,7 +220,6 @@ def test_classify_records_a_route_per_pdf() -> None:
         docling=1, olmocr=1, jats=1, empty=1, error=1)
 
 
-@NOT_YET
 def test_classify_records_evidence_and_digest() -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -239,7 +232,6 @@ def test_classify_records_evidence_and_digest() -> None:
     assert 'PDF' in store['broken']['error']
 
 
-@NOT_YET
 def test_classify_never_writes_the_ingest_database() -> None:
     ingest = _ingest()
     before = ingest.writes
@@ -247,7 +239,6 @@ def test_classify_never_writes_the_ingest_database() -> None:
     assert ingest.writes == before
 
 
-@NOT_YET
 def test_classify_again_skips_unchanged_documents() -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -258,7 +249,6 @@ def test_classify_again_skips_unchanged_documents() -> None:
     assert store.writes == writes
 
 
-@NOT_YET
 def test_classify_redoes_a_changed_pdf() -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -269,7 +259,6 @@ def test_classify_redoes_a_changed_pdf() -> None:
     assert store['digital']['route'] == 'olmocr'
 
 
-@NOT_YET
 def test_classify_force_redoes_everything() -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -278,7 +267,6 @@ def test_classify_force_redoes_everything() -> None:
     assert sum(counts.values()) == 5 and 'skipped' not in counts
 
 
-@NOT_YET
 def test_classify_doc_ids_and_limit() -> None:
     ingest = _ingest()
     store = FakeDatabase(DOCUMENTS_DB)
@@ -295,7 +283,6 @@ def test_classify_doc_ids_and_limit() -> None:
 # Engine pass
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_docling_pass(tmp_path: Path) -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -315,7 +302,6 @@ def test_docling_pass(tmp_path: Path) -> None:
     assert load_document(store, 'scan') is None
 
 
-@NOT_YET
 def test_olmocr_pass(tmp_path: Path) -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -330,7 +316,6 @@ def test_olmocr_pass(tmp_path: Path) -> None:
     assert doc.provenance.engine_version == '0.4.27'
 
 
-@NOT_YET
 def test_engine_pass_never_writes_the_ingest_database(
         tmp_path: Path) -> None:
     ingest = _ingest()
@@ -342,7 +327,6 @@ def test_engine_pass_never_writes_the_ingest_database(
     assert 'article.txt' not in ingest['digital']['_attachments']
 
 
-@NOT_YET
 def test_shards_split_the_work(tmp_path: Path) -> None:
     ingest = _digital_ingest(12)
     store = _classified(ingest)
@@ -356,7 +340,6 @@ def test_shards_split_the_work(tmp_path: Path) -> None:
     assert sorted(seen) == sorted(f'd{i}' for i in range(12))
 
 
-@NOT_YET
 def test_batches_and_work_dir_cleanup(tmp_path: Path) -> None:
     ingest = _digital_ingest(5)
     store = _classified(ingest)
@@ -367,7 +350,6 @@ def test_batches_and_work_dir_cleanup(tmp_path: Path) -> None:
     assert not work.exists() or not any(work.iterdir())
 
 
-@NOT_YET
 def test_missing_output_is_an_error_for_that_document(
         tmp_path: Path) -> None:
     ingest = _digital_ingest(3)
@@ -380,7 +362,6 @@ def test_missing_output_is_an_error_for_that_document(
     assert load_document(store, 'd0') is not None
 
 
-@NOT_YET
 def test_a_crashed_batch_is_an_error_and_the_next_batch_runs(
         tmp_path: Path) -> None:
     ingest = _digital_ingest(3)
@@ -397,7 +378,6 @@ def test_a_crashed_batch_is_an_error_and_the_next_batch_runs(
     assert counts == collections.Counter(error=2, read=1)
 
 
-@NOT_YET
 def test_errors_are_retried_by_the_docling_pass(tmp_path: Path) -> None:
     # An engine failure leaves route 'error'; the next pass of the same
     # route runs it again.
@@ -409,7 +389,6 @@ def test_errors_are_retried_by_the_docling_pass(tmp_path: Path) -> None:
     assert store['d0']['route'] == 'docling'
 
 
-@NOT_YET
 def test_second_pass_skips(tmp_path: Path) -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -420,7 +399,6 @@ def test_second_pass_skips(tmp_path: Path) -> None:
     assert counts == collections.Counter(skipped=1)
 
 
-@NOT_YET
 def test_new_reader_version_rereads_without_the_engine(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ingest = _ingest()
@@ -435,7 +413,6 @@ def test_new_reader_version_rereads_without_the_engine(
     assert doc is not None and doc.provenance.reader_version == '2'
 
 
-@NOT_YET
 def test_docling_needs_its_version(tmp_path: Path) -> None:
     ingest = _ingest()
     store = _classified(ingest)
@@ -446,7 +423,6 @@ def test_docling_needs_its_version(tmp_path: Path) -> None:
     assert engine.batches == []
 
 
-@NOT_YET
 @pytest.mark.parametrize('route', [Route.JATS, Route.EMPTY, Route.ERROR])
 def test_engine_pass_needs_an_engine_route(route: Route,
                                            tmp_path: Path) -> None:
@@ -459,7 +435,6 @@ def test_engine_pass_needs_an_engine_route(route: Route,
 # Docling's version
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_docling_version() -> None:
     calls = []
 
@@ -475,7 +450,6 @@ def test_docling_version() -> None:
 # Command line
 # ---------------------------------------------------------------------
 
-@NOT_YET
 @pytest.mark.parametrize('argv', [
     [],                                         # no pass named
     ['--classify', '--route', 'docling'],       # two passes
@@ -488,7 +462,6 @@ def test_parser_refuses(argv: List[str]) -> None:
         build_parser().parse_args(argv)
 
 
-@NOT_YET
 def test_parser_defaults() -> None:
     args = build_parser().parse_args(['--route', 'docling'])
     assert args.shard == (1, 1)
@@ -497,7 +470,6 @@ def test_parser_defaults() -> None:
     assert args.batch_size == structure_ocr.BATCH_SIZE
 
 
-@NOT_YET
 def test_main_classify_creates_the_documents_database() -> None:
     server = FakeServer()
     server._dbs['skol_dev'] = _ingest()
@@ -506,7 +478,6 @@ def test_main_classify_creates_the_documents_database() -> None:
     assert server[DOCUMENTS_DB]['digital']['route'] == 'docling'
 
 
-@NOT_YET
 def test_main_docling_asks_docling_for_its_version(tmp_path: Path) -> None:
     server = FakeServer()
     server._dbs['skol_dev'] = _ingest()
@@ -522,3 +493,58 @@ def test_main_docling_asks_docling_for_its_version(tmp_path: Path) -> None:
                 now=WHEN) == 0
     doc = load_document(server[DOCUMENTS_DB], 'digital')
     assert doc is not None and doc.provenance.engine_version == '2.66.0'
+
+
+# ---------------------------------------------------------------------
+# The real engine runner (added with the implementation)
+# ---------------------------------------------------------------------
+
+class _Recorder:
+    def __init__(self) -> None:
+        self.calls: List[Dict[str, Any]] = []
+
+    def __call__(self, command: List[str], **kwargs: Any) -> Any:
+        self.calls.append({'command': command, **kwargs})
+        return subprocess.CompletedProcess(command, 0)
+
+
+def _entries(tmp_path: Path, scan: bool) -> List[Entry]:
+    pdf = tmp_path / 'd0.pdf'
+    pdf.write_bytes(_pdf('scan' if scan else 'digital'))
+    return [Entry(stem='d0', pdf=pdf, scan=scan, doc_id='d0')]
+
+
+def test_subprocess_engine_runs_docling_on_the_gpu(tmp_path: Path) -> None:
+    run = _Recorder()
+    SubprocessEngine('cuda', 4.0, run=run)(
+        Route.DOCLING, _entries(tmp_path, False), tmp_path / 'out')
+    (call,) = run.calls
+    command = call['command']
+    assert 'ocr_bakeoff_docling.py' in ' '.join(command)
+    assert command[command.index('--vram-limit-gib') + 1] == '4.0'
+    assert call['check'] is True
+    assert call['env'].get('CUDA_VISIBLE_DEVICES') != ''
+    manifest = json.loads((tmp_path / 'out' / 'manifest.json').read_text())
+    assert manifest['documents'] == [{
+        'stem': 'd0', 'pdf': str(tmp_path / 'd0.pdf'), 'scan': False,
+        'doc_id': 'd0'}]
+    assert (tmp_path / 'out' / 'tool.log').exists()
+
+
+def test_subprocess_engine_can_hide_the_gpu_from_docling(
+        tmp_path: Path) -> None:
+    run = _Recorder()
+    SubprocessEngine('cpu', run=run)(
+        Route.DOCLING, _entries(tmp_path, False), tmp_path / 'out')
+    assert run.calls[0]['env']['CUDA_VISIBLE_DEVICES'] == ''
+    assert '--vram-limit-gib' not in run.calls[0]['command']
+
+
+def test_subprocess_engine_runs_olmocr(tmp_path: Path) -> None:
+    run = _Recorder()
+    SubprocessEngine('cpu', 4.0, run=run)(
+        Route.OLMOCR, _entries(tmp_path, True), tmp_path / 'out')
+    command = run.calls[0]['command']
+    assert command[command.index('-m') + 1] == 'olmocr.pipeline'
+    assert str(tmp_path / 'out' / 'workspace') in command
+    assert str(tmp_path / 'd0.pdf') in command
