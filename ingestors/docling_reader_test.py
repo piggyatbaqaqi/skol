@@ -40,8 +40,6 @@ from ingestors.document_model import (  # noqa: E402
 )
 from ingestors.document_reader import ReadContext  # noqa: E402
 
-NOT_YET = pytest.mark.xfail(
-    strict=True, reason='E6-1a-3: Docling reader not implemented yet')
 
 PAGE_HEIGHT = 800.0
 
@@ -125,7 +123,6 @@ def _layout(block: Block) -> List[str]:
 # Label -> block kind
 # ---------------------------------------------------------------------
 
-@NOT_YET
 @pytest.mark.parametrize('label, kind', [
     ('title', BlockKind.HEADING),
     ('section_header', BlockKind.HEADING),
@@ -141,7 +138,6 @@ def test_labels_with_a_kind_of_their_own(label: str, kind: BlockKind) -> None:
     assert block_kind_for(label) == (kind, None)
 
 
-@NOT_YET
 @pytest.mark.parametrize('label', [
     'footnote', 'document_index', 'code', 'formula',
     'page_header', 'page_footer',
@@ -159,7 +155,6 @@ def test_other_labels_are_paragraphs_with_a_layout_assertion(
 # Reading a document
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_blocks_follow_docling_reading_order(read: Document) -> None:
     kinds: List[Tuple[BlockKind, str]] = [
         (b.kind, b.text) for b in read.blocks
@@ -182,7 +177,6 @@ def test_blocks_follow_docling_reading_order(read: Document) -> None:
     assert [b.kind for b in read.blocks].count(BlockKind.FIGURE) == 1
 
 
-@NOT_YET
 def test_running_heads_and_feet_are_kept_with_layout_assertions(
         read: Document) -> None:
     # The layout filter (E6-2) drops them, after reading printed page
@@ -194,38 +188,32 @@ def test_running_heads_and_feet_are_kept_with_layout_assertions(
     assert origins == {'ocr-layout'}
 
 
-@NOT_YET
 def test_footnote_is_a_paragraph_with_a_layout_assertion(
         read: Document) -> None:
     assert _layout(_by_text(read, '* Corresponding author.')) == ['footnote']
 
 
-@NOT_YET
 def test_body_text_carries_no_assertion(read: Document) -> None:
     assert _by_text(read, 'Pileus 3–5 cm.').assertions == ()
 
 
-@NOT_YET
 def test_heading_levels(read: Document) -> None:
     assert _by_text(read, 'A new Agaricus').level == 1   # a title
     assert _by_text(read, 'Taxonomy').level == 1
     assert _by_text(read, 'Agaricus alba').level == 2
 
 
-@NOT_YET
 def test_section_paths(read: Document) -> None:
     assert _by_text(read, 'Pileus 3–5 cm.').section_path == ('Taxonomy',)
     assert _by_text(read, 'Lamellae free.').section_path == (
         'Taxonomy', 'Agaricus alba')
 
 
-@NOT_YET
 def test_list_items_keep_numbers_and_drop_bullets(read: Document) -> None:
     items = [b.text for b in read.blocks if b.kind is BlockKind.LIST_ITEM]
     assert items == ['5. S. castaneum Burt, n. sp.', 'Lamellae free.']
 
 
-@NOT_YET
 def test_table_text_is_html(read: Document) -> None:
     (table,) = [b for b in read.blocks if b.kind is BlockKind.TABLE]
     assert table.text.startswith('<table')
@@ -233,27 +221,23 @@ def test_table_text_is_html(read: Document) -> None:
     assert '5–7 µm' in table.text
 
 
-@NOT_YET
 def test_figure_block(read: Document) -> None:
     (figure,) = [b for b in read.blocks if b.kind is BlockKind.FIGURE]
     assert figure.source.boxes == (Box(page=1, x0=50, y0=300, x1=550,
                                        y1=490),)
 
 
-@NOT_YET
 def test_boxes_are_points_from_the_top_left(read: Document) -> None:
     # Docling measured t=600, b=580 from the bottom of an 800 pt page.
     assert _by_text(read, 'Pileus 3–5 cm.').source.boxes == (
         Box(page=1, x0=50, y0=200, x1=550, y1=220),)
 
 
-@NOT_YET
 def test_top_left_boxes_are_kept(read: Document) -> None:
     assert _by_text(read, 'Measured from the top.').source.boxes == (
         Box(page=2, x0=50, y0=100, x1=550, y1=120),)
 
 
-@NOT_YET
 def test_provenance(read: Document) -> None:
     prov = read.provenance
     assert prov.source_kind is SourceKind.BORN_DIGITAL
@@ -267,14 +251,12 @@ def test_provenance(read: Document) -> None:
     assert read.doc_id == 'doc-1'
 
 
-@NOT_YET
 def test_blocks_carry_no_confidence_or_language(read: Document) -> None:
     # Docling's JSON records neither per item.
     assert {b.confidence for b in read.blocks} == {None}
     assert {b.language for b in read.blocks} == {None}
 
 
-@NOT_YET
 def test_needs_the_engine_version(tmp_path: Path) -> None:
     path = tmp_path / 'paper.docling.json'
     _synthetic().save_as_json(path)
@@ -284,6 +266,5 @@ def test_needs_the_engine_version(tmp_path: Path) -> None:
         DoclingReader().read(path, context)
 
 
-@NOT_YET
 def test_result_survives_a_round_trip(read: Document) -> None:
     assert Document.from_dict(read.to_dict()) == read

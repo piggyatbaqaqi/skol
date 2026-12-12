@@ -30,9 +30,6 @@ from ingestors.olmocr_reader import (  # noqa: E402
     split_blocks,
 )
 
-NOT_YET = pytest.mark.xfail(
-    strict=True, reason='E6-1a-3: olmOCR reader not implemented yet')
-
 
 def _record(source: str, pages: Sequence[Tuple[str, Optional[str]]],
             version: str = '0.4.27') -> Dict[str, Any]:
@@ -99,14 +96,12 @@ def _kinds(blocks: Sequence[Block]) -> List[Tuple[BlockKind, str]]:
 # Splitting a page into blocks
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_paragraphs_split_at_blank_lines() -> None:
     blocks = split_blocks('One.\nStill one.\n\n\nTwo.\n', 1, 'en')
     assert _kinds(blocks) == [(BlockKind.PARAGRAPH, 'One.\nStill one.'),
                               (BlockKind.PARAGRAPH, 'Two.')]
 
 
-@NOT_YET
 def test_heading_levels() -> None:
     blocks = split_blocks('# Taxonomy\n\n### Key to species\n', 1, 'en')
     assert [(b.kind, b.text, b.level) for b in blocks] == [
@@ -114,20 +109,17 @@ def test_heading_levels() -> None:
         (BlockKind.HEADING, 'Key to species', 3)]
 
 
-@NOT_YET
 def test_html_table() -> None:
     table = '<table>\n<tr><td>a</td><td>b</td></tr>\n</table>'
     assert _kinds(split_blocks(table + '\n', 1, 'en')) == [
         (BlockKind.TABLE, table)]
 
 
-@NOT_YET
 def test_image_link_is_a_figure_with_its_alt_text() -> None:
     blocks = split_blocks('![Two probasidia](page_2_1.png)\n', 1, 'en')
     assert _kinds(blocks) == [(BlockKind.FIGURE, 'Two probasidia')]
 
 
-@NOT_YET
 def test_list_items_keep_numbers_and_drop_bullets() -> None:
     text = '1. First.\n2) Second.\n- Bullet.\n* Star.\n+ Plus.\n'
     assert _kinds(split_blocks(text, 1, 'en')) == [
@@ -139,7 +131,6 @@ def test_list_items_keep_numbers_and_drop_bullets() -> None:
     ]
 
 
-@NOT_YET
 def test_unmarked_lines_continue_a_list_item() -> None:
     # olmOCR's numbered taxon entries (scans30, Annals of the Missouri
     # Botanical Garden 3): the number line, then the type citation.
@@ -149,7 +140,6 @@ def test_unmarked_lines_continue_a_list_item() -> None:
         (BlockKind.LIST_ITEM, '5. S. castaneum Burt, n. sp.\nType: in herb.')]
 
 
-@NOT_YET
 def test_blocks_carry_page_and_language() -> None:
     blocks = split_blocks('One.\n\nTwo.\n', 7, 'fr')
     assert {b.source.pages for b in blocks} == {(7,)}
@@ -157,7 +147,6 @@ def test_blocks_carry_page_and_language() -> None:
     assert {b.language for b in blocks} == {'fr'}
 
 
-@NOT_YET
 def test_empty_page_has_no_blocks() -> None:
     assert split_blocks('', 4, None) == []
     assert split_blocks('\n\n  \n', 4, None) == []
@@ -167,19 +156,16 @@ def test_empty_page_has_no_blocks() -> None:
 # Choosing the record
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_record_is_chosen_by_file_name(results: Path) -> None:
     record = find_record(results, Path('/elsewhere/paper.pdf'))
     assert record['metadata']['Source-File'] == '/runs/x/paper.pdf'
 
 
-@NOT_YET
 def test_missing_record_is_refused(results: Path) -> None:
     with pytest.raises(ValueError, match='absent.pdf'):
         find_record(results, Path('absent.pdf'))
 
 
-@NOT_YET
 def test_ambiguous_file_name_is_refused(tmp_path: Path) -> None:
     results = _write(tmp_path / 'output_0.jsonl', [
         _record('/runs/a/paper.pdf', [('A.\n', 'en')]),
@@ -193,7 +179,6 @@ def test_ambiguous_file_name_is_refused(tmp_path: Path) -> None:
 # Reading a document
 # ---------------------------------------------------------------------
 
-@NOT_YET
 def test_blocks_in_order_across_pages(read: Document) -> None:
     assert [(b.kind, b.source.pages) for b in read.blocks] == [
         (BlockKind.HEADING, (1,)),
@@ -207,7 +192,6 @@ def test_blocks_in_order_across_pages(read: Document) -> None:
     ]
 
 
-@NOT_YET
 def test_text_is_kept_as_olmocr_wrote_it(read: Document) -> None:
     # Including olmOCR's LaTeX for symbols; normalising it is not the
     # reader's job.
@@ -215,13 +199,11 @@ def test_text_is_kept_as_olmocr_wrote_it(read: Document) -> None:
         'Fructification resupinate, 2–3 \\(\\mu\\)m thick.')
 
 
-@NOT_YET
 def test_section_paths(read: Document) -> None:
     assert read.blocks[0].section_path == ()
     assert {b.section_path for b in read.blocks[1:]} == {('Taxonomy',)}
 
 
-@NOT_YET
 def test_paragraph_across_a_page_break_stays_two_blocks(
         tmp_path: Path) -> None:
     results = _write(tmp_path / 'output_0.jsonl', [_record(
@@ -232,12 +214,10 @@ def test_paragraph_across_a_page_break_stays_two_blocks(
         ('The spores are', (1,)), ('globose, smooth.', (2,))]
 
 
-@NOT_YET
 def test_block_languages_are_their_pages(read: Document) -> None:
     assert [b.language for b in read.blocks] == ['en'] * 7 + ['fr']
 
 
-@NOT_YET
 def test_provenance(read: Document) -> None:
     prov = read.provenance
     assert prov.source_kind is SourceKind.SCAN
@@ -253,6 +233,5 @@ def test_provenance(read: Document) -> None:
     assert read.doc_id == 'doc-1'
 
 
-@NOT_YET
 def test_result_survives_a_round_trip(read: Document) -> None:
     assert Document.from_dict(read.to_dict()) == read

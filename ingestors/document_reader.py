@@ -9,8 +9,6 @@ added later for shared code, and its subclasses would conform too.
 
 What a reader is told rather than works out is in :class:`ReadContext`
 (decided 2026-12-11): ingest (E6-1a-4) supplies it.
-
-Skeleton: tests in document_reader_test.py.
 """
 from __future__ import annotations
 
@@ -39,6 +37,15 @@ class ReadContext:
     engine_version: Optional[str] = None
     languages: Tuple[str, ...] = ()
     min_ppi: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        if not self.doc_id:
+            raise ValueError('a read context needs a doc_id')
+        if not self.recorded_at:
+            raise ValueError('a read context needs a recorded_at time')
+        if self.min_ppi is not None and self.min_ppi <= 0:
+            raise ValueError(
+                f'min_ppi must be positive, got {self.min_ppi!r}')
 
 
 @runtime_checkable

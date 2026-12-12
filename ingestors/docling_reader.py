@@ -14,19 +14,36 @@ recorded in §12 (2026-12-11):
 * Table text is HTML, so cells spanning rows or columns survive.
 * A list item keeps its number ("5. …"); bullet characters are dropped.
 * Boxes are in PDF points with the origin at the top left.
-
-Skeleton: tests in docling_reader_test.py.
+* A figure's text is empty: its caption is a block of its own.
+* A block's element is the item's reference in the Docling JSON
+  (``#/texts/3``), so the item can be found again.
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, List, Optional, Tuple
+
+from docling_core.types.doc import (
+    ContentLayer,
+    CoordOrigin,
+    DocItem,
+    DoclingDocument,
+    ListItem,
+    SectionHeaderItem,
+    TableItem,
+    TextItem,
+)
 
 from ingestors.document_model import (
     Assertion,
+    Block,
     BlockKind,
+    Box,
     Document,
+    Provenance,
     SourceKind,
+    SourceSpan,
+    assign_section_paths,
 )
 from ingestors.document_reader import ReadContext
 
@@ -35,11 +52,58 @@ READER_VERSION = '1'
 ENGINE = 'docling'
 LAYOUT_ORIGIN = 'ocr-layout'
 
+_KINDS: Dict[str, BlockKind] = {
+    'title': BlockKind.HEADING,
+    'section_header': BlockKind.HEADING,
+    'text': BlockKind.PARAGRAPH,
+    'paragraph': BlockKind.PARAGRAPH,
+    'list_item': BlockKind.LIST_ITEM,
+    'table': BlockKind.TABLE,
+    'picture': BlockKind.FIGURE,
+    'chart': BlockKind.FIGURE,
+    'caption': BlockKind.CAPTION,
+}
+
 
 def block_kind_for(label: str) -> Tuple[BlockKind, Optional[Assertion]]:
     """The block kind for a Docling item label, and the ``layout``
     assertion to attach when the kind doesn't say what the item is."""
-    raise NotImplementedError
+    kind = _KINDS.get(label)
+    if kind is not None:
+        return kind, None
+    return BlockKind.PARAGRAPH, Assertion(
+        layer='layout', value=label, origin=LAYOUT_ORIGIN)
+
+
+def _boxes(item: DocItem, doc: DoclingDocument) -> Tuple[Box, ...]:
+    """The item's boxes in points from the page's top left."""
+    boxes: List[Box] = []
+    for prov in item.prov:
+        bbox = prov.bbox
+        if bbox.coord_origin is CoordOrigin.BOTTOMLEFT:
+            bbox = bbox.to_top_left_origin(
+                page_height=doc.pages[prov.page_no].size.height)
+        boxes.append(Box(page=prov.page_no, x0=bbox.l, y0=bbox.t,
+                         x1=bbox.r, y1=bbox.b))
+    return tuple(boxes)
+
+
+def _text(item: DocItem, kind: BlockKind, doc: DoclingDocument) -> str:
+    if isinstance(item, TableItem):
+        return item.export_to_html(doc=doc)
+    if kind is BlockKind.FIGURE or not isinstance(item, TextItem):
+        return ''
+    if isinstance(item, ListItem) and item.enumerated and item.marker:
+        return f'{item.marker} {item.text}'
+    return item.text
+
+
+def _level(item: DocItem, kind: BlockKind) -> Optional[int]:
+    if kind is not BlockKind.HEADING:
+        return None
+    if isinstance(item, SectionHeaderItem):
+        return max(1, int(item.level))
+    return 1   # a title
 
 
 class DoclingReader:
@@ -56,4 +120,36 @@ class DoclingReader:
             ValueError: When ``context.engine_version`` is missing:
                 Docling's JSON doesn't record which Docling wrote it.
         """
-        raise NotImplementedError
+        if not context.engine_version:
+            raise ValueError(
+                'reading Docling output needs context.engine_version')
+        doc = DoclingDocument.load_from_json(output)
+        blocks: List[Block] = []
+        for item, _depth in doc.iterate_items(
+                included_content_layers={ContentLayer.BODY,
+                                         ContentLayer.FURNITURE}):
+            if not isinstance(item, DocItem):
+                continue
+            kind, assertion = block_kind_for(item.label.value)
+            boxes = _boxes(item, doc)
+            blocks.append(Block(
+                kind=kind,
+                text=_text(item, kind, doc),
+                source=SourceSpan(boxes=boxes, element=item.self_ref),
+                level=_level(item, kind),
+                assertions=(assertion,) if assertion else (),
+            ))
+        return Document(
+            doc_id=context.doc_id,
+            blocks=assign_section_paths(blocks),
+            provenance=Provenance(
+                source_kind=self.source_kind,
+                engine=ENGINE,
+                engine_version=context.engine_version,
+                reader=self.name,
+                reader_version=self.version,
+                recorded_at=context.recorded_at,
+                languages=context.languages,
+                min_ppi=context.min_ppi,
+            ),
+        )

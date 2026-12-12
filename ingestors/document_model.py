@@ -76,17 +76,25 @@ class Box:
 class SourceSpan:
     """Where a block came from.  At least one of: page boxes (OCR; a
     block may cross a page), a 1-based inclusive line range (plain
-    text), or an element id or path (JATS)."""
+    text), an element id or path (JATS), or 1-based pages alone, in
+    ascending order (OCR that gives no boxes, such as olmOCR)."""
 
     boxes: Tuple[Box, ...] = ()
     lines: Optional[Tuple[int, int]] = None
     element: Optional[str] = None
-    # Skeleton (E6-1a-3): pages only, when there is no box (olmOCR).
     pages: Tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
-        if not self.boxes and self.lines is None and not self.element:
-            raise ValueError('a source span needs boxes, lines or an element')
+        if (not self.boxes and self.lines is None and not self.element
+                and not self.pages):
+            raise ValueError(
+                'a source span needs boxes, lines, an element or pages')
+        if self.pages and (
+                self.pages[0] < 1
+                or any(a >= b for a, b in zip(self.pages, self.pages[1:]))):
+            raise ValueError(
+                f'pages must be 1-based, ascending and distinct, '
+                f'got {self.pages!r}')
         if self.lines is not None:
             first, last = self.lines
             if first < 1 or first > last:
@@ -245,6 +253,7 @@ def _block_to_dict(block: Block) -> Dict[str, Any]:
             'boxes': [dataclasses.asdict(b) for b in src.boxes],
             'lines': list(src.lines) if src.lines is not None else None,
             'element': src.element,
+            'pages': list(src.pages),
         },
         'section_path': list(block.section_path),
         'level': block.level,
@@ -265,6 +274,7 @@ def _block_from_dict(data: Mapping[str, Any]) -> Block:
             lines=(int(lines[0]), int(lines[1])) if lines is not None
             else None,
             element=src.get('element'),
+            pages=tuple(int(p) for p in src.get('pages', ())),
         ),
         section_path=tuple(data.get('section_path', ())),
         level=data.get('level'),
