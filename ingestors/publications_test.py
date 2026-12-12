@@ -15,6 +15,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestors.publications import (  # type: ignore[import]  # noqa: E402
@@ -584,3 +586,56 @@ class TestCryptogamieFromInternetArchive(unittest.TestCase):
         self.assertEqual(
             PublicationRegistry.get_journal('Revue de mycologie')['name'],
             'Revue de Mycologie')
+
+
+# -- Closed sources: not expected to grow, swept by bin/ingest --closed
+# instead of a cron line each (ingestors/closed_sources.py).
+
+CRON = Path(__file__).resolve().parent.parent / 'debian' / 'skol.cron'
+
+# Operator, 2026-12-12: single works, a dead author's corpus, and
+# ceased journals.
+EXPECTED_CLOSED = {
+    'lloyd-mycological-writings', 'mcilvaine-bhl', 'buller-bhl',
+    'kauffman-bhl', 'phaeocollybia-norvell-bhl', 'schweinitz-icones-bhl',
+    'revue-mycologique-bhl', 'systema-mycologicum-bhl', 'fries-bhl',
+    'fries-openlibrary', 'fries-elenchus-ia', 'jmycology-ia',
+    'revue-de-mycologie-ia',
+}
+
+
+@pytest.mark.xfail(strict=True, reason='closed sources not marked yet')
+def test_closed_sources_are_the_entries_marked_closed() -> None:
+    closed = PublicationRegistry.closed_sources()
+    assert list(closed) == [
+        key for key, config in PublicationRegistry.SOURCES.items()
+        if config.get('closed') is True]
+    assert all(closed[k] is PublicationRegistry.SOURCES[k] for k in closed)
+
+
+@pytest.mark.xfail(strict=True, reason='closed sources not marked yet')
+def test_expected_sources_are_closed() -> None:
+    assert EXPECTED_CLOSED <= set(PublicationRegistry.closed_sources())
+
+
+@pytest.mark.xfail(strict=True, reason='closed sources not marked yet')
+def test_every_bhl_source_is_closed() -> None:
+    # A BHL title or dead author's corpus does not grow by publication;
+    # a new BHL scan is found by the next sweep after an entry changes.
+    bhl = {k for k, c in PublicationRegistry.SOURCES.items()
+           if c.get('ingestor_class') == 'BhlIngestor'}
+    assert bhl <= set(PublicationRegistry.closed_sources())
+
+
+def test_closed_flag_is_boolean() -> None:
+    for key, config in PublicationRegistry.SOURCES.items():
+        if 'closed' in config:
+            assert isinstance(config['closed'], bool), key
+
+
+def test_no_closed_source_has_its_own_cron_line() -> None:
+    cron = CRON.read_text()
+    for key, config in PublicationRegistry.SOURCES.items():
+        if config.get('closed'):
+            assert not re.search(
+                rf'--publication {re.escape(key)}(\s|$)', cron), key

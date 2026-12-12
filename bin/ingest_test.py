@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -136,3 +136,218 @@ class TestMain:
         assert exc.value.code == 2
         assert 'PensoftIngestor' in capsys.readouterr().err
         server.assert_not_called()
+
+
+# -- --closed: sweep the closed sources this database has not finished
+# (ingestors/closed_sources.py).
+
+from datetime import datetime, timezone  # noqa: E402
+
+from ingestors.closed_sources import (  # noqa: E402
+    DONE, FAILED, PENDING, ClosedSourceState)
+from ingestors.fake_couchdb import FakeDatabase  # noqa: E402
+
+WHEN = datetime(2026, 12, 12, 3, 30, tzinfo=timezone.utc)
+CLOSED: Dict[str, Dict[str, Any]] = {
+    'lloyd': {'name': 'Lloyd', 'source': 'bhl',
+              'ingestor_class': 'BhlIngestor', 'closed': True},
+    'schweinitz': {'name': 'Schweinitz', 'source': 'bhl',
+                   'ingestor_class': 'BhlIngestor', 'closed': True},
+    'elenchus': {'name': 'Elenchus', 'source': 'internet-archive',
+                 'ingestor_class': 'InternetArchiveIngestor',
+                 'closed': True},
+}
+
+closed_xfail = pytest.mark.xfail(
+    strict=True, reason='--closed not implemented yet')
+
+
+class Runner:
+    """Stands in for run_ingestion: per-key failures or exceptions."""
+
+    def __init__(self, outcomes: Optional[Dict[str, Any]] = None) -> None:
+        self.outcomes = outcomes or {}
+        self.ran: List[str] = []
+
+    def __call__(self, key: str, config: Dict[str, Any]) -> List[str]:
+        self.ran.append(key)
+        outcome = self.outcomes.get(key, [])
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return list(outcome)
+
+
+def sweep(db: FakeDatabase, runner: Runner, **kw: Any) -> int:
+    return int(ingest.run_closed(ClosedSourceState(db), CLOSED, runner,
+                                 verbosity=0, now=lambda: WHEN, **kw))
+
+
+class TestRunClosed:
+
+    @closed_xfail
+    def test_runs_every_pending_source_in_order(self) -> None:
+        runner = Runner()
+        assert sweep(FakeDatabase('skol_dev'), runner) == 0
+        assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
+
+    @closed_xfail
+    def test_clean_runs_are_done_and_saved(self) -> None:
+        db = FakeDatabase('skol_dev')
+        sweep(db, Runner())
+        assert ClosedSourceState(db).pending(CLOSED) == []
+
+    @closed_xfail
+    def test_done_sources_are_not_run_again(self) -> None:
+        db = FakeDatabase('skol_dev')
+        sweep(db, Runner())
+        runner = Runner()
+        assert sweep(db, runner) == 0
+        assert runner.ran == []
+
+    @closed_xfail
+    def test_failures_are_recorded_and_the_sweep_goes_on(self) -> None:
+        db = FakeDatabase('skol_dev')
+        runner = Runner({'lloyd': ['BHL item 59615: download failed']})
+        assert sweep(db, runner) == 1
+        assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
+        state = ClosedSourceState(db)
+        assert state.status_of('lloyd', CLOSED['lloyd']) == FAILED
+        assert state.status_of('schweinitz', CLOSED['schweinitz']) == DONE
+
+    @closed_xfail
+    def test_a_failed_source_is_retried_next_time(self) -> None:
+        db = FakeDatabase('skol_dev')
+        sweep(db, Runner({'lloyd': ['boom']}))
+        runner = Runner()
+        assert sweep(db, runner) == 0
+        assert runner.ran == ['lloyd']
+
+    @closed_xfail
+    def test_an_exception_is_a_failure_not_the_end(self) -> None:
+        db = FakeDatabase('skol_dev')
+        runner = Runner({'schweinitz': RuntimeError('robots.txt 500')})
+        assert sweep(db, runner) == 1
+        assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
+        row = {r['key']: r for r in ClosedSourceState(db).rows(CLOSED)}
+        assert row['schweinitz']['status'] == FAILED
+        assert 'RuntimeError' in row['schweinitz']['failures'][0]
+
+    @closed_xfail
+    def test_interrupt_is_not_swallowed_but_earlier_work_is_kept(
+            self) -> None:
+        db = FakeDatabase('skol_dev')
+        runner = Runner({'schweinitz': KeyboardInterrupt()})
+        with pytest.raises(KeyboardInterrupt):
+            sweep(db, runner)
+        state = ClosedSourceState(db)
+        assert state.status_of('lloyd', CLOSED['lloyd']) == DONE
+        assert state.status_of('schweinitz', CLOSED['schweinitz']) \
+            == PENDING
+
+    @closed_xfail
+    def test_dry_run_runs_but_records_nothing(self) -> None:
+        db = FakeDatabase('skol_dev')
+        runner = Runner()
+        assert sweep(db, runner, dry_run=True) == 0
+        assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
+        assert db.writes == 0
+
+
+class FailingIngestor(FakeIngestor):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.failures: List[str] = []
+
+    def ingest(self) -> None:
+        self.failures.append('BHL item 1: download failed (HTTP 503)')
+
+
+class TestRunIngestionFailures:
+
+    @closed_xfail
+    def test_returns_the_ingestors_failures(self) -> None:
+        classes = {**ingest.INGESTOR_CLASSES,
+                   IA_CONFIG['ingestor_class']: FailingIngestor}
+        with patch.object(ingest, 'INGESTOR_CLASSES', classes), \
+                patch.object(ingest, 'RobotFileParser'):
+            failures = ingest.run_ingestion(
+                db=MagicMock(), config=IA_CONFIG, verbosity=0)
+        assert failures == ['BHL item 1: download failed (HTTP 503)']
+
+
+class TestClosedParser:
+
+    @closed_xfail
+    def test_closed_flag(self) -> None:
+        args = ingest.create_parser().parse_args(['--closed'])
+        assert args.closed is True
+        assert args.status is False
+
+    @closed_xfail
+    def test_status_flag(self) -> None:
+        args = ingest.create_parser().parse_args(['--closed', '--status'])
+        assert args.status is True
+
+    @closed_xfail
+    def test_closed_excludes_publication(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        with pytest.raises(SystemExit) as exc:
+            ingest.create_parser().parse_args(
+                ['--closed', '--publication', 'mycokeys'])
+        assert exc.value.code == 2
+        assert 'not allowed with argument' in capsys.readouterr().err
+
+
+class TestClosedMain:
+
+    def _main(self, argv: List[str], db: FakeDatabase,
+              failures: Optional[Dict[str, List[str]]] = None) -> Any:
+        failures = failures or {}
+        server = MagicMock()
+        server.__getitem__.side_effect = {'skol_dev': db}.__getitem__
+        ran: List[str] = []
+
+        def fake_run(db: Any, config: Dict[str, Any],
+                     **kw: Any) -> List[str]:
+            ran.append(config['name'])
+            return failures.get(config['name'], [])
+
+        with patch.object(sys, 'argv', ['ingest.py', *argv,
+                                        '--database', 'skol_dev']), \
+                patch.object(ingest.couchdb, 'Server',
+                             return_value=server), \
+                patch.object(ingest.PublicationRegistry, 'closed_sources',
+                             return_value=CLOSED, create=True), \
+                patch.object(ingest, 'run_ingestion', side_effect=fake_run):
+            code = ingest.main()
+        return code, ran
+
+    @closed_xfail
+    def test_clean_sweep_exits_zero(self) -> None:
+        code, ran = self._main(['--closed'], FakeDatabase('skol_dev'))
+        assert code == 0
+        assert ran == ['Lloyd', 'Schweinitz', 'Elenchus']
+
+    @closed_xfail
+    def test_any_failure_exits_one(self) -> None:
+        code, _ran = self._main(['--closed'], FakeDatabase('skol_dev'),
+                                {'Schweinitz': ['boom']})
+        assert code == 1
+
+    @closed_xfail
+    def test_status_runs_nothing_and_lists_every_source(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        db = FakeDatabase('skol_dev')
+        state = ClosedSourceState(db)
+        state.record('lloyd', CLOSED['lloyd'], [], WHEN)
+        state.record('schweinitz', CLOSED['schweinitz'], ['boom'], WHEN)
+        state.save()
+        code, ran = self._main(['--closed', '--status'], db)
+        assert code == 0
+        assert ran == []
+        out = capsys.readouterr().out
+        for key, status in [('lloyd', DONE), ('schweinitz', FAILED),
+                            ('elenchus', PENDING)]:
+            line = next(ln for ln in out.splitlines() if key in ln)
+            assert status in line
+        assert 'boom' in out

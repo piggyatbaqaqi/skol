@@ -23,7 +23,8 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Optional
 from urllib.robotparser import RobotFileParser
 
 # Add parent directory to path for direct script execution
@@ -459,6 +460,23 @@ def run_ingestion(
 
     # Perform ingestion using polymorphic ingest() method
     ingestor.ingest()
+
+
+def run_closed(
+    state: Any,
+    sources: Dict[str, Dict[str, Any]],
+    run_one: Callable[[str, Dict[str, Any]], List[str]],
+    verbosity: int = 2,
+    dry_run: bool = False,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+) -> int:
+    """
+    Run each closed source ``state`` (a ``ClosedSourceState``) does not
+    have as done, recording each outcome as it finishes.
+
+    Returns the number of sources that ended with failures.
+    """
+    raise NotImplementedError
 
 
 def list_publications() -> None:

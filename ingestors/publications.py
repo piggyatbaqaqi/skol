@@ -1332,6 +1332,12 @@ class PublicationRegistry:
         return result
 
     @classmethod
+    def closed_sources(cls) -> Dict[str, Dict[str, Any]]:
+        """The sources marked ``'closed': True`` (not expected to grow),
+        in registry order; swept by ``bin/ingest --closed``."""
+        raise NotImplementedError
+
+    @classmethod
     def get(cls, key: str) -> Optional[Dict[str, Any]]:
         """
         Get a specific publication configuration by key.

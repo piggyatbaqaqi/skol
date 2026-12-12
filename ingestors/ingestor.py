@@ -44,6 +44,10 @@ class Ingestor(ABC):
     verbosity: int
     local_pdf_map: Dict[str, str]
     http_client: RateLimitedHttpClient
+    # What a rerun should retry (a download error, missing metadata),
+    # as opposed to a policy skip.  bin/ingest --closed counts a source
+    # done only when its run leaves this empty.
+    failures: List[str]
 
     def __init__(
         self,
@@ -125,6 +129,10 @@ class Ingestor(ABC):
     # -------------------------------------------------------------------------
     # Backward compatibility properties (delegate to http_client)
     # -------------------------------------------------------------------------
+
+    def record_failure(self, message: str) -> None:
+        """Note something a rerun should retry."""
+        raise NotImplementedError
 
     @property
     def last_fetch_time(self) -> Optional[float]:
