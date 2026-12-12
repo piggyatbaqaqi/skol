@@ -23,7 +23,7 @@ from typing import Any, Dict, Mapping, Optional
 from ingestors.document_model import Document, SourceKind
 from ingestors.pdf_kind import PdfKind
 
-DOCUMENTS_DB = 'skol_exp_experiment6_documents'
+DOCUMENTS_DB = 'skol_exp_experiment6_00_00_documents'
 DOCUMENT_ATTACHMENT = 'document.json'
 
 

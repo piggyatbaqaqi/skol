@@ -73,8 +73,10 @@ def _record(**fields: Any) -> Dict[str, Any]:
 
 
 def test_database_name_follows_the_experiment_convention() -> None:
-    # Plan §8.5: experiment 6 gets its own skol_exp_experiment6_* dbs.
-    assert DOCUMENTS_DB == 'skol_exp_experiment6_documents'
+    # Plan §8.5: experiment 6 gets its own skol_exp_experiment6_* dbs;
+    # docs/couchdbs.md: stage-tagged, and structure OCR precedes the
+    # annotation stage (01_00).
+    assert DOCUMENTS_DB == 'skol_exp_experiment6_00_00_documents'
 
 
 # ---------------------------------------------------------------------

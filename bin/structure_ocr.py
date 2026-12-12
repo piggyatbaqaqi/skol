@@ -7,7 +7,7 @@ E6-1a-4).  Design: docs/plans/structure-ocr-runs.md.
 Two passes:
 
 * ``--classify`` records each document's route in
-  ``skol_exp_experiment6_documents`` (``ingestors/structure_store.py``):
+  ``skol_exp_experiment6_00_00_documents`` (``ingestors/structure_store.py``):
   ``jats`` for a JATS-family ``article.xml`` (the PDF is not read),
   otherwise ``docling``, ``olmocr``, ``empty`` or ``error`` from
   ``ingestors/pdf_kind.py``.
@@ -390,7 +390,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         parents=[common_parser()],
         description='Structure OCR: classify PDFs, then run Docling or '
-                    'olmOCR into skol_exp_experiment6_documents '
+                    'olmOCR into skol_exp_experiment6_00_00_documents '
                     '(docs/plans/structure-ocr-runs.md).')
     passes = parser.add_mutually_exclusive_group(required=True)
     passes.add_argument('--classify', action='store_true',

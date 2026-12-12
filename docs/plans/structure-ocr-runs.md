@@ -11,8 +11,10 @@ operator approved the design on 2026-12-11.
 ## What it produces
 
 There is one record per ingest document in
-`skol_exp_experiment6_documents`, keyed by the ingest document's id
-(`ingestors/structure_store.py`).
+`skol_exp_experiment6_00_00_documents`, keyed by the ingest document's id
+(`ingestors/structure_store.py`).  The `00_00` stage tag follows the
+naming in [../couchdbs.md](../couchdbs.md): structure OCR comes before
+the annotation stage, `01_00` (operator, 2026-12-11).
 
 * **Fields:**
   * the ingest database it came from;
