@@ -207,8 +207,6 @@ def test_allow_network_exempts_one_test(isolated: pytest.Pytester) -> None:
     result.assert_outcomes(passed=1, failed=1)
 
 
-@pytest.mark.xfail(
-    strict=True, reason='hcjiUpEw: the guard still imports Django')
 def test_the_guard_loads_and_blocks_without_django(
         isolated: pytest.Pytester) -> None:
     # Tool environments such as docling3.14 have no Django, and the

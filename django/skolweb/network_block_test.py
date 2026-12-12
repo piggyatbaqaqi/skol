@@ -12,13 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 import pytest_network_guard
 from skolweb import network_block, test_runner
-
-XFAIL = pytest.mark.xfail(
-    strict=True, reason='hcjiUpEw: network_block not implemented yet')
 
 DJANGO_DIR = Path(__file__).resolve().parent.parent
 
@@ -42,7 +37,6 @@ def test_imports_without_django() -> None:
     assert lines == ['[]']
 
 
-@XFAIL
 def test_install_blocks_and_uninstall_restores() -> None:
     # Port 9 on loopback refuses anyway, so only NetworkBlockedError (a
     # ConnectionRefusedError) shows the block.
@@ -71,14 +65,12 @@ attempt()
     assert lines == ['blocked', "[\"('127.0.0.1', 9)\"]", '[]', 'refused']
 
 
-@XFAIL
 def test_blocked_error_is_a_refused_connection() -> None:
     # Code under test sees an ordinary refused connection.
     assert issubclass(network_block.NetworkBlockedError,
                       ConnectionRefusedError)
 
 
-@XFAIL
 def test_django_runner_shares_the_core() -> None:
     assert test_runner.NetworkBlockedError is network_block.NetworkBlockedError
     assert test_runner.attempts is network_block.attempts
@@ -86,7 +78,6 @@ def test_django_runner_shares_the_core() -> None:
     assert test_runner.uninstall is network_block.uninstall
 
 
-@XFAIL
 def test_pytest_guard_shares_the_error_and_attempts() -> None:
     assert (pytest_network_guard.NetworkBlockedError
             is network_block.NetworkBlockedError)

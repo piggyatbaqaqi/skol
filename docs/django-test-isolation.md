@@ -91,6 +91,15 @@ wrote test collections into the local CouchDB:
 `fixes/expunge_orphan_collections.py --apply` removed 1,789 documents
 that day.
 
+The plugin needs no Django.  Its socket blocking and the shared
+`NetworkBlockedError` and `attempts` come from
+`django/skolweb/network_block.py`, which uses only the standard library
+and which the runner imports too.  So the guard is on in tool
+environments without Django, such as `docling3.14` and `olmocr3.13`
+(Trello hcjiUpEw, 2026-12-11).  Before then the plugin failed to load
+there, and those runs needed `-p no:pytest_network_guard`, which turned
+the guard off.
+
 It differs from the runner in two ways:
 
 * **Loopback connections to ephemeral ports are allowed.** That means

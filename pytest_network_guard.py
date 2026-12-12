@@ -21,7 +21,9 @@ the length of a pytest session:
   Django settings load) and on ``django.conf.settings`` once configured;
 * ``@pytest.mark.allow_network`` exempts one test.
 
-``NetworkBlockedError`` and ``attempts`` are shared with the Django
+``NetworkBlockedError`` and ``attempts`` come from
+``skolweb.network_block``, which needs no Django, so the guard also
+loads in tool environments without it.  They are shared with the Django
 runner (``skolweb.test_runner``), whose blocking has no exemption.
 """
 from __future__ import annotations
@@ -39,7 +41,7 @@ _DJANGO_DIR = str(Path(__file__).resolve().parent / 'django')
 if _DJANGO_DIR not in sys.path:
     sys.path.insert(0, _DJANGO_DIR)
 
-from skolweb.test_runner import (  # noqa: E402
+from skolweb.network_block import (  # noqa: E402
     NetworkBlockedError,
     attempts,
 )

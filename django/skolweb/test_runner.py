@@ -13,54 +13,26 @@ fails, naming the addresses.  Unix sockets are unaffected.  The
 Collection -> CouchDB sync (``COUCHDB_SYNC_ENABLED``) is turned off, so
 saving a Collection in a test writes nothing to CouchDB.
 
-Configured as ``TEST_RUNNER`` in skolweb/settings.py.
+Configured as ``TEST_RUNNER`` in skolweb/settings.py.  The socket
+blocking itself is in skolweb/network_block.py, which needs no Django.
 """
-import socket
 import sys
 import unittest
-from typing import Any, Callable, List, Optional, Tuple, Type
+from typing import Any, Optional, Type
 
 from django.test.runner import DiscoverRunner
 
-# Addresses connected to since the current test started.
-attempts: List[str] = []
+# The Django-free core lives in skolweb.network_block, so the pytest
+# guard can load without Django; re-exported here for the runner's users.
+from skolweb.network_block import (  # noqa: F401
+    NetworkBlockedError,
+    attempts,
+    install,
+    uninstall,
+)
 
-_BLOCKED_FAMILIES = (socket.AF_INET, socket.AF_INET6)
-_saved: Optional[Tuple[Callable[..., Any], Callable[..., Any]]] = None
-
-
-class NetworkBlockedError(ConnectionRefusedError):
-    """Raised for an outbound connection attempted during a test."""
-
-
-def _blocking(original: Callable[..., Any]) -> Callable[..., Any]:
-    def guarded(self: socket.socket, address: Any) -> Any:
-        if self.family in _BLOCKED_FAMILIES:
-            attempts.append(repr(address))
-            raise NetworkBlockedError(
-                f'outbound network blocked during tests: {address!r}')
-        return original(self, address)
-    return guarded
-
-
-def install() -> None:
-    """Block INET connections (idempotent)."""
-    global _saved
-    if _saved is not None:
-        return
-    _saved = (socket.socket.connect, socket.socket.connect_ex)
-    socket.socket.connect = _blocking(_saved[0])  # type: ignore[method-assign]
-    socket.socket.connect_ex = _blocking(_saved[1])  # type: ignore[method-assign]
-
-
-def uninstall() -> None:
-    """Restore normal connections."""
-    global _saved
-    if _saved is None:
-        return
-    socket.socket.connect, socket.socket.connect_ex = _saved  # type: ignore[method-assign]
-    _saved = None
-    attempts.clear()
+__all__ = ['NetworkBlockedError', 'NetworkGuardResult', 'NetworkGuardRunner',
+           'attempts', 'install', 'uninstall']
 
 
 class NetworkGuardResult(unittest.TextTestResult):
