@@ -12,21 +12,21 @@
 ## 2. Recommended Processing Strategy
 To balance computation efficiency with typographical fidelity (specifically preserving italics for *Genus species* names), the corpus should be routed through a two-tiered, adaptive Python pipeline.
 
-Use code with caution.
-￼
-[ Input PDF ]
-|
-+------------+------------+
-| |
-[ Born-Digital ] [ Scanned/Legacy ]
-| |
-(Run Docling Pipeline) (Strip bad text layer)
-| |
-| (Run olmOCR Pipeline)
-| |
-+------------+------------+
-|
-[ Structured Markdown Output ]
+```text
+                    [ Input PDF ]
+                          |
+             +------------+------------+
+             |                         |
+     [ Born-Digital ]          [ Scanned/Legacy ]
+             |                         |
+  (Run Docling Pipeline)     (Strip bad text layer)
+             |                         |
+             |                (Run olmOCR Pipeline)
+             |                         |
+             +------------+------------+
+                          |
+            [ Structured Markdown Output ]
+```
 
 ### Track A: Born-Digital PDFs (Targeted Parsing)
 * **Primary Engine:** **Docling (by IBM Research)**
@@ -181,6 +181,24 @@ Docling remains the candidate for born-digital PDFs (§8).
 
 E6-1a-2h4 (Index Fungorum user words for Tesseract) is dropped: only
 Docling's Tesseract could use it.
+
+### Docling for born-digital PDFs; the table hybrid is dropped (2026-12-11)
+
+The operator decided (Trello JnXFTlbK) that PDFs with a text layer are
+read with Docling, and scans with olmOCR.  This is the routing §2
+proposed, now backed by measurements.  On the 100 born-digital Pensoft
+articles (§8) Docling is the only fast tool that marks section headings
+as headings (0.97) and keeps captions separate (0.88, against olmOCR's
+0.39).  It runs at 144 pages a minute against olmOCR's 60.  Docling's
+text loss on scans (§11) comes from its Tesseract pass; on born-digital
+pages the text comes from the PDF's text layer (word recall 0.98).
+
+This closes E6-1a-2.  E6-1a-2h5 (Trello 7KxB4Fvy, hybrid OCR for tables)
+is dropped: it was meant to rescue Docling's tables on scans, and scans
+now go to olmOCR, which reads tables as HTML.  Its scorer gap remains:
+`ocr_bakeoff_score.table_scores` counts cell text only, so it would not
+notice a transposed table in Docling's born-digital output (table cells
+found 0.83).
 
 ## 7. Smoke-test findings: olmOCR on scans (2026-12-03)
 
@@ -367,6 +385,9 @@ The operator approved this order (Trello JnXFTlbK):
 Tables come after the main choice because they're 5% of scan pages and
 13% of born-digital ones, while taxon names and running text affect
 every page.  The main choice also shapes the table design.
+
+**Status (2026-12-11):** step 1 is done (§10, §11).  Step 2 was dropped
+and step 3 is done (§6).  Step 4 is dropped (§6).
 
 The small Trello card hcjiUpEw (the pytest network guard needs
 django.test) can be done alongside step 3.
