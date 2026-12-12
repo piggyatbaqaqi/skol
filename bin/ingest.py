@@ -44,6 +44,7 @@ import couchdb
 # Support both direct execution and module execution
 try:
     from .bhl import BhlIngestor
+    from .closed_sources import ClosedSourceState
     from .crossref import CrossrefIngestor
     from .ingenta import IngentaIngestor
     from .internet_archive import InternetArchiveIngestor
@@ -61,6 +62,7 @@ try:
     from .publications import PublicationRegistry
 except ImportError:
     from ingestors.bhl import BhlIngestor
+    from ingestors.closed_sources import ClosedSourceState
     from ingestors.crossref import CrossrefIngestor
     from ingestors.ingenta import IngentaIngestor
     from ingestors.internet_archive import InternetArchiveIngestor
@@ -220,6 +222,13 @@ Environment Variables for Work Control:
         help=f'Use predefined source: {", ".join(PublicationRegistry.list_publications())}'
     )
     mode_group.add_argument(
+        '--closed',
+        action='store_true',
+        help=('Ingest every closed source (not expected to grow) that '
+              'this database has not finished; see '
+              'ingestors/closed_sources.py')
+    )
+    mode_group.add_argument(
         '--all',
         action='store_true',
         help='Ingest from all predefined sources'
@@ -247,6 +256,12 @@ Environment Variables for Work Control:
         type=str,
         default='format=bib',
         help='Filename pattern for BibTeX files (default: format=bib)'
+    )
+    parser.add_argument(
+        '--status',
+        action='store_true',
+        help=('With --closed: list each closed source as done, failed, '
+              'pending or changed in this database, and ingest nothing')
     )
     parser.add_argument(
         '--blocked',
@@ -375,7 +390,7 @@ def run_ingestion(
     recheck_text: bool = False,
     pmcids: Optional[List[str]] = None,
     force: bool = False,
-) -> None:
+) -> List[str]:
     """
     Run a single ingestion task.
 
@@ -460,6 +475,7 @@ def run_ingestion(
 
     # Perform ingestion using polymorphic ingest() method
     ingestor.ingest()
+    return list(getattr(ingestor, 'failures', []))
 
 
 def run_closed(
@@ -474,9 +490,85 @@ def run_closed(
     Run each closed source ``state`` (a ``ClosedSourceState``) does not
     have as done, recording each outcome as it finishes.
 
+    Each outcome is saved as soon as its source finishes, so an
+    interrupted sweep keeps what it finished.  A source that raises is
+    a failure, not the end of the sweep.  A dry run records nothing.
+
     Returns the number of sources that ended with failures.
     """
-    raise NotImplementedError
+    pending = state.pending(sources)
+    if verbosity >= 2:
+        print(f"{len(pending)} of {len(sources)} closed sources pending")
+    failed = 0
+    for key in pending:
+        config = sources[key]
+        try:
+            failures = list(run_one(key, config))
+        except Exception as e:
+            failures = [_scrub(f"{key}: {type(e).__name__}: {e}")]
+        if failures:
+            failed += 1
+            if verbosity >= 1:
+                print(f"{key}: {len(failures)} failure(s)")
+        if dry_run:
+            continue
+        state.record(key, config, failures, now())
+        state.save()
+    return failed
+
+
+# Environment variable names whose values must never reach a log or the
+# _local/closed-sources record (an exception message can carry a URL
+# with an API key in it).
+_SECRET_SUFFIXES = ('_KEY', '_PASSWORD', '_TOKEN', '_SECRET')
+
+
+def _scrub(text: str) -> str:
+    """Replace the value of any secret-looking environment variable."""
+    for name, value in os.environ.items():
+        if value and len(value) >= 6 and name.endswith(_SECRET_SUFFIXES):
+            text = text.replace(value, f'<{name}>')
+    return text
+
+
+def print_closed_status(rows: List[Dict[str, Any]]) -> None:
+    """One line per closed source, then its failures indented."""
+    for row in rows:
+        print(f"{row['key']:40} {row['status']:8} {row['when'] or '-'}")
+        for failure in row['failures']:
+            print(f"    {failure}")
+
+
+def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
+                 env_config: Dict[str, Any]) -> int:
+    """``--closed``: sweep (or with ``--status``, report) the closed
+    sources for ``db``.  Exit code 1 if any source failed."""
+    sources = PublicationRegistry.closed_sources()
+    state = ClosedSourceState(db)
+    if args.status:
+        print_closed_status(state.rows(sources))
+        return 0
+    dry_run = bool(env_config.get('dry_run', False))
+
+    def run_one(key: str, config: Dict[str, Any]) -> List[str]:
+        if args.verbosity >= 2:
+            print(f"\n{'=' * 60}")
+            print(f"Processing: {config['name']} ({key})")
+            print(f"{'=' * 60}")
+        return run_ingestion(
+            db=db,
+            config=config,
+            user_agent=args.user_agent,
+            robots_url=args.robots_url,
+            verbosity=args.verbosity,
+            dry_run=dry_run,
+            skip_existing=env_config.get('skip_existing', False),
+            limit=env_config.get('limit'),
+        )
+
+    failed = run_closed(state, sources, run_one,
+                        verbosity=args.verbosity, dry_run=dry_run)
+    return 1 if failed else 0
 
 
 def list_publications() -> None:
@@ -522,6 +614,9 @@ def main() -> int:
     if args.list_publications:
         list_publications()
         return 0
+
+    if args.status and not args.closed:
+        parser.error("--status applies to --closed only")
 
     # Validate --source is provided when needed
     if (args.rss or args.local) and not args.source:
@@ -573,6 +668,8 @@ def main() -> int:
             print(f"Using database: {args.database}")
 
         # Handle different ingestion modes
+        if args.closed:
+            return closed_sweep(db, args, env_config)
         if args.all:
             # Ingest from all predefined sources
             all_sources = PublicationRegistry.get_all()

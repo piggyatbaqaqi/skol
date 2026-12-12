@@ -91,6 +91,7 @@ class Ingestor(ABC):
         self.robot_parser = robot_parser
         self.verbosity = verbosity
         self.local_pdf_map = local_pdf_map if local_pdf_map is not None else {}
+        self.failures = []
 
         # Use provided http_client or create a new one
         if http_client is not None:
@@ -132,7 +133,7 @@ class Ingestor(ABC):
 
     def record_failure(self, message: str) -> None:
         """Note something a rerun should retry."""
-        raise NotImplementedError
+        self.failures.append(message)
 
     @property
     def last_fetch_time(self) -> Optional[float]:

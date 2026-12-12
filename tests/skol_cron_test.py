@@ -223,7 +223,6 @@ class TestClosedSourceSweep:
                 if re.search(r'/opt/skol/bin/ingest --closed(\s|$)',
                              job.command)]
 
-    @pytest.mark.xfail(strict=True, reason='--closed not scheduled yet')
     def test_exactly_one_nightly_sweep(self) -> None:
         sweeps = self._sweeps()
         assert len(sweeps) == 1
@@ -231,7 +230,6 @@ class TestClosedSourceSweep:
         assert job.schedule.split()[2:] == ['*', '*', '*']
         assert job.user == 'skol'
 
-    @pytest.mark.xfail(strict=True, reason='--closed not scheduled yet')
     def test_sweep_cannot_overlap_itself_and_is_logged(self) -> None:
         job = self._sweeps()[0]
         assert 'flock /var/lock/skol-closed.lock' in job.command

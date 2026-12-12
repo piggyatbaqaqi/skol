@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -15,9 +14,6 @@ from ingestors.closed_sources import (  # noqa: E402
     CHANGED, DONE, FAILED, PENDING, STATE_DOC_ID, ClosedSourceState,
     entry_hash)
 from ingestors.fake_couchdb import FakeDatabase  # noqa: E402
-
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='closed-source sweep not implemented yet')
 
 WHEN = datetime(2026, 12, 12, 3, 30, tzinfo=timezone.utc)
 LLOYD: Dict[str, Any] = {

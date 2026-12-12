@@ -57,14 +57,12 @@ def _minimal() -> _Minimal:
                     robot_parser=robot_parser, verbosity=0)
 
 
-@pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
 def test_a_new_ingestor_has_no_failures() -> None:
     # bin/ingest --closed counts a source done only when its run ends
     # with no failures, so every ingestor must have the list.
     assert _minimal().failures == []
 
 
-@pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
 def test_record_failure_keeps_order() -> None:
     ing = _minimal()
     ing.record_failure('first')
@@ -72,7 +70,6 @@ def test_record_failure_keeps_order() -> None:
     assert ing.failures == ['first', 'second']
 
 
-@pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
 def test_failures_are_per_instance() -> None:
     a, b = _minimal(), _minimal()
     a.record_failure('only a')

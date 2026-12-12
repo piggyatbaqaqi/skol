@@ -158,9 +158,6 @@ CLOSED: Dict[str, Dict[str, Any]] = {
                  'closed': True},
 }
 
-closed_xfail = pytest.mark.xfail(
-    strict=True, reason='--closed not implemented yet')
-
 
 class Runner:
     """Stands in for run_ingestion: per-key failures or exceptions."""
@@ -184,19 +181,16 @@ def sweep(db: FakeDatabase, runner: Runner, **kw: Any) -> int:
 
 class TestRunClosed:
 
-    @closed_xfail
     def test_runs_every_pending_source_in_order(self) -> None:
         runner = Runner()
         assert sweep(FakeDatabase('skol_dev'), runner) == 0
         assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
 
-    @closed_xfail
     def test_clean_runs_are_done_and_saved(self) -> None:
         db = FakeDatabase('skol_dev')
         sweep(db, Runner())
         assert ClosedSourceState(db).pending(CLOSED) == []
 
-    @closed_xfail
     def test_done_sources_are_not_run_again(self) -> None:
         db = FakeDatabase('skol_dev')
         sweep(db, Runner())
@@ -204,7 +198,6 @@ class TestRunClosed:
         assert sweep(db, runner) == 0
         assert runner.ran == []
 
-    @closed_xfail
     def test_failures_are_recorded_and_the_sweep_goes_on(self) -> None:
         db = FakeDatabase('skol_dev')
         runner = Runner({'lloyd': ['BHL item 59615: download failed']})
@@ -214,7 +207,6 @@ class TestRunClosed:
         assert state.status_of('lloyd', CLOSED['lloyd']) == FAILED
         assert state.status_of('schweinitz', CLOSED['schweinitz']) == DONE
 
-    @closed_xfail
     def test_a_failed_source_is_retried_next_time(self) -> None:
         db = FakeDatabase('skol_dev')
         sweep(db, Runner({'lloyd': ['boom']}))
@@ -222,7 +214,6 @@ class TestRunClosed:
         assert sweep(db, runner) == 0
         assert runner.ran == ['lloyd']
 
-    @closed_xfail
     def test_an_exception_is_a_failure_not_the_end(self) -> None:
         db = FakeDatabase('skol_dev')
         runner = Runner({'schweinitz': RuntimeError('robots.txt 500')})
@@ -232,7 +223,6 @@ class TestRunClosed:
         assert row['schweinitz']['status'] == FAILED
         assert 'RuntimeError' in row['schweinitz']['failures'][0]
 
-    @closed_xfail
     def test_interrupt_is_not_swallowed_but_earlier_work_is_kept(
             self) -> None:
         db = FakeDatabase('skol_dev')
@@ -244,7 +234,6 @@ class TestRunClosed:
         assert state.status_of('schweinitz', CLOSED['schweinitz']) \
             == PENDING
 
-    @closed_xfail
     def test_dry_run_runs_but_records_nothing(self) -> None:
         db = FakeDatabase('skol_dev')
         runner = Runner()
@@ -264,7 +253,6 @@ class FailingIngestor(FakeIngestor):
 
 class TestRunIngestionFailures:
 
-    @closed_xfail
     def test_returns_the_ingestors_failures(self) -> None:
         classes = {**ingest.INGESTOR_CLASSES,
                    IA_CONFIG['ingestor_class']: FailingIngestor}
@@ -277,18 +265,15 @@ class TestRunIngestionFailures:
 
 class TestClosedParser:
 
-    @closed_xfail
     def test_closed_flag(self) -> None:
         args = ingest.create_parser().parse_args(['--closed'])
         assert args.closed is True
         assert args.status is False
 
-    @closed_xfail
     def test_status_flag(self) -> None:
         args = ingest.create_parser().parse_args(['--closed', '--status'])
         assert args.status is True
 
-    @closed_xfail
     def test_closed_excludes_publication(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         with pytest.raises(SystemExit) as exc:
@@ -322,19 +307,16 @@ class TestClosedMain:
             code = ingest.main()
         return code, ran
 
-    @closed_xfail
     def test_clean_sweep_exits_zero(self) -> None:
         code, ran = self._main(['--closed'], FakeDatabase('skol_dev'))
         assert code == 0
         assert ran == ['Lloyd', 'Schweinitz', 'Elenchus']
 
-    @closed_xfail
     def test_any_failure_exits_one(self) -> None:
         code, _ran = self._main(['--closed'], FakeDatabase('skol_dev'),
                                 {'Schweinitz': ['boom']})
         assert code == 1
 
-    @closed_xfail
     def test_status_runs_nothing_and_lists_every_source(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         db = FakeDatabase('skol_dev')

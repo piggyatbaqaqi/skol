@@ -875,7 +875,6 @@ class TestIngest:
         ing.api.side_effect = api  # type: ignore[attr-defined]
         return ing
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     @pytest.mark.parametrize('error', [
         ConnectionError('boom'), TimeoutError('slow')])
     def test_download_error_is_a_failure(self, error: Exception) -> None:
@@ -887,7 +886,6 @@ class TestIngest:
         assert 'BHL item 59611' in ing.failures[0]
         assert type(error).__name__ in ing.failures[0]
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_http_error_is_a_failure(self) -> None:
         ing = self._ing([PART_NOTES])
         ing._get_with_rate_limit.return_value = MagicMock(  # type: ignore
@@ -896,7 +894,6 @@ class TestIngest:
         assert len(ing.failures) == 1
         assert 'HTTP 503' in ing.failures[0]
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_not_a_pdf_is_a_failure(self) -> None:
         ing = self._ing([PART_NOTES])
         ing._get_with_rate_limit.return_value = MagicMock(  # type: ignore
@@ -904,7 +901,6 @@ class TestIngest:
         ing.ingest()
         assert len(ing.failures) == 1
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_md5_mismatch_is_a_failure(self) -> None:
         ing = self._ing([PART_NOTES])
         ing.ia_metadata.return_value = {  # type: ignore
@@ -913,7 +909,6 @@ class TestIngest:
         assert len(ing.failures) == 1
         assert 'md5' in ing.failures[0]
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_complete_copy_failure_is_a_failure(self) -> None:
         nd = dict(PART_NOTES, LicenseUrl=(
             'https://creativecommons.org/licenses/by-nd/4.0/'))
@@ -923,7 +918,6 @@ class TestIngest:
         ing.ingest()
         assert len(ing.failures) == 1
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     @pytest.mark.parametrize('op', ['GetTitleMetadata', 'GetItemMetadata'])
     def test_missing_title_or_item_metadata_is_a_failure(
             self, op: str) -> None:
@@ -932,8 +926,6 @@ class TestIngest:
         assert self.stored == []
         assert len(ing.failures) == 1
 
-    @pytest.mark.xfail(strict=True,
-                       reason='part metadata failure is silently dropped')
     def test_missing_part_metadata_stores_nothing_and_is_a_failure(
             self) -> None:
         # Dropping the part would leave its pages under the volume
@@ -946,7 +938,6 @@ class TestIngest:
         assert len(ing.failures) == 1
         assert 'part' in ing.failures[0].lower()
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_policy_skips_are_not_failures(self) -> None:
         item = dict(ITEM, CopyrightStatus='Not specified')
         intro = dict(PART_INTRO, RightsStatus='Other')
@@ -955,7 +946,6 @@ class TestIngest:
         assert self.stored == []
         assert ing.failures == []
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_already_stored_is_not_a_failure(self) -> None:
         ing = self._ing([PART_NOTES])
         ing._is_url_ingested = MagicMock(  # type: ignore[method-assign]
@@ -963,7 +953,6 @@ class TestIngest:
         ing.ingest()
         assert ing.failures == []
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_a_stored_volume_is_not_a_failure(self) -> None:
         ing = self._ing([PART_NOTES])
         ing.ingest()
@@ -1121,7 +1110,6 @@ class TestCreatorMode:
             side_effect=visit)
         return ing
 
-    @pytest.mark.xfail(strict=True, reason='Ingestor.failures not yet')
     def test_missing_author_metadata_is_a_failure(self) -> None:
         ing = self._ing(author={})
         ing.ingest()

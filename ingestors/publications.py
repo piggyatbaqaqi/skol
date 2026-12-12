@@ -751,6 +751,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/api3',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '19766',
             'rate_limit_min_ms': 1000,
@@ -768,6 +770,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/1905',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '1905',
             'title_ids': ['217265', '1638', '26569'],
@@ -785,6 +789,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/1881',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '1881',
             'title_ids': ['5397'],
@@ -801,6 +807,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/3484',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '3484',
             'rate_limit_min_ms': 1000,
@@ -816,6 +824,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/bibliography/121387',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '121387',
             'license_assertion': {
@@ -841,6 +851,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/item/247183',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '146851',
             'rate_limit_min_ms': 1000,
@@ -854,6 +866,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/bibliography/10907',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '10907',
             'rate_limit_min_ms': 1000,
@@ -871,6 +885,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/bibliography/5378',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '5378',
             'rate_limit_min_ms': 1000,
@@ -895,6 +911,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/178257',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '178257',
             'title_ids': [
@@ -927,6 +945,8 @@ class PublicationRegistry:
             'address': 'https://openlibrary.org/authors/OL158825A',
             'source': 'openlibrary',
             'ingestor_class': 'OpenLibraryIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'author_ids': ['OL158825A', 'OL7281580A', 'OL6004401A',
                            'OL6059712A', 'OL12098562A'],
@@ -963,6 +983,8 @@ class PublicationRegistry:
             'address': 'https://archive.org/details/elenchusfungoru01friegoog',
             'source': 'internet-archive',
             'ingestor_class': 'InternetArchiveIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'web',
             'query': ('identifier:(elenchusfungoru00friegoog OR '
                       'elenchusfungoru01friegoog OR '
@@ -1272,6 +1294,8 @@ class PublicationRegistry:
             'address': 'https://archive.org/details/jstor_jmycology',
             'source': 'internet-archive',
             'ingestor_class': 'InternetArchiveIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'web',
             'collection': 'jstor_jmycology',
             'download_xml': True,
@@ -1304,6 +1328,8 @@ class PublicationRegistry:
                        'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
             'source': 'internet-archive',
             'ingestor_class': 'InternetArchiveIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'web',
             'query': ('creator:"Laboratoire de cryptogamie, Paris Auteur"'
                       ' AND title:"Revue de mycologie"'),
@@ -1335,7 +1361,8 @@ class PublicationRegistry:
     def closed_sources(cls) -> Dict[str, Dict[str, Any]]:
         """The sources marked ``'closed': True`` (not expected to grow),
         in registry order; swept by ``bin/ingest --closed``."""
-        raise NotImplementedError
+        return {key: config for key, config in cls.SOURCES.items()
+                if config.get('closed') is True}
 
     @classmethod
     def get(cls, key: str) -> Optional[Dict[str, Any]]:

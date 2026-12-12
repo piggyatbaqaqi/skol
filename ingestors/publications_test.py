@@ -15,8 +15,6 @@ import sys
 import unittest
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestors.publications import (  # type: ignore[import]  # noqa: E402
@@ -604,7 +602,6 @@ EXPECTED_CLOSED = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason='closed sources not marked yet')
 def test_closed_sources_are_the_entries_marked_closed() -> None:
     closed = PublicationRegistry.closed_sources()
     assert list(closed) == [
@@ -613,12 +610,10 @@ def test_closed_sources_are_the_entries_marked_closed() -> None:
     assert all(closed[k] is PublicationRegistry.SOURCES[k] for k in closed)
 
 
-@pytest.mark.xfail(strict=True, reason='closed sources not marked yet')
 def test_expected_sources_are_closed() -> None:
     assert EXPECTED_CLOSED <= set(PublicationRegistry.closed_sources())
 
 
-@pytest.mark.xfail(strict=True, reason='closed sources not marked yet')
 def test_every_bhl_source_is_closed() -> None:
     # A BHL title or dead author's corpus does not grow by publication;
     # a new BHL scan is found by the next sweep after an entry changes.
