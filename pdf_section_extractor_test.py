@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 try:
-    import fitz  # PyMuPDF
+    import pymupdf  # PyMuPDF
     PYMUPDF_AVAILABLE = True
 except ImportError:
     PYMUPDF_AVAILABLE = False
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(
 
 def _make_pdf(page_text: str = "Hello world") -> bytes:
     """Return bytes of a minimal single-page PDF."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((72, 72), page_text)
     buf = io.BytesIO()
@@ -51,14 +51,14 @@ class TestPdfToText:
 
     def test_get_label_returns_empty_falls_back_to_page_number(self, extractor):
         pdf = _make_pdf("Page label test")
-        with patch("fitz.Page.get_label", return_value=""):
+        with patch("pymupdf.Page.get_label", return_value=""):
             result = extractor.pdf_to_text(pdf)
         # Should fall back to "1" when get_label returns ""
         assert "Label 1" in result
 
     def test_get_label_assertion_error_falls_back(self, extractor):
         pdf = _make_pdf("Broken label test")
-        with patch("fitz.Page.get_label", side_effect=AssertionError("m_internal")):
+        with patch("pymupdf.Page.get_label", side_effect=AssertionError("m_internal")):
             result = extractor.pdf_to_text(pdf)
         # Should not crash; page marker should use numeric fallback
         assert "--- PDF Page 1 Label 1 ---" in result
@@ -68,7 +68,7 @@ class TestPdfToText:
             from pdf_section_extractor import PDFSectionExtractor
             ext = PDFSectionExtractor(verbosity=1)
         pdf = _make_pdf("Warning test")
-        with patch("fitz.Page.get_label", side_effect=AssertionError("m_internal")):
+        with patch("pymupdf.Page.get_label", side_effect=AssertionError("m_internal")):
             printed: list = []
             with patch("builtins.print", side_effect=lambda *a, **kw: printed.append(str(a))):
                 ext.pdf_to_text(pdf)
@@ -77,13 +77,11 @@ class TestPdfToText:
     def test_get_label_exception_falls_back(self, extractor):
         """Any unexpected exception from get_label() is also caught."""
         pdf = _make_pdf("Exception test")
-        with patch("fitz.Page.get_label", side_effect=RuntimeError("unexpected")):
+        with patch("pymupdf.Page.get_label", side_effect=RuntimeError("unexpected")):
             result = extractor.pdf_to_text(pdf)
         assert "--- PDF Page 1 Label 1 ---" in result
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='E6-1a-4: still imports the deprecated fitz name')
 def test_import_prints_no_fitz_deprecation() -> None:
     """PyMuPDF prints (not warns) a deprecation for ``import fitz``, on
     stdout, so the check runs a fresh interpreter and reads its

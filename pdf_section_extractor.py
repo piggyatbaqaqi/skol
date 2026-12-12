@@ -33,7 +33,7 @@ from io import BytesIO
 import couchdb
 
 try:
-    import fitz  # PyMuPDF
+    import pymupdf  # PyMuPDF
     PYMUPDF_AVAILABLE = True
 except ImportError:
     PYMUPDF_AVAILABLE = False
@@ -56,7 +56,7 @@ class PDFSectionExtractor:
     This class handles:
     - CouchDB authentication and connection
     - PDF attachment retrieval (directly in memory, no temp files)
-    - Text extraction using PyMuPDF (fitz)
+    - Text extraction using PyMuPDF
     - Intelligent section/paragraph parsing
     """
 
@@ -210,7 +210,7 @@ class PDFSectionExtractor:
         use_layout: bool = True
     ) -> str:
         """
-        Convert PDF to text using PyMuPDF (fitz).
+        Convert PDF to text using PyMuPDF.
 
         This uses the same approach as jupyter/ist769_skol.ipynb:pdf_to_text,
         working directly with PDF bytes without creating temporary files.
@@ -227,12 +227,12 @@ class PDFSectionExtractor:
         """
         if not PYMUPDF_AVAILABLE:
             raise ImportError(
-                "PyMuPDF (fitz) is required for PDF extraction. "
+                "PyMuPDF is required for PDF extraction. "
                 "Install with: pip install PyMuPDF"
             )
 
         # Open PDF document from bytes
-        doc = fitz.open(stream=BytesIO(pdf_data), filetype="pdf")
+        doc = pymupdf.open(stream=BytesIO(pdf_data), filetype="pdf")
 
         full_text = ''
         for page_num in range(len(doc)):
@@ -240,7 +240,7 @@ class PDFSectionExtractor:
             # Extract text with whitespace preservation and dehyphenation
             text = page.get_text(
                 "text",
-                flags=fitz.TEXT_PRESERVE_WHITESPACE | fitz.TEXT_DEHYPHENATE
+                flags=pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_DEHYPHENATE
             )
             # Get page label from PDF metadata, fall back to page number if empty.
             # Some non-standard PDFs raise AssertionError inside get_label()

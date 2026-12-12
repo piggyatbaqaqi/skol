@@ -87,7 +87,8 @@ ml = [
     "spark-nlp",
 ]
 pdf = [
-    "PyMuPDF>=1.23.0",
+    # `import pymupdf` first ships in 1.24.3 (fitz is deprecated).
+    "PyMuPDF>=1.24.3",
     "pymupdf4llm>=0.2.0",
     "pytesseract",
     # bin/ocr_bakeoff_review.py renders the scan hand-check rubric.
