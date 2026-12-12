@@ -82,3 +82,20 @@ class TestPdfToText:
         with patch("fitz.Page.get_label", side_effect=RuntimeError("unexpected")):
             result = extractor.pdf_to_text(pdf)
         assert "--- PDF Page 1 Label 1 ---" in result
+
+
+@pytest.mark.xfail(strict=True,
+                   reason='E6-1a-4: still imports the deprecated fitz name')
+def test_import_prints_no_fitz_deprecation() -> None:
+    """PyMuPDF prints (not warns) a deprecation for ``import fitz``, on
+    stdout, so the check runs a fresh interpreter and reads its
+    output."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    result = subprocess.run(
+        [sys.executable, '-c', 'import pdf_section_extractor'],
+        cwd=Path(__file__).resolve().parent, capture_output=True,
+        text=True, check=True)
+    assert 'fitz' not in result.stdout + result.stderr
