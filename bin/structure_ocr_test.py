@@ -463,12 +463,16 @@ def test_parser_refuses(argv: List[str]) -> None:
         build_parser().parse_args(argv)
 
 
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: per-route defaults')
 def test_parser_defaults() -> None:
     args = build_parser().parse_args(['--route', 'docling'])
     assert args.shard == (1, 1)
     assert args.work_dir == WORK_DIR
     assert not str(WORK_DIR).startswith('/tmp')
-    assert args.batch_size == structure_ocr.BATCH_SIZE
+    # None: each route's own default applies (BATCH_SIZES,
+    # MEMORY_MAX_GIB), 2026-12-12.
+    assert args.batch_size is None
+    assert args.memory_max_gib is None
 
 
 def test_main_classify_creates_the_documents_database() -> None:
@@ -549,3 +553,123 @@ def test_subprocess_engine_runs_olmocr(tmp_path: Path) -> None:
     assert command[command.index('-m') + 1] == 'olmocr.pipeline'
     assert str(tmp_path / 'out' / 'workspace') in command
     assert str(tmp_path / 'd0.pdf') in command
+
+
+# ---------------------------------------------------------------------
+# Batch size and memory cap per route (E6-1a-4, 2026-12-12)
+#
+# On 2026-12-12 an olmOCR run over a 50-scan batch grew vLLM to 37 GiB
+# of host RAM; the kernel's OOM killer took it and the operator's
+# editor with it.  olmOCR now runs smaller batches, and each engine run
+# gets its own memory cap in a systemd scope, so a runaway process is
+# killed at its own limit instead of starving the machine.
+# ---------------------------------------------------------------------
+
+def _scan_ingest(n: int) -> FakeDatabase:
+    db = FakeDatabase('skol_dev')
+    for i in range(n):
+        _add(db, f's{i}', _pdf('scan'))
+    return db
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: per-route batch size')
+def test_route_defaults() -> None:
+    assert structure_ocr.BATCH_SIZES == {Route.DOCLING: 50, Route.OLMOCR: 5}
+    assert structure_ocr.MEMORY_MAX_GIB == {Route.DOCLING: 8.0,
+                                            Route.OLMOCR: 40.0}
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: per-route batch size')
+def test_main_olmocr_uses_its_own_batch_size(tmp_path: Path) -> None:
+    server = FakeServer()
+    server._dbs['skol_dev'] = _scan_ingest(7)
+    main(['--classify', '--ingest-db-name', 'skol_dev'], server=server,
+         now=WHEN)
+    engine = FakeEngine()
+    main(['--route', 'olmocr', '--ingest-db-name', 'skol_dev',
+          '--work-dir', str(tmp_path)],
+         server=server, run_engine=engine, now=WHEN)
+    assert [len(b) for b in engine.batches] == [5, 2]
+
+
+def test_main_batch_size_flag_overrides_the_route_default(
+        tmp_path: Path) -> None:
+    server = FakeServer()
+    server._dbs['skol_dev'] = _scan_ingest(3)
+    main(['--classify', '--ingest-db-name', 'skol_dev'], server=server,
+         now=WHEN)
+    engine = FakeEngine()
+    main(['--route', 'olmocr', '--ingest-db-name', 'skol_dev',
+          '--work-dir', str(tmp_path), '--batch-size', '2'],
+         server=server, run_engine=engine, now=WHEN)
+    assert [len(b) for b in engine.batches] == [2, 1]
+
+
+class _EngineFactory:
+    """Stands in for SubprocessEngine in main(): records how it was
+    built and runs a FakeEngine."""
+
+    def __init__(self) -> None:
+        self.made: List[Dict[str, Any]] = []
+
+    def __call__(self, *args: Any, **kwargs: Any) -> FakeEngine:
+        self.made.append(kwargs)
+        return FakeEngine()
+
+
+def _version(command: List[str], **kwargs: Any) -> Any:
+    return subprocess.CompletedProcess(command, 0, stdout='2.66.0\n')
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: memory cap')
+@pytest.mark.parametrize('route, flags, cap', [
+    ('docling', [], 8.0),
+    ('olmocr', [], 40.0),
+    ('olmocr', ['--memory-max-gib', '12'], 12.0),
+    ('olmocr', ['--memory-max-gib', '0'], None),     # no cap
+])
+def test_main_gives_the_engine_its_memory_cap(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, route: str,
+        flags: List[str], cap: Optional[float]) -> None:
+    server = FakeServer()
+    server._dbs['skol_dev'] = _ingest()
+    main(['--classify', '--ingest-db-name', 'skol_dev'], server=server,
+         now=WHEN)
+    factory = _EngineFactory()
+    monkeypatch.setattr(structure_ocr, 'SubprocessEngine', factory)
+    main(['--route', route, '--ingest-db-name', 'skol_dev',
+          '--work-dir', str(tmp_path), *flags],
+         server=server, run=_version, now=WHEN)
+    (made,) = factory.made
+    assert made['memory_max_gib'] == cap
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: memory cap')
+def test_subprocess_engine_runs_in_a_capped_scope(tmp_path: Path) -> None:
+    run = _Recorder()
+    SubprocessEngine('cpu', 4.0, run=run, memory_max_gib=40.0)(
+        Route.OLMOCR, _entries(tmp_path, True), tmp_path / 'out')
+    command = run.calls[0]['command']
+    scope = command[:command.index('--') + 1]
+    assert scope == ['systemd-run', '--user', '--scope', '--quiet',
+                     '-p', 'MemoryMax=40960M', '-p', 'MemorySwapMax=0',
+                     '--']
+    tool = command[len(scope):]
+    assert tool[tool.index('-m') + 1] == 'olmocr.pipeline'
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1a-4: memory cap')
+def test_subprocess_engine_cap_in_whole_mebibytes(tmp_path: Path) -> None:
+    run = _Recorder()
+    SubprocessEngine('cuda', 4.0, run=run, memory_max_gib=2.5)(
+        Route.DOCLING, _entries(tmp_path, False), tmp_path / 'out')
+    assert '-p' in run.calls[0]['command']
+    assert 'MemoryMax=2560M' in run.calls[0]['command']
+
+
+def test_subprocess_engine_without_a_cap_runs_the_tool_directly(
+        tmp_path: Path) -> None:
+    run = _Recorder()
+    SubprocessEngine('cuda', 4.0, run=run)(
+        Route.DOCLING, _entries(tmp_path, False), tmp_path / 'out')
+    assert run.calls[0]['command'][0] != 'systemd-run'
