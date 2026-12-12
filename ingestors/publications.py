@@ -449,6 +449,21 @@ class PublicationRegistry:
             'eissn':        '1872-9797',
             'ingenta_path': 'wfbi/sim',
         },
+        'fungorum-nieskiensium-icones': {
+            # Schweinitz, L. D. von (1805-1816), Pars I; BHL title
+            # 146851, one item (247183).
+            'name':      'Fungorum Nieskiensium Icones',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/146851',
+            'doi':       '10.5962/bhl.title.146851',
+        },
+        'revue-mycologique': {
+            # Roumeguere (ed.), Toulouse, 1879-; not the Paris
+            # Revue de Mycologie (1936-, 'revue-de-mycologie').
+            'name':      'Revue mycologique',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/10907',
+            'doi':       '10.5962/bhl.title.10907',
+            'aliases':   ['Revue mycol.', 'Rev. Mycol. (Toulouse)'],
+        },
         'systema-mycologicum': {
             # Monograph: Fries, E. M. (1821-1832), 3 vols. in 5 parts
             # plus the Index (1832).  Sanctioning work for most fungal
@@ -809,6 +824,38 @@ class PublicationRegistry:
                          '17 U.S.C. 105)',
                 'decided_by': 'operator, 2026-11-24',
             },
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'schweinitz-icones-bhl': {
+            # BHL title 146851 (item 247183), Schweinitz, Fungorum
+            # Nieskiensium Icones Pars I (1805-1816), 224 pages, no
+            # parts.  Rights: "No known copyright restrictions as
+            # determined by scanning institution", so licensed by the
+            # 95-year rule as public-domain-by-date.  Almost entirely
+            # illustrations with a hand-written index: the text pipeline
+            # cannot use it yet, but it is ingested for later (operator,
+            # 2026-12-12).
+            'name': 'Fungorum Nieskiensium Icones (BHL)',
+            'journal': 'fungorum-nieskiensium-icones',
+            'address': 'https://www.biodiversitylibrary.org/item/247183',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'bibliography_id': '146851',
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'revue-mycologique-bhl': {
+            # BHL title 10907: yr. 1-19 (1879-1897) and v.21-28
+            # (1899-1906), 26 items; v.20 and v.26 are not in BHL.
+            'name': 'Revue mycologique (BHL)',
+            'journal': 'revue-mycologique',
+            'address': 'https://www.biodiversitylibrary.org/bibliography/10907',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            'mode': 'api',
+            'bibliography_id': '10907',
             'rate_limit_min_ms': 1000,
             'rate_limit_max_ms': 3000,
         },
