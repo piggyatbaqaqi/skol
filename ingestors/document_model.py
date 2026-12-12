@@ -81,6 +81,8 @@ class SourceSpan:
     boxes: Tuple[Box, ...] = ()
     lines: Optional[Tuple[int, int]] = None
     element: Optional[str] = None
+    # Skeleton (E6-1a-3): pages only, when there is no box (olmOCR).
+    pages: Tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.boxes and self.lines is None and not self.element:

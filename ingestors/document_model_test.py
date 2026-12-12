@@ -303,3 +303,43 @@ def test_markdown_leaves_ordinary_text_alone(text: str) -> None:
 
 def test_markdown_of_an_empty_document_is_empty() -> None:
     assert Document('d', (), _provenance()).to_markdown() == ''
+
+
+# ---------------------------------------------------------------------
+# Page-only source spans (E6-1a-3, 2026-12-11): olmOCR gives a block's
+# page but no box.
+# ---------------------------------------------------------------------
+
+PAGES_NOT_YET = pytest.mark.xfail(
+    strict=True, reason='E6-1a-3: SourceSpan.pages not implemented yet')
+
+
+@PAGES_NOT_YET
+def test_source_span_may_give_pages_only() -> None:
+    span = SourceSpan(pages=(3,))
+    assert span.pages == (3,)
+    assert span.boxes == ()
+
+
+@PAGES_NOT_YET
+@pytest.mark.parametrize('pages', [(0,), (3, 2), (2, 2)])
+def test_pages_are_one_based_ascending_and_distinct(pages: Any) -> None:
+    with pytest.raises(ValueError, match='page'):
+        SourceSpan(pages=pages)
+
+
+@PAGES_NOT_YET
+def test_round_trip_keeps_pages() -> None:
+    span = SourceSpan(pages=(2, 3))
+    doc = Document(doc_id='d', blocks=(_block(source=span),),
+                   provenance=_provenance())
+    data = doc.to_dict()
+    assert data['blocks'][0]['source']['pages'] == [2, 3]
+    assert Document.from_dict(json.loads(json.dumps(data))) == doc
+
+
+def test_stored_span_without_pages_still_loads() -> None:
+    data = _document().to_dict()
+    for block in data['blocks']:
+        block['source'].pop('pages', None)
+    assert Document.from_dict(data) == _document()

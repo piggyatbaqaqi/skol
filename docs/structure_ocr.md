@@ -513,3 +513,71 @@ operator's fork (2026-12-11): `fix/tesseract-osd-min-confidence` (an
 engines) and `fix/tesserocr-single-line-recognition`.  The default had
 to come down from 5.0: Docling's own two-line rotated test pages score
 only 2.8–3.1.
+
+## 12. Reading tool output into the document model (E6-1a-3, 2026-12-11)
+
+The operator decided (Trello 6z7UrMPX) to keep two document formats in
+separate roles:
+
+* **The Docling document** (§6) is how each tool's run is stored.
+* **The document model** (`ingestors/document_model.py`,
+  `document-model/1`, E6-1a-1) is what the later layers read.  It
+  carries what the Docling document has no place for: assertions with
+  their origins, section paths and OCR provenance.
+
+Two readers convert between them, `ingestors/docling_reader.py` for
+born-digital PDFs and `ingestors/olmocr_reader.py` for scans.  Both meet
+the `DocumentReader` protocol in `ingestors/document_reader.py`.  It is
+a `typing.Protocol` rather than an abstract base class: the readers
+share no code, mypy checks conformance, and a plugin registry can hold
+anything that conforms.  A base class can be added later for shared
+code without breaking that.
+
+Decisions, all 2026-12-11:
+
+1. **`docling-core` (MIT) is a SKOL dependency,** `>=2.108,<3`, so
+   code reads Docling documents through its API.
+2. **A source span may give pages only** (`SourceSpan.pages`), for
+   olmOCR, which reports a block's page but no box.  Nothing was stored
+   in `document-model/1` yet, so the field is added without a new tag.
+3. **Docling labels map to block kinds:** title and section header to
+   heading; text and paragraph to paragraph; list item; table; picture
+   and chart to figure; caption.  Every other label, such as footnote,
+   table of contents (`document_index`), code and formula, becomes a
+   paragraph with a `layout` assertion whose value is the Docling label,
+   from `ocr-layout`.  They all stay in the text's flow; the assertion
+   lets later layers treat them differently.
+4. **Running heads and page footers are kept** as paragraphs in reading
+   order, with `layout = page_header` or `page_footer` assertions.  The
+   layout filter (E6-2) drops them, after taking the printed page
+   numbers from them: a treatment is cited by its printed page as well
+   as its PDF page.
+5. **Table text is HTML,** so cells spanning rows or columns survive.
+   olmOCR already writes HTML tables.
+6. **Boxes are in PDF points with the origin at the top left.**  Docling
+   measures from the bottom left; its reader converts.
+7. **Readers are told, rather than work out,** the document id, the
+   source PDF, the time recorded, Docling's version, the configured
+   languages and `min_ppi` (`ReadContext`).  Ingest (E6-1a-4) supplies
+   them.  This also keeps resolution out of the readers until the
+   undersized-page anomaly (Trello TXPkVsAg) is settled.
+8. **olmOCR's text splits into blocks** at blank lines: a `#` line is a
+   heading at its level, an HTML table a table, an image link a figure
+   (its alt text), and `-`, `*`, `+` or `1.` lines list items, with
+   unmarked lines continuing the item.  Each block gets its page and that
+   page's language.  A paragraph crossing a page break stays two blocks.
+
+Also settled while writing the tests:
+
+* **olmOCR is read from its results JSONL, not its Markdown.**  The
+  JSONL keeps each page's character range, each page's language and the
+  olmOCR version; the Markdown keeps none of them.  One results file
+  holds many documents, so the record is chosen by the source PDF's
+  file name.
+* **A list item keeps its number** ("5. S. castaneum Burt, n. sp."),
+  and bullet characters are dropped.  Numbered taxon entries are cited
+  by number.  Docling keeps the number in a separate `marker` field;
+  its reader puts it back.
+* On the 30 scans, olmOCR wrote no `#` headings, and wrote symbols such
+  as µ as LaTeX (`\(\mu\)`).  The reader keeps the text as olmOCR wrote
+  it.
