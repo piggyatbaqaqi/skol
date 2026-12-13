@@ -351,6 +351,39 @@ class TestNotInCopyright:
         assert not policy.is_approved(policy.classify(raw))
 
 
+class TestTrailingPeriod:
+    """BHL writes the same statement with and without a final period
+    (Buller, Researches on Fungi v.3 and v.6, items 26509 and 23618,
+    2026-12-12: no period)."""
+
+    @pytest.fixture
+    def policy(self) -> LicensePolicy:
+        return LicensePolicy.from_file(SHIPPED)
+
+    @pytest.mark.parametrize('raw,expected', [
+        ('No known copyright restrictions as determined by scanning '
+         'institution', 'no-known-copyright'),
+        ('Not in copyright. The BHL knows of no copyright restrictions '
+         'on this item', 'public-domain'),
+        ('Public domain. The BHL considers that this work is no longer '
+         'under copyright protection', 'public-domain'),
+        ('No known copyright restrictions.', 'no-known-copyright'),
+    ])
+    @pytest.mark.xfail(strict=True,
+                       reason='a final period is not yet ignored')
+    def test_final_period_does_not_matter(
+            self, policy: LicensePolicy, raw: str, expected: str) -> None:
+        assert policy.classify(raw) == expected
+        assert policy.is_approved(expected)
+
+    @pytest.mark.parametrize('raw', ['Other.', 'Not specified.'])
+    @pytest.mark.xfail(strict=True,
+                       reason='a final period is not yet ignored')
+    def test_unestablished_with_a_period(self, policy: LicensePolicy,
+                                         raw: str) -> None:
+        assert policy.classify(raw) == 'unspecified'
+
+
 class TestIsUnestablished:
     @pytest.mark.parametrize('license_id,expected', [
         ('unspecified', True),
