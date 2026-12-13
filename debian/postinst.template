@@ -261,6 +261,8 @@ for cmd in \
     llm_annotate_features \
     manage_experiment \
     manage_fungaria \
+    ocr_bakeoff_handcheck \
+    ocr_bakeoff_review \
     predict_classifier \
     predict_v4 \
     prepare_modal_models \
