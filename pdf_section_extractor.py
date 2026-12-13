@@ -237,10 +237,12 @@ class PDFSectionExtractor:
         full_text = ''
         for page_num in range(len(doc)):
             page = doc.load_page(page_num)
-            # Extract text with whitespace preservation and dehyphenation
+            # Preserve whitespace; no TEXT_DEHYPHENATE.  It was a no-op in
+            # PyMuPDF 1.x, and 2.x would join hyphenated line breaks and
+            # delete real hyphens (plano-depressed), changing article.txt.
             text = page.get_text(
                 "text",
-                flags=pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_DEHYPHENATE
+                flags=pymupdf.TEXT_PRESERVE_WHITESPACE
             )
             # Get page label from PDF metadata, fall back to page number if empty.
             # Some non-standard PDFs raise AssertionError inside get_label()
