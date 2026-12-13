@@ -88,8 +88,10 @@ class LicensePolicy:
 
     @staticmethod
     def _normalize_string(raw: str) -> str:
-        """Lower-cased, whitespace-collapsed statement."""
-        return ' '.join(raw.split()).lower()
+        """Lower-cased, whitespace-collapsed statement without a final
+        period (BHL writes the same statement with and without one)."""
+        text = ' '.join(raw.split()).lower()
+        return text[:-1].rstrip() if text.endswith('.') else text
 
     def _cc_id(self, family: str, version: str) -> Optional[str]:
         """``CC-<FAMILY>-<version>`` for a family the policy lists."""

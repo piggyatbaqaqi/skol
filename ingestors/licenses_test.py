@@ -369,16 +369,12 @@ class TestTrailingPeriod:
          'under copyright protection', 'public-domain'),
         ('No known copyright restrictions.', 'no-known-copyright'),
     ])
-    @pytest.mark.xfail(strict=True,
-                       reason='a final period is not yet ignored')
     def test_final_period_does_not_matter(
             self, policy: LicensePolicy, raw: str, expected: str) -> None:
         assert policy.classify(raw) == expected
         assert policy.is_approved(expected)
 
     @pytest.mark.parametrize('raw', ['Other.', 'Not specified.'])
-    @pytest.mark.xfail(strict=True,
-                       reason='a final period is not yet ignored')
     def test_unestablished_with_a_period(self, policy: LicensePolicy,
                                          raw: str) -> None:
         assert policy.classify(raw) == 'unspecified'
