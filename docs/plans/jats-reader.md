@@ -149,6 +149,11 @@ Block.spans: Tuple[InlineSpan, ...] = ()
   used by `ingestors/particle_detector.py`'s `Fungarium-code`) and a
   WFCC culture-collection registry, which skol doesn't have yet.
   Today only CBS has a culture-collection label (`CBS-number`).
+* **A source for both registries (operator, 2026-12-12):** GBIF's
+  GRSciColl has a JSON REST API that covers WDCM culture-collection
+  numbers, and a CSV download (https://scientific-collections.gbif.org/faq).
+  It also holds herbaria and fungaria, so it could replace or
+  supplement the current source of `skol:fungaria`.
 * **Metadata carries the attributes worth keeping:**
   * a name part's rank, and its `reg` form when the text is
     abbreviated (*C.* for *Cortinarius*);
