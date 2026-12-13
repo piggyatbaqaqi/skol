@@ -29,10 +29,6 @@ from ingestors.document_reader import ReadContext  # noqa: E402
 from ingestors.jats_reader import JatsReader  # noqa: E402
 
 
-pytestmark = pytest.mark.xfail(
-    strict=True, raises=NotImplementedError,
-    reason='JatsReader.read is not implemented yet (E6-1b)')
-
 TP_NS = 'http://www.plazi.org/taxpub'
 
 TAXPUB = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -358,8 +354,9 @@ def test_no_text_is_lost(tmp_path: Path, xml: str) -> None:
     """Every word of the body and back matter lands in some block (a
     table's words inside its markup)."""
     doc = _read(tmp_path, xml)
-    read = set(re.findall(r'\w+', re.sub(
-        r'<[^>]+>', ' ', ' '.join(b.text for b in doc.blocks))))
+    read = set(re.findall(r'\w+', ' '.join(
+        re.sub(r'<[^>]+>', ' ', b.text) if b.kind is BlockKind.TABLE
+        else b.text for b in doc.blocks)))
     root = etree.fromstring(xml.encode('utf-8'))
     assert _read_words(root) - read == set()
 
@@ -412,18 +409,19 @@ def test_section_paths(taxpub: Document) -> None:
 
 def test_source_elements(taxpub: Document) -> None:
     """A block's element is its XML path: local names, ``tp:`` for
-    TaxPub, and the 1-based position among same-named siblings."""
+    TaxPub, and the 1-based position among same-named siblings for
+    every step below the root."""
     assert _block(taxpub, 'China, CBS 144700.').source.element == (
-        '/article/body/sec[2]/tp:taxon-treatment[1]/tp:treatment-sec[2]'
+        '/article/body[1]/sec[2]/tp:taxon-treatment[1]/tp:treatment-sec[2]'
         '/p[1]')
     assert _block(taxpub, 'Introduction').source.element == (
-        '/article/body/sec[1]/title[1]')
+        '/article/body[1]/sec[1]/title[1]')
     assert _block(
         taxpub, 'Sidera lunata Y.C. Dai, sp. nov. Fig. 1').source.element == (
-        '/article/body/sec[2]/tp:taxon-treatment[1]/tp:nomenclature[1]')
+        '/article/body[1]/sec[2]/tp:taxon-treatment[1]/tp:nomenclature[1]')
     assert _block(
         taxpub, '– Hymenium poroid 2').source.element == (
-        '/article/body/sec[3]/table-wrap[1]/table[1]/tbody[1]/tr[2]')
+        '/article/body[1]/sec[3]/table-wrap[1]/table[1]/tbody[1]/tr[2]')
 
 
 @pytest.mark.parametrize('xml', [TAXPUB, PLAIN], ids=['taxpub', 'plain'])
