@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 STATE_DOC_ID = '_local/closed-sources'
 
@@ -41,8 +41,10 @@ def entry_hash(config: Dict[str, Any]) -> str:
 class ClosedSourceState:
     """The per-database record of finished closed sources."""
 
-    def __init__(self, db: Any) -> None:
+    def __init__(self, db: Any,
+                 context: Optional[Dict[str, Any]] = None) -> None:
         self.db = db
+        self.context = context
         doc = db.get(STATE_DOC_ID)
         self.doc: Dict[str, Any] = (
             doc if doc is not None else {'_id': STATE_DOC_ID})

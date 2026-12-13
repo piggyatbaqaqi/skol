@@ -320,7 +320,7 @@ class TestClosedMain:
     def test_status_runs_nothing_and_lists_every_source(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         db = FakeDatabase('skol_dev')
-        state = ClosedSourceState(db)
+        state = ClosedSourceState(db, context=ingest.closed_context())
         state.record('lloyd', CLOSED['lloyd'], [], WHEN)
         state.record('schweinitz', CLOSED['schweinitz'], ['boom'], WHEN)
         state.save()
@@ -333,6 +333,27 @@ class TestClosedMain:
             line = next(ln for ln in out.splitlines() if key in ln)
             assert status in line
         assert 'boom' in out
+
+    @pytest.mark.xfail(strict=True, reason='closed_context not implemented')
+    def test_a_licence_policy_change_reruns_done_sources(self) -> None:
+        db = FakeDatabase('skol_dev')
+        self._main(['--closed'], db)
+        _code, ran = self._main(['--closed'], db)
+        assert ran == []
+        with patch.object(ingest, 'closed_context',
+                          return_value={'license_policy': {'v': 'next'}}):
+            _code, ran = self._main(['--closed'], db)
+        assert ran == ['Lloyd', 'Schweinitz', 'Elenchus']
+
+
+class TestClosedContext:
+
+    @pytest.mark.xfail(strict=True, reason='closed_context not implemented')
+    def test_is_the_shipped_licence_policy(self) -> None:
+        import json
+        from skol_share import share_file
+        shipped = json.loads(share_file('approved_licenses.json').read_text())
+        assert ingest.closed_context() == {'license_policy': shipped}
 
 
 class TestBlockedPublication:

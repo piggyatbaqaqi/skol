@@ -67,8 +67,6 @@ class TestShippedPolicy:
         ('https://creativecommons.org/licenses/by-nd/4.0/', 'CC-BY-ND-4.0'),
         ('https://creativecommons.org/licenses/by-nc-nd/3.0/',
          'CC-BY-NC-ND-3.0'),
-        ('No known copyright restrictions as determined by scanning '
-         'institution.', 'no-known-copyright'),
         ('Not specified', 'unspecified'),
         ('Other', 'unspecified'),
         ('', 'unspecified'),
@@ -280,10 +278,46 @@ class TestPublicDomainByDate:
         assert policy.evaluate(['Other'], year=this_year - 95)[2] is False
 
 
+NKC_FULL = ('No known copyright restrictions as determined by scanning '
+            'institution.')
+
+
+class TestNoKnownCopyright:
+    """BHL's "No known copyright restrictions as determined by scanning
+    institution" is a positive statement of the scanning institution's
+    due diligence; approved (operator, 2026-12-12)."""
+
+    @pytest.fixture
+    def policy(self) -> LicensePolicy:
+        return LicensePolicy.from_file(SHIPPED)
+
+    @pytest.mark.parametrize('raw', [NKC_FULL,
+                                     'No known copyright restrictions'])
+    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
+    def test_approved(self, policy: LicensePolicy, raw: str) -> None:
+        assert policy.classify(raw) == 'no-known-copyright'
+        assert policy.is_approved('no-known-copyright')
+
+    @pytest.mark.parametrize('year', [1900, 1931, 2000])
+    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
+    def test_keeps_its_own_id_at_any_date(self, policy: LicensePolicy,
+                                          year: int) -> None:
+        assert policy.evaluate([NKC_FULL], year=year, current_year=2026) \
+            == ('no-known-copyright', NKC_FULL, True)
+
+    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
+    def test_date_rule_no_longer_lists_it(self) -> None:
+        overrides = json.loads(SHIPPED.read_text())[
+            'public_domain_by_date']['overrides']
+        assert 'no-known-copyright' not in overrides
+
+
 class TestIsUnestablished:
     @pytest.mark.parametrize('license_id,expected', [
         ('unspecified', True),
-        ('no-known-copyright', True),
+        pytest.param('no-known-copyright', False, marks=pytest.mark.xfail(
+            strict=True,
+            reason='no-known-copyright approved (operator, 2026-12-12)')),
         (None, True),
         ('public-domain', False),
         ('public-domain-by-date', False),

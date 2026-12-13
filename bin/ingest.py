@@ -539,6 +539,12 @@ def print_closed_status(rows: List[Dict[str, Any]]) -> None:
             print(f"    {failure}")
 
 
+def closed_context() -> Dict[str, Any]:
+    """What a closed source's "done" depends on besides its registry
+    entry (skeleton)."""
+    return {}
+
+
 def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
                  env_config: Dict[str, Any]) -> int:
     """``--closed``: sweep (or with ``--status``, report) the closed

@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from .bhl import BhlIngestor, parse_ia_metadata  # noqa: E402
 from .licenses import LicensePolicy  # noqa: E402
+from skol_share import share_file  # noqa: E402
 
 KEY = 'test-key-0123456789'
 
@@ -481,6 +482,16 @@ class TestLicenseAssertion:
     def test_other_unestablished_statements(self, status: str) -> None:
         item = dict(ITEM, CopyrightStatus=status, Year='2008')
         assert self._ing().item_license(item)[2] is True
+
+    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
+    def test_no_known_copyright_is_not_overridden(self) -> None:
+        nkc = ('No known copyright restrictions as determined by '
+               'scanning institution.')
+        ing = _make(license_policy=LicensePolicy.from_file(
+            share_file('approved_licenses.json')),
+            license_assertion=ASSERTION)
+        item = dict(ITEM, CopyrightStatus=nkc, Year='1924')
+        assert ing.item_license(item) == ('no-known-copyright', nkc, True)
 
     def test_positive_licence_is_not_overridden(self) -> None:
         item = dict(ITEM, Year='2008', LicenseUrl=(

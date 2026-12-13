@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
 
+import pytest
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -85,6 +87,22 @@ class TestRecord:
         edited = dict(LLOYD, rate_limit_min_ms=2000)
         assert state.status_of('lloyd', edited) == CHANGED
         assert state.pending({'lloyd': edited}) == ['lloyd']
+
+    @pytest.mark.xfail(strict=True,
+                       reason='ClosedSourceState context not implemented')
+    def test_a_changed_context_is_changed_and_pending(self) -> None:
+        db = FakeDatabase('skol_dev')
+        state = ClosedSourceState(db, context={'license_policy': {'v': 1}})
+        state.record('lloyd', LLOYD, [], WHEN)
+        later = ClosedSourceState(db, context={'license_policy': {'v': 2}})
+        assert later.status_of('lloyd', LLOYD) == CHANGED
+        assert later.pending({'lloyd': LLOYD}) == ['lloyd']
+
+    def test_the_same_context_stays_done(self) -> None:
+        context = {'license_policy': {'v': 1}}
+        state = ClosedSourceState(FakeDatabase('skol_dev'), context=context)
+        state.record('lloyd', LLOYD, [], WHEN)
+        assert state.status_of('lloyd', LLOYD) == DONE
 
     def test_pending_keeps_the_order_given(self) -> None:
         state = ClosedSourceState(FakeDatabase('skol_dev'))
