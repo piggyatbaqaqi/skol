@@ -333,3 +333,18 @@ class TestClosedMain:
             line = next(ln for ln in out.splitlines() if key in ln)
             assert status in line
         assert 'boom' in out
+
+
+class TestBlockedPublication:
+
+    @pytest.mark.xfail(strict=True,
+                       reason="NameError: 'key' in the --publication branch")
+    def test_blocked_publication_warns_by_name(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        argv = ['ingest.py', '--publication', 'mycology-taylor-francis']
+        with patch.object(sys, 'argv', argv), \
+                patch.object(ingest.couchdb, 'Server'), \
+                patch.object(ingest, 'run_ingestion', return_value=[]):
+            code = ingest.main()
+        assert code == 0
+        assert 'blocked mycology-taylor-francis' in capsys.readouterr().out
