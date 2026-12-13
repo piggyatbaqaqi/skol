@@ -1,0 +1,192 @@
+# JATS reader into the document model
+
+*Trello: https://trello.com/c/J4Km4m4N (E6-1b).  Created 2026-12-12.*
+*Parent: [experiment_6_design_and_implementation_plan.md](experiment_6_design_and_implementation_plan.md) §8.8;
+document model: `ingestors/document_model.py` (E6-1a-1); store:
+[structure-ocr-runs.md](structure-ocr-runs.md).*
+
+Status: **design under discussion.**  Decisions 1, 2 and 4–6 were
+accepted by the operator on 2026-12-12.  Inline markup (§3) is open:
+it needs a document-model change.
+
+## 1. What the reader does
+
+`ingestors/jats_reader.py` reads an `article.xml` in a JATS-family
+format (plain JATS or TaxPub) into a `Document`, conforming to
+`DocumentReader` (`read(path, context)`), with `SourceKind.JATS`.
+
+* **Blocks, in document order:**
+
+  | JATS element | Block kind |
+  |---|---|
+  | `title` (article, `sec`, `tp:treatment-sec`) | heading, with its level |
+  | `p` | paragraph |
+  | `list-item` | list item |
+  | `table-wrap` | table |
+  | `fig` | figure; its `caption` a caption block |
+  | TaxPub identification key | key couplet |
+  | `ref` in `ref-list` | list item |
+
+* **Section path:** the heading ancestry, as for OCR.
+* **Source span:** the element's path in the XML, plus its `id` where
+  it has one.
+* `jats_xml_to_tagged_blocks` (`ingestors/jats_to_yedda.py:488-539`)
+  already walks the right elements.  The reader shares that walk, but
+  the old function's output stays exactly as it is: the YEDDA pipeline
+  still uses it.
+
+## 2. Decisions accepted 2026-12-12
+
+1. **Assertion values are the publisher's own vocabulary.**  For
+   example `sec-type="description"`, origin `jats-sec-type`, with no
+   `label_set`.  Projecting into SKOL labels belongs to the versioned
+   label set (E6-0; plan §8.8 item 5).
+2. **Treatment membership.**  Every block inside a
+   `tp:taxon-treatment` carries an assertion with layer `treatment`
+   and the treatment's **ordinal within the document** (1, 2, …) as
+   its value, origin `taxpub`.  Start and extent both follow from it.
+   An ordinal is available at read time and is stable as long as the
+   XML doesn't change; a stable cross-document id is a later layer's
+   job.
+3. *(Inline markup: open, §3.)*
+4. **Front and back matter are read:** title, abstract,
+   acknowledgements and references.  Each block carries an
+   article-part assertion (`front`, `abstract`, `body`, `back`,
+   `references`), origin `jats`.
+5. **Store records for JATS documents are keyed on `article.xml`.**
+   Staleness uses the XML attachment's digest, not the PDF's.  No copy
+   of the XML goes in the store; a re-read fetches it from the ingest
+   database.
+6. **JATS is detected from the XML itself**
+   (`ingestors.xml_formats.detect`) when the document has no
+   `xml_format`, instead of trusting the field.  Older documents lack
+   it: plan §8.8 counted 212 production documents stored as `taxpub`
+   against 1,274 carrying both a PDF and XML.  (1,061 of those hold
+   Internet Archive DjVuXML, which is not JATS.)
+
+## 3. Inline markup (open)
+
+### The problem
+
+The document model has block-level assertions only.  A block's `text`
+is plain text, so a reader that builds it from JATS has to remove the
+markup inside each paragraph, and what the markup said is lost.
+
+In TaxPub that markup is much of what SKOL is trying to extract.
+Counted on the 23 local JATS documents (all TaxPub), inside block
+elements:
+
+| Markup | Count | Meaning |
+|---|---|---|
+| `tp:taxon-name` | 7,196 | a taxon name |
+| `tp:taxon-name-part` | 11,525 | its parts: genus 6,175, species 4,364, family 575, order 378, … |
+| `italic` / `bold` | 7,121 / 2,036 | typography |
+| `ext-link` | 5,276 | GenBank accessions 4,105 (`ext-link-type="gen"`), DOIs 1,026, URIs 156 |
+| `xref` | 2,563 | citations 2,264, figures 304, affiliations 169, tables 48 |
+| `named-content` | 548 | Darwin Core: institution codes 285 (e.g. `CBS`), coordinates 142, taxonomy ranks |
+| citation parts | ~7,900 names | authors, year, source, volume and pages inside each reference |
+
+So removing the markup would discard, per document, hundreds of taxon
+names with their ranks, GenBank accessions, specimen and culture
+collection codes, coordinates and citation links: all stated by the
+publisher, and all things later layers would otherwise have to infer.
+
+### Options
+
+* **(a) Keep the markup in `text`.**  The block text holds an XML
+  fragment.  Every consumer must then parse XML, OCR readers produce
+  something else, and the text no longer means the same thing across
+  sources.  Not recommended.
+* **(b) Print it as markdown in `text`** (`*Amanita*`).  Covers italic
+  and bold only; there is no markdown for a taxon name, an accession
+  or a citation.  It also mixes the display format into the
+  interchange format, which §8.8 item 1 rules out.  Not recommended.
+* **(c) Plain text plus inline spans.**  `text` stays plain; each
+  block gains a tuple of spans, each a character range of `text` with
+  what the source says about it.  **Recommended.**
+
+### Proposed model change (option c)
+
+```python
+@dataclasses.dataclass(frozen=True)
+class InlineSpan:
+    """Part of a block's text that the source marks up.  ``start`` and
+    ``end`` index the block's ``text`` (end exclusive)."""
+
+    start: int
+    end: int
+    label: str          # 'TaxonName', 'italic', 'GenBank', 'xref', …
+    origin: str         # 'taxpub', 'jats', later 'pdf-font', …
+    metadata: Mapping[str, str] = ...   # e.g. {'rank': 'genus'}
+
+Block.spans: Tuple[InlineSpan, ...] = ()
+```
+
+* **Offsets are into the block's final text,** after whitespace is
+  normalised, so a span is always `text[start:end]`.  Validated on
+  construction: `0 <= start < end <= len(text)`.
+* **Spans may nest and overlap.**  A taxon name inside italics, and its
+  parts inside the name, are separate spans.  They are independent
+  statements, so no well-formedness is required.  Order: by `start`,
+  then the longer first.
+* **Labels follow the existing span layer** (`ingestors/spans.py`,
+  `bin/annotate_spans.py`) where the meaning matches:
+  * `tp:taxon-name` → `TaxonName`, the same label gnfinder writes.
+    TaxPub's names then become silver data for scoring gnfinder on
+    the same text.
+  * `ext-link-type="doi"` → `DOI`, as particle_detector writes.
+  * `dwc:institutional_code` → `Fungarium-code`, *if* the meaning is
+    close enough.  It includes culture collections (CBS), which may
+    argue for a new label.
+  * New labels where there is no existing one: `GenBank`, `xref`
+    (metadata: `ref-type`, `rid`), `link`, `italic`, `bold`,
+    `superscript`, `subscript`, and the remaining Darwin Core types.
+* **Metadata carries the attributes worth keeping:**
+  * a name part's rank, and its `reg` form when the text is
+    abbreviated (*C.* for *Cortinarius*);
+  * an `xref`'s target id;
+  * a link's `href`.
+* **Schema:** `document-model/2`.  `from_dict` keeps reading
+  `document-model/1` as blocks with no spans, so the 409 stored local
+  records stay loadable.  The markdown printer can render italic and
+  bold; other spans don't print.
+
+### Other readers
+
+* **Docling:** the stored `docling.json` files (as we run Docling)
+  carry no formatting on text items, so the Docling reader has nothing
+  to fill yet.
+* **OCR typography:** E6-1c (italic and bold detection) is the planned
+  source for OCR documents, with origin `pdf-font` or an image-feature
+  origin.  Spans give its output somewhere to live in the model.
+* **olmOCR:** its Markdown may mark emphasis; not checked.
+
+### Questions for the operator
+
+1. Option (c), as a model change inside this card, or as its own card
+   ahead of the reader?
+2. The first set of spans: all of the table above, or start with taxon
+   names, typography, links and cross-references?
+3. Citation parts inside references (authors, year, source, volume,
+   pages): spans now, or later?
+4. `dwc:institutional_code` → `Fungarium-code`, or a new label?
+
+## 4. Store integration
+
+* **`bin/structure_ocr.py --route jats`** reads `article.xml` into the
+  store, with no engine run.  Today `structure_store.plan` returns SKIP
+  for the `jats` route.
+* **The classify pass sees only documents with an `article.pdf`.**  A
+  JATS document with no PDF gets no record.  With decision 5, a JATS
+  document's record is keyed on its XML whether or not it has a PDF.
+* **Routing** per decision 6.
+
+## 5. Testing
+
+* Tests first, as usual: reader tests on small hand-written JATS and
+  TaxPub fixtures, then store tests.
+* **All 23 local JATS documents are TaxPub.**  Plain JATS (PMC, 77% of
+  JATS documents) needs real samples, from production `skol_dev` or
+  from PMC's open-access set.
+* Silver check after the reader works: TaxPub `tp:taxon-name` spans
+  against gnfinder's `TaxonName` spans on the same documents.
