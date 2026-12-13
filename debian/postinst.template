@@ -160,7 +160,7 @@ echo "Installing the Modal client (treatments_to_json --backend modal)..."
 ${SKOL_VENV}/bin/pip install modal
 
 echo "Installing PDF extraction dependencies..."
-${SKOL_VENV}/bin/pip install PyMuPDF
+${SKOL_VENV}/bin/pip install 'PyMuPDF>=2.2,<3'
 
 echo "Installing ingest dependencies..."
 ${SKOL_VENV}/bin/pip install beautifulsoup4 feedparser habanero internetarchive

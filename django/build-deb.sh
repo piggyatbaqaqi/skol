@@ -121,7 +121,7 @@ fpm -s dir -t deb \
     --depends python3.14 \
     --depends python3.14-venv \
     --depends skol \
-    --depends "python3-pypaperretriever-skol (>= 1.0.1.post7)" \
+    --depends "python3-pypaperretriever-skol (>= 1.0.1.post9)" \
     --deb-user root \
     --deb-group root \
     --after-install staging_scripts/postinst \

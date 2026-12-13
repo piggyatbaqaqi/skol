@@ -57,7 +57,7 @@ dependencies = [
     "bibtexparser>=2.0.0b3",
     "feedparser>=6.0.12",
     "beautifulsoup4>=4.14.2",
-    "pypaperretriever>=1.0.1.post7",  # HttpClient.post()
+    "pypaperretriever>=1.0.1.post9",  # allows PyMuPDF 2.x
     # Linear-chain CRF on top of torch — used by v4 layout + treatment
     # passes (skol_classifier/v4/crf_layout.py imports torchcrf
     # unconditionally at module load).
@@ -87,8 +87,8 @@ ml = [
     "spark-nlp",
 ]
 pdf = [
-    # `import pymupdf` first ships in 1.24.3 (fitz is deprecated).
-    "PyMuPDF>=1.24.3",
+    # 2.2: pdf_to_text drops TEXT_DEHYPHENATE so article.txt matches 1.28.
+    "PyMuPDF>=2.2,<3",
     "pymupdf4llm>=0.2.0",
     "pytesseract",
     # bin/ocr_bakeoff_review.py renders the scan hand-check rubric.

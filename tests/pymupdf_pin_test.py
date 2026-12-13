@@ -19,7 +19,6 @@ from packaging.specifiers import SpecifierSet
 
 ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = tomllib.loads((ROOT / 'pyproject.toml').read_text())
-PENDING = pytest.mark.xfail(strict=True, reason='PyMuPDF 2.2 not pinned yet')
 
 
 def _spec(lines: List[str], name: str) -> SpecifierSet:
@@ -36,30 +35,27 @@ def _fpm_call(script: Path) -> str:
 
 
 @pytest.mark.parametrize('version, allowed', [
-    pytest.param('1.28.2', False, marks=PENDING),
+    ('1.28.2', False),
     ('2.2', True),
-    pytest.param('3.0', False, marks=PENDING)])
+    ('3.0', False)])
 def test_pdf_extra_pymupdf_range(version: str, allowed: bool) -> None:
     spec = _spec(PYPROJECT['project']['optional-dependencies']['pdf'],
                  'pymupdf')
     assert spec.contains(version) is allowed
 
 
-@PENDING
 def test_pypaperretriever_dependency_is_post9() -> None:
     spec = _spec(PYPROJECT['project']['dependencies'], 'pypaperretriever')
     assert not spec.contains('1.0.1.post8')
     assert spec.contains('1.0.1.post9')
 
 
-@PENDING
 def test_postinst_installs_pymupdf_2_2() -> None:
     """A 1.28 venv doesn't satisfy >=2.2, so pip upgrades it."""
     text = (ROOT / 'debian' / 'postinst.template').read_text()
     assert re.search(r"/pip install 'PyMuPDF>=2\.2,<3'$", text, flags=re.M)
 
 
-@PENDING
 def test_skol_deb_depends_on_pypaperretriever_post9() -> None:
     """dpkg then installs post9 first, so skol's postinst never puts
     PyMuPDF 2.2 next to post8's <2.0 cap."""

@@ -25,8 +25,6 @@ import re
 from pathlib import Path
 from typing import List
 
-import pytest
-
 SCRIPT = Path(__file__).resolve().parent.parent / 'django' / 'build-deb.sh'
 
 
@@ -59,7 +57,6 @@ def test_the_build_does_not_need_a_pypaperretriever_checkout() -> None:
                    for line in _code_lines())
 
 
-@pytest.mark.xfail(strict=True, reason='still depends on post7')
 def test_skol_django_depends_on_the_pypaperretriever_package() -> None:
     """At least post9, the first to allow PyMuPDF 2.x (E6-1a-5)."""
     assert re.search(
