@@ -25,6 +25,17 @@ def _make_pdf(page_text: str = "Hello world") -> bytes:
     return buf.getvalue()
 
 
+def _make_pdf_lines(lines: list[str]) -> bytes:
+    """Return bytes of a one-page PDF with each string on its own line."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for n, line in enumerate(lines):
+        page.insert_text((72, 72 + 14 * n), line, fontsize=11)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
 @pytest.fixture()
 def extractor():
     """PDFSectionExtractor with CouchDB connection mocked out."""
@@ -95,3 +106,23 @@ def test_import_prints_no_fitz_deprecation() -> None:
         cwd=Path(__file__).resolve().parent, capture_output=True,
         text=True, check=True)
     assert 'fitz' not in result.stdout + result.stderr
+
+
+class TestLineEndHyphens:
+    """article.txt keeps line-end hyphens and line breaks exactly as
+    PyMuPDF 1.x wrote them; 2.x's TEXT_DEHYPHENATE would join the lines
+    and delete real hyphens (plano-depressed, 3-septate)."""
+
+    LINES = ['Pileus plano-', 'depressed, hyphae 3-', 'septate, Castañeda-',
+             'Ruiz 1996, a compli-', 'cated case.']
+
+    @pytest.mark.parametrize('kept', ['plano-\ndepressed', '3-\nseptate',
+                                      'Castañeda-\nRuiz', 'compli-\ncated'])
+    def test_line_end_hyphen_and_break_kept(self, extractor, kept):
+        text = extractor.pdf_to_text(_make_pdf_lines(self.LINES))
+        assert kept in text
+
+    def test_one_line_per_printed_line(self, extractor):
+        text = extractor.pdf_to_text(_make_pdf_lines(self.LINES))
+        body = text.split('---\n', 1)[1]
+        assert body.splitlines() == self.LINES
