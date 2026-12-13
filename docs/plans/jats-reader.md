@@ -27,13 +27,19 @@ format (plain JATS or TaxPub) into a `Document`, conforming to
   | TaxPub identification key | key couplet |
   | `ref` in `ref-list` | list item |
 
-* **Section path:** the heading ancestry, as for OCR.
-* **Source span:** the element's path in the XML, plus its `id` where
-  it has one.
-* `jats_xml_to_tagged_blocks` (`ingestors/jats_to_yedda.py:488-539`)
-  already walks the right elements.  The reader shares that walk, but
-  the old function's output stays exactly as it is: the YEDDA pipeline
-  still uses it.
+* **Section path:** the headings of the enclosing XML elements.  This
+  is not `assign_section_paths`, which takes the headings of the blocks
+  before: an untitled section (TaxPub's Holotype) would otherwise land
+  under its previous sibling's title.
+* **Source span:** the element's path in the XML (local names, `tp:`
+  for TaxPub, 1-based position among same-named siblings).  Element
+  `id`s are not recorded yet: `SourceSpan` has one `element` field.
+* **The reader has its own element-level walk.**
+  `jats_xml_to_tagged_blocks` (`ingestors/jats_to_yedda.py`) works a
+  whole section at a time, so the reader can't share it; it reuses its
+  knowledge instead (the TaxPub namespace, both treatment forms, key
+  detection, skipping `object-id`).  The old function's output stays
+  exactly as it is: the YEDDA pipeline still uses it.
 
 ## 2. Decisions accepted 2026-12-12
 

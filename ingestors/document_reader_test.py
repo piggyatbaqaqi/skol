@@ -15,6 +15,7 @@ from ingestors.document_reader import (  # noqa: E402
     DocumentReader,
     ReadContext,
 )
+from ingestors.jats_reader import JatsReader  # noqa: E402
 from ingestors.olmocr_reader import OlmocrReader  # noqa: E402
 
 
@@ -49,11 +50,12 @@ def test_context_min_ppi_is_positive(bad: int) -> None:
 
 
 # mypy checks that each reader conforms, through this annotation.
-READERS: Tuple[DocumentReader, ...] = (DoclingReader(), OlmocrReader())
+READERS: Tuple[DocumentReader, ...] = (
+    DoclingReader(), OlmocrReader(), JatsReader())
 
 
 @pytest.mark.parametrize('reader, kind', zip(
-    READERS, (SourceKind.BORN_DIGITAL, SourceKind.SCAN)))
+    READERS, (SourceKind.BORN_DIGITAL, SourceKind.SCAN, SourceKind.JATS)))
 def test_readers_meet_the_protocol(reader: DocumentReader,
                                    kind: SourceKind) -> None:
     assert isinstance(reader, DocumentReader)
