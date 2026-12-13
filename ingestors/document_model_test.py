@@ -345,9 +345,6 @@ def test_stored_span_without_pages_still_loads() -> None:
 # character ranges that say what the source marked up
 # ---------------------------------------------------------------------
 
-PENDING = pytest.mark.xfail(strict=True,
-                            reason='inline spans not implemented (E6-1b-1)')
-
 NAME = 'Amanita muscaria grows under Betula.'
 
 
@@ -384,14 +381,12 @@ def _spanned_document() -> Document:
                                            reader='jats', reader_version='1'))
 
 
-@PENDING
 def test_span_is_a_range_of_its_blocks_text() -> None:
     block = _block(text=NAME, spans=(_span(0, 16),))
     span = block.spans[0]
     assert block.text[span.start:span.end] == 'Amanita muscaria'
 
 
-@PENDING
 @pytest.mark.parametrize('start, end', [
     (-1, 3),          # before the text
     (3, 3),           # empty
@@ -403,7 +398,6 @@ def test_span_must_fall_inside_its_text(start: int, end: int) -> None:
         _block(text=NAME, spans=(_span(start, end),))
 
 
-@PENDING
 def test_spans_may_nest_and_overlap() -> None:
     # Independent statements: a name inside italics, a part inside the
     # name, and a bold run crossing the italics are all allowed.
@@ -413,7 +407,6 @@ def test_spans_may_nest_and_overlap() -> None:
     assert len(block.spans) == 4
 
 
-@PENDING
 def test_block_orders_spans_by_start_then_longer_first() -> None:
     block = _block(text=NAME, spans=(
         _span(29, 35), _span(0, 7), _span(0, 16)))
@@ -421,14 +414,12 @@ def test_block_orders_spans_by_start_then_longer_first() -> None:
         (0, 16), (0, 7), (29, 35)]
 
 
-@PENDING
 def test_span_metadata_is_string_pairs_in_key_order() -> None:
     span = _span(0, 7, metadata=(('reg', 'Amanita'), ('rank', 'genus')))
     assert span.metadata == (('rank', 'genus'), ('reg', 'Amanita'))
     assert dict(span.metadata)['rank'] == 'genus'
 
 
-@PENDING
 @pytest.mark.parametrize('metadata', [
     (('rank', 'genus'), ('rank', 'species')),   # duplicate key
     (('rank', 3),),                              # not a string
@@ -438,20 +429,17 @@ def test_span_metadata_is_checked(metadata: Any) -> None:
         _span(0, 7, metadata=metadata)
 
 
-@PENDING
 def test_blocks_with_spans_stay_hashable() -> None:
     for block in _spanned_document().blocks:
         hash(block)
 
 
-@PENDING
 def test_assign_section_paths_keeps_spans() -> None:
     doc = _spanned_document()
     assert doc.blocks[1].section_path == ('Amanita muscaria',)
     assert len(doc.blocks[1].spans) == 5
 
 
-@PENDING
 def test_spans_for_a_label_in_reading_order() -> None:
     doc = _spanned_document()
     assert [(i, s.start, s.end) for i, s in doc.spans_for('TaxonName')] == [
@@ -460,21 +448,19 @@ def test_spans_for_a_label_in_reading_order() -> None:
 
 # Storage --------------------------------------------------------------
 
-@PENDING
 def test_schema_is_version_2() -> None:
     assert SCHEMA == 'document-model/2'
 
 
-@PENDING
 def test_round_trip_with_spans_survives_json() -> None:
     doc = _spanned_document()
     data = json.loads(json.dumps(doc.to_dict(), ensure_ascii=False))
     assert Document.from_dict(data) == doc
 
 
-@PENDING
 def test_span_is_stored_with_metadata_as_an_object() -> None:
-    stored = _spanned_document().to_dict()['blocks'][1]['spans'][1]
+    spans = _spanned_document().to_dict()['blocks'][1]['spans']
+    stored = next(s for s in spans if s['label'] == 'TaxonName-part')
     assert stored == {'start': 0, 'end': 7, 'label': 'TaxonName-part',
                       'origin': 'taxpub', 'metadata': {'rank': 'genus'}}
 
@@ -488,7 +474,6 @@ def test_version_1_records_still_load() -> None:
     assert Document.from_dict(data) == _document()
 
 
-@PENDING
 def test_from_dict_validates_spans() -> None:
     data = _spanned_document().to_dict()
     data['blocks'][1]['spans'][0]['end'] = len(NAME) + 1
@@ -498,21 +483,18 @@ def test_from_dict_validates_spans() -> None:
 
 # Markdown: italic and bold print; nothing else does ---------------------
 
-@PENDING
 def test_markdown_prints_italic_and_bold() -> None:
     md = _spanned_document().to_markdown().split('\n\n')
     assert md[1] == '*Amanita muscaria* grows under *Betula*.'
     assert md[2] == '- **Holotype**: CBS 144700; GenBank MN123456'
 
 
-@PENDING
 def test_markdown_prints_typography_in_a_heading() -> None:
     block = _block(BlockKind.HEADING, 'Amanita muscaria', level=1,
                    spans=(_span(0, 16, 'italic', 'jats'),))
     assert _paragraph_markdown_of(block) == '# *Amanita muscaria*'
 
 
-@PENDING
 def test_markdown_prints_bold_italic_nested() -> None:
     block = _block(text=NAME, spans=(_span(0, 16, 'bold', 'jats'),
                                      _span(0, 7, 'italic', 'jats')))
@@ -520,7 +502,6 @@ def test_markdown_prints_bold_italic_nested() -> None:
         '***Amanita* muscaria** grows under Betula.')
 
 
-@PENDING
 def test_markdown_drops_a_typography_span_that_crosses_another() -> None:
     # Markdown can't express crossing emphasis; the later one is dropped.
     block = _block(text=NAME, spans=(_span(0, 16, 'italic', 'jats'),
@@ -529,11 +510,10 @@ def test_markdown_drops_a_typography_span_that_crosses_another() -> None:
         '*Amanita muscaria* grows under Betula.')
 
 
-@PENDING
 def test_markdown_leaves_figures_captions_tables_and_keys_plain() -> None:
     # A caption already prints in italics, and table and key text is
     # printed as it stands.
-    italic = (_span(8, 16, 'italic', 'jats'),)
+    italic = (_span(8, 15, 'italic', 'jats'),)   # 'Amanita'
     for kind, text, printed in [
             (BlockKind.CAPTION, 'Fig. 1. Amanita', '*Fig. 1. Amanita*'),
             (BlockKind.FIGURE, 'Fig. 1. Amanita', '![Fig. 1. Amanita]()'),

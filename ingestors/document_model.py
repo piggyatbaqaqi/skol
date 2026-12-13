@@ -23,9 +23,15 @@ import enum
 import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-SCHEMA = 'document-model/1'
-"""Tag written by :meth:`Document.to_dict`; :meth:`Document.from_dict`
-refuses any other."""
+SCHEMA = 'document-model/2'
+"""Tag written by :meth:`Document.to_dict`.  :meth:`Document.from_dict`
+also reads :data:`SCHEMA_V1`, and refuses any other."""
+
+SCHEMA_V1 = 'document-model/1'
+"""The schema before inline spans: blocks load with no spans."""
+
+TYPOGRAPHY_LABELS = ('italic', 'bold')
+"""Span labels the markdown printer renders (as ``*…*`` and ``**…**``)."""
 
 
 def _check_probability(name: str, value: Optional[float]) -> None:
@@ -122,11 +128,41 @@ class Assertion:
 
 @dataclasses.dataclass(frozen=True)
 class InlineSpan:
-    """Part of a block's text that the source marks up (E6-1b-1).
+    """Part of a block's text that the source marks up (E6-1b-1,
+    docs/plans/jats-reader.md §3).
 
-    Skeleton only: the fields and checks come with the implementation
-    (docs/plans/jats-reader.md §3).
+    ``start`` and ``end`` index the block's ``text``, end exclusive.
+    ``label`` says what the range is: an entity label shared with the
+    span layer (``TaxonName``, ``DOI``, ``Institution-code``,
+    ``GenBank``, …) or typography (``italic``, ``bold``).  ``origin``
+    says who stated it (``taxpub``, ``jats``, …).  ``metadata`` holds
+    string pairs in key order, such as a name part's rank or a link's
+    target; pairs rather than a dict keep the span hashable.
+
+    Spans on one block may nest and overlap: each is an independent
+    statement.
     """
+
+    start: int
+    end: int
+    label: str
+    origin: str
+    metadata: Tuple[Tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.start < 0 or self.end <= self.start:
+            raise ValueError(
+                f'a span needs 0 <= start < end, got [{self.start}:{self.end}]')
+        pairs = tuple(self.metadata)
+        for pair in pairs:
+            if (len(pair) != 2 or not isinstance(pair[0], str)
+                    or not isinstance(pair[1], str)):
+                raise ValueError(
+                    f'span metadata must be string pairs, got {pair!r}')
+        keys = [key for key, _value in pairs]
+        if len(set(keys)) != len(keys):
+            raise ValueError(f'duplicate span metadata key in {pairs!r}')
+        object.__setattr__(self, 'metadata', tuple(sorted(pairs)))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -143,8 +179,18 @@ class Block:
     assertions: Tuple[Assertion, ...] = ()
     confidence: Optional[float] = None
     language: Optional[str] = None
+    spans: Tuple[InlineSpan, ...] = ()
 
     def __post_init__(self) -> None:
+        for span in self.spans:
+            if span.end > len(self.text):
+                raise ValueError(
+                    f'span [{span.start}:{span.end}] runs past the block\'s '
+                    f'{len(self.text)} characters')
+        # One order whatever the reader's: by start, then longer first
+        # (outer before inner).  The sort is stable for exact ties.
+        object.__setattr__(self, 'spans', tuple(
+            sorted(self.spans, key=lambda s: (s.start, -s.end))))
         if self.kind is BlockKind.HEADING:
             if self.level is None or self.level < 1:
                 raise ValueError(
@@ -195,6 +241,12 @@ class Document:
         return [(i, a) for i, block in enumerate(self.blocks)
                 for a in block.assertions if a.layer == layer]
 
+    def spans_for(self, label: str) -> List[Tuple[int, InlineSpan]]:
+        """(block index, span) for every span with ``label``, in
+        reading order."""
+        return [(i, s) for i, block in enumerate(self.blocks)
+                for s in block.spans if s.label == label]
+
     def to_dict(self) -> Dict[str, Any]:
         """JSON-compatible form, tagged with :data:`SCHEMA`."""
         prov = dataclasses.asdict(self.provenance)
@@ -210,9 +262,10 @@ class Document:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> 'Document':
         """Inverse of :meth:`to_dict`.  ``ValueError`` on another
-        schema tag or an unknown block or source kind."""
+        schema tag or an unknown block or source kind.  A
+        :data:`SCHEMA_V1` document loads with no spans."""
         schema = data.get('schema')
-        if schema != SCHEMA:
+        if schema not in (SCHEMA, SCHEMA_V1):
             raise ValueError(
                 f'expected schema {SCHEMA!r}, got {schema!r}')
         prov = dict(data['provenance'])
@@ -226,7 +279,8 @@ class Document:
 
     def to_markdown(self) -> str:
         """Print for display and prompts.  Lossy by design: source
-        spans, assertions, confidence and provenance are not printed."""
+        spans, assertions, confidence and provenance are not printed,
+        and of the inline spans only italic and bold are."""
         return '\n\n'.join(_block_to_markdown(b) for b in self.blocks)
 
 
@@ -269,6 +323,9 @@ def _block_to_dict(block: Block) -> Dict[str, Any]:
         'assertions': [dataclasses.asdict(a) for a in block.assertions],
         'confidence': block.confidence,
         'language': block.language,
+        'spans': [{'start': sp.start, 'end': sp.end, 'label': sp.label,
+                   'origin': sp.origin, 'metadata': dict(sp.metadata)}
+                  for sp in block.spans],
     }
 
 
@@ -290,6 +347,11 @@ def _block_from_dict(data: Mapping[str, Any]) -> Block:
         assertions=tuple(Assertion(**a) for a in data.get('assertions', ())),
         confidence=data.get('confidence'),
         language=data.get('language'),
+        spans=tuple(
+            InlineSpan(start=int(sp['start']), end=int(sp['end']),
+                       label=sp['label'], origin=sp['origin'],
+                       metadata=tuple(sp.get('metadata', {}).items()))
+            for sp in data.get('spans', ())),
     )
 
 
@@ -312,17 +374,53 @@ def _escape(text: str) -> str:
     return '\n'.join(_escape_line(line) for line in text.split('\n'))
 
 
+def _typography(block: Block) -> List[InlineSpan]:
+    """The block's italic and bold spans that markdown can print: one
+    that crosses an earlier one (overlaps without nesting) is dropped."""
+    kept: List[InlineSpan] = []
+    for span in block.spans:
+        if span.label not in TYPOGRAPHY_LABELS:
+            continue
+        if any(k.start < span.start < k.end < span.end for k in kept):
+            continue
+        kept.append(span)
+    return kept
+
+
+def _with_emphasis(block: Block) -> str:
+    """The block's text with its typography marked as markdown."""
+    spans = _typography(block)
+    if not spans:
+        return block.text
+    marker = {'italic': '*', 'bold': '**'}
+    opens: Dict[int, List[int]] = {}
+    closes: Dict[int, List[int]] = {}
+    for i, span in enumerate(spans):
+        opens.setdefault(span.start, []).append(i)
+        closes.setdefault(span.end, []).append(i)
+    out: List[str] = []
+    for pos in range(len(block.text) + 1):
+        # Close inner spans before outer ones, then open outer first.
+        for i in sorted(closes.get(pos, ()), reverse=True):
+            out.append(marker[spans[i].label])
+        for i in opens.get(pos, ()):
+            out.append(marker[spans[i].label])
+        if pos < len(block.text):
+            out.append(block.text[pos])
+    return ''.join(out)
+
+
 def _block_to_markdown(block: Block) -> str:
     kind = block.kind
     if kind is BlockKind.HEADING:
         assert block.level is not None
-        return f"{'#' * block.level} {block.text}"
+        return f"{'#' * block.level} {_with_emphasis(block)}"
     if kind is BlockKind.LIST_ITEM:
-        return f'- {block.text}'
+        return f'- {_with_emphasis(block)}'
     if kind is BlockKind.FIGURE:
         return f'![{block.text}]()'
     if kind is BlockKind.CAPTION:
         return f'*{block.text}*'
     if kind in (BlockKind.TABLE, BlockKind.KEY_COUPLET):
         return block.text
-    return _escape(block.text)
+    return _escape(_with_emphasis(block))
