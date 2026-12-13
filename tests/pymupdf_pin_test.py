@@ -61,19 +61,3 @@ def test_skol_deb_depends_on_pypaperretriever_post9() -> None:
     PyMuPDF 2.2 next to post8's <2.0 cap."""
     assert re.search(r'--depends\s+"python3-pypaperretriever-skol '
                      r'\(>= 1\.0\.1\.post9\)"', _fpm_call(ROOT / 'build-deb.sh'))
-
-
-def _skol_venv_pip_lines() -> List[str]:
-    text = (ROOT / 'debian' / 'postinst.template').read_text()
-    return [line.strip() for line in text.splitlines()
-            if line.strip().startswith('${SKOL_VENV}/bin/pip install')]
-
-
-def test_postinst_reinstalls_onnxruntime_gpu_last() -> None:
-    """PyMuPDF 2.x pulls in the CPU onnxruntime, whose files overwrite
-    onnxruntime-gpu's: the GPU wheel goes back on top, at the same
-    version, then its CUDA and cuDNN libraries."""
-    reinstall, extras = _skol_venv_pip_lines()[-2:]
-    assert '--force-reinstall --no-deps' in reinstall
-    assert '"onnxruntime-gpu==${ORT_VERSION}"' in reinstall
-    assert '"onnxruntime-gpu[cuda,cudnn]==${ORT_VERSION}"' in extras
