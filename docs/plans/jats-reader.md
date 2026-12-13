@@ -5,9 +5,9 @@
 document model: `ingestors/document_model.py` (E6-1a-1); store:
 [structure-ocr-runs.md](structure-ocr-runs.md).*
 
-Status: **design under discussion.**  Decisions 1, 2 and 4–6 were
-accepted by the operator on 2026-12-12.  Inline markup (§3) is open:
-it needs a document-model change.
+Status: **design accepted 2026-12-12** (operator).  Inline markup
+(§3) needs a document-model change, which comes first as its own card
+(E6-1b-1); the reader (E6-1b) follows.
 
 ## 1. What the reader does
 
@@ -48,7 +48,7 @@ format (plain JATS or TaxPub) into a `Document`, conforming to
    An ordinal is available at read time and is stable as long as the
    XML doesn't change; a stable cross-document id is a later layer's
    job.
-3. *(Inline markup: open, §3.)*
+3. **Inline markup becomes inline spans** over plain block text (§3).
 4. **Front and back matter are read:** title, abstract,
    acknowledgements and references.  Each block carries an
    article-part assertion (`front`, `abstract`, `body`, `back`,
@@ -64,7 +64,7 @@ format (plain JATS or TaxPub) into a `Document`, conforming to
    against 1,274 carrying both a PDF and XML.  (1,061 of those hold
    Internet Archive DjVuXML, which is not JATS.)
 
-## 3. Inline markup (open)
+## 3. Inline markup
 
 ### The problem
 
@@ -103,9 +103,9 @@ publisher, and all things later layers would otherwise have to infer.
   interchange format, which §8.8 item 1 rules out.  Not recommended.
 * **(c) Plain text plus inline spans.**  `text` stays plain; each
   block gains a tuple of spans, each a character range of `text` with
-  what the source says about it.  **Recommended.**
+  what the source says about it.  **Accepted 2026-12-12.**
 
-### Proposed model change (option c)
+### The model change (E6-1b-1)
 
 ```python
 @dataclasses.dataclass(frozen=True)
@@ -135,12 +135,20 @@ Block.spans: Tuple[InlineSpan, ...] = ()
     TaxPub's names then become silver data for scoring gnfinder on
     the same text.
   * `ext-link-type="doi"` → `DOI`, as particle_detector writes.
-  * `dwc:institutional_code` → `Fungarium-code`, *if* the meaning is
-    close enough.  It includes culture collections (CBS), which may
-    argue for a new label.
   * New labels where there is no existing one: `GenBank`, `xref`
     (metadata: `ref-type`, `rid`), `link`, `italic`, `bold`,
     `superscript`, `subscript`, and the remaining Darwin Core types.
+* **Institution codes keep the publisher's statement.**
+  `dwc:institutional_code` becomes `Institution-code`, not
+  `Fungarium-code`.  Culture collections have their own namespace,
+  managed by the WFCC, and the distinction between a culture collection
+  and a fungarium must not be lost.  TaxPub's markup doesn't make that
+  distinction (it marks both `CBS` and herbarium codes this way), so
+  deciding which a code is belongs to a later layer.  That layer can
+  check the herbarium registry skol already loads (`skol:fungaria`,
+  used by `ingestors/particle_detector.py`'s `Fungarium-code`) and a
+  WFCC culture-collection registry, which skol doesn't have yet.
+  Today only CBS has a culture-collection label (`CBS-number`).
 * **Metadata carries the attributes worth keeping:**
   * a name part's rank, and its `reg` form when the text is
     abbreviated (*C.* for *Cortinarius*);
@@ -161,15 +169,14 @@ Block.spans: Tuple[InlineSpan, ...] = ()
   origin.  Spans give its output somewhere to live in the model.
 * **olmOCR:** its Markdown may mark emphasis; not checked.
 
-### Questions for the operator
+### Scope, decided 2026-12-12
 
-1. Option (c), as a model change inside this card, or as its own card
-   ahead of the reader?
-2. The first set of spans: all of the table above, or start with taxon
-   names, typography, links and cross-references?
-3. Citation parts inside references (authors, year, source, volume,
-   pages): spans now, or later?
-4. `dwc:institutional_code` → `Fungarium-code`, or a new label?
+1. The model change is its own card, E6-1b-1, done before the reader.
+2. The reader emits spans for **everything TaxPub marks** inside
+   blocks, not a subset.
+3. **Citation parts inside references** (authors, year, source,
+   volume, pages, …) are spans from the start.
+4. Institution codes: `Institution-code`, as above.
 
 ## 4. Store integration
 
