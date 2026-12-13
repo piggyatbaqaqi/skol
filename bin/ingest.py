@@ -46,8 +46,7 @@ from skol_share import share_file
 # Support both direct execution and module execution
 try:
     from .bhl import BhlIngestor
-    from .closed_sources import ClosedSourceState
-    from .static_sources import StaticSourceState  # noqa: F401
+    from .static_sources import StaticSourceState
     from .licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from .crossref import CrossrefIngestor
     from .ingenta import IngentaIngestor
@@ -66,8 +65,7 @@ try:
     from .publications import PublicationRegistry
 except ImportError:
     from ingestors.bhl import BhlIngestor
-    from ingestors.closed_sources import ClosedSourceState
-    from ingestors.static_sources import StaticSourceState  # noqa: F401
+    from ingestors.static_sources import StaticSourceState
     from ingestors.licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from ingestors.crossref import CrossrefIngestor
     from ingestors.ingenta import IngentaIngestor
@@ -228,11 +226,11 @@ Environment Variables for Work Control:
         help=f'Use predefined source: {", ".join(PublicationRegistry.list_publications())}'
     )
     mode_group.add_argument(
-        '--closed',
+        '--static',
         action='store_true',
-        help=('Ingest every closed source (not expected to grow) that '
+        help=('Ingest every static source (not expected to grow) that '
               'this database has not finished; see '
-              'ingestors/closed_sources.py')
+              'ingestors/static_sources.py')
     )
     mode_group.add_argument(
         '--all',
@@ -266,7 +264,7 @@ Environment Variables for Work Control:
     parser.add_argument(
         '--status',
         action='store_true',
-        help=('With --closed: list each closed source as done, failed, '
+        help=('With --static: list each static source as done, failed, '
               'pending or changed in this database, and ingest nothing')
     )
     parser.add_argument(
@@ -484,7 +482,7 @@ def run_ingestion(
     return list(getattr(ingestor, 'failures', []))
 
 
-def run_closed(
+def run_static(
     state: Any,
     sources: Dict[str, Dict[str, Any]],
     run_one: Callable[[str, Dict[str, Any]], List[str]],
@@ -493,7 +491,7 @@ def run_closed(
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> int:
     """
-    Run each closed source ``state`` (a ``ClosedSourceState``) does not
+    Run each static source ``state`` (a ``StaticSourceState``) does not
     have as done, recording each outcome as it finishes.
 
     Each outcome is saved as soon as its source finishes, so an
@@ -504,7 +502,7 @@ def run_closed(
     """
     pending = state.pending(sources)
     if verbosity >= 2:
-        print(f"{len(pending)} of {len(sources)} closed sources pending")
+        print(f"{len(pending)} of {len(sources)} static sources pending")
     failed = 0
     for key in pending:
         config = sources[key]
@@ -524,7 +522,7 @@ def run_closed(
 
 
 # Environment variable names whose values must never reach a log or the
-# _local/closed-sources record (an exception message can carry a URL
+# _local/static-sources record (an exception message can carry a URL
 # with an API key in it).
 _SECRET_SUFFIXES = ('_KEY', '_PASSWORD', '_TOKEN', '_SECRET')
 
@@ -537,31 +535,31 @@ def _scrub(text: str) -> str:
     return text
 
 
-def print_closed_status(rows: List[Dict[str, Any]]) -> None:
-    """One line per closed source, then its failures indented."""
+def print_static_status(rows: List[Dict[str, Any]]) -> None:
+    """One line per static source, then its failures indented."""
     for row in rows:
         print(f"{row['key']:40} {row['status']:8} {row['when'] or '-'}")
         for failure in row['failures']:
             print(f"    {failure}")
 
 
-def closed_context() -> Dict[str, Any]:
-    """What a closed source's "done" depends on besides its registry
+def static_context() -> Dict[str, Any]:
+    """What a static source's "done" depends on besides its registry
     entry: the shipped licence policy, so approving a licence retries
-    every closed source."""
+    every static source."""
     path = share_file(LICENSE_POLICY_FILE)
     with open(path, encoding='utf-8') as handle:
         return {'license_policy': json.load(handle)}
 
 
-def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
+def static_sweep(db: couchdb.Database, args: argparse.Namespace,
                  env_config: Dict[str, Any]) -> int:
-    """``--closed``: sweep (or with ``--status``, report) the closed
+    """``--static``: sweep (or with ``--status``, report) the static
     sources for ``db``.  Exit code 1 if any source failed."""
-    sources = PublicationRegistry.closed_sources()
-    state = ClosedSourceState(db, context=closed_context())
+    sources = PublicationRegistry.static_sources()
+    state = StaticSourceState(db, context=static_context())
     if args.status:
-        print_closed_status(state.rows(sources))
+        print_static_status(state.rows(sources))
         return 0
     dry_run = bool(env_config.get('dry_run', False))
 
@@ -581,14 +579,9 @@ def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
             limit=env_config.get('limit'),
         )
 
-    failed = run_closed(state, sources, run_one,
+    failed = run_static(state, sources, run_one,
                         verbosity=args.verbosity, dry_run=dry_run)
     return 1 if failed else 0
-
-
-# Skeleton: the static names for the closed-source sweep.
-run_static = run_closed
-static_context = closed_context
 
 
 def list_publications() -> None:
@@ -635,8 +628,8 @@ def main() -> int:
         list_publications()
         return 0
 
-    if args.status and not args.closed:
-        parser.error("--status applies to --closed only")
+    if args.status and not args.static:
+        parser.error("--status applies to --static only")
 
     # Validate --source is provided when needed
     if (args.rss or args.local) and not args.source:
@@ -688,8 +681,8 @@ def main() -> int:
             print(f"Using database: {args.database}")
 
         # Handle different ingestion modes
-        if args.closed:
-            return closed_sweep(db, args, env_config)
+        if args.static:
+            return static_sweep(db, args, env_config)
         if args.all:
             # Ingest from all predefined sources
             all_sources = PublicationRegistry.get_all()

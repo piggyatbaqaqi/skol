@@ -265,18 +265,15 @@ class TestRunIngestionFailures:
 
 class TestStaticParser:
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_static_flag(self) -> None:
         args = ingest.create_parser().parse_args(['--static'])
         assert args.static is True
         assert args.status is False
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_status_flag(self) -> None:
         args = ingest.create_parser().parse_args(['--static', '--status'])
         assert args.status is True
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_static_excludes_publication(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         with pytest.raises(SystemExit) as exc:
@@ -310,19 +307,16 @@ class TestStaticMain:
             code = ingest.main()
         return code, ran
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_clean_sweep_exits_zero(self) -> None:
         code, ran = self._main(['--static'], FakeDatabase('skol_dev'))
         assert code == 0
         assert ran == ['Lloyd', 'Schweinitz', 'Elenchus']
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_any_failure_exits_one(self) -> None:
         code, _ran = self._main(['--static'], FakeDatabase('skol_dev'),
                                 {'Schweinitz': ['boom']})
         assert code == 1
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_status_runs_nothing_and_lists_every_source(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         db = FakeDatabase('skol_dev')
@@ -340,7 +334,6 @@ class TestStaticMain:
             assert status in line
         assert 'boom' in out
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_a_licence_policy_change_reruns_done_sources(self) -> None:
         db = FakeDatabase('skol_dev')
         self._main(['--static'], db)

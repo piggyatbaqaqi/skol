@@ -45,7 +45,7 @@ class Ingestor(ABC):
     local_pdf_map: Dict[str, str]
     http_client: RateLimitedHttpClient
     # What a rerun should retry (a download error, missing metadata),
-    # as opposed to a policy skip.  bin/ingest --closed counts a source
+    # as opposed to a policy skip.  bin/ingest --static counts a source
     # done only when its run leaves this empty.
     failures: List[str]
 

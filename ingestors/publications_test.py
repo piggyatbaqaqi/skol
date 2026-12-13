@@ -15,8 +15,6 @@ import sys
 import unittest
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestors.publications import (  # type: ignore[import]  # noqa: E402
@@ -612,12 +610,10 @@ def test_static_sources_are_the_entries_marked_static() -> None:
     assert all(static[k] is PublicationRegistry.SOURCES[k] for k in static)
 
 
-@pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
 def test_expected_sources_are_static() -> None:
     assert EXPECTED_STATIC <= set(PublicationRegistry.static_sources())
 
 
-@pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
 def test_every_bhl_source_is_static() -> None:
     # A BHL title or dead author's corpus does not grow by publication;
     # a new BHL scan is found by the next sweep after an entry changes.
@@ -643,7 +639,6 @@ def test_no_static_source_has_its_own_cron_line() -> None:
 # -- Dynamic sources: everything not static, i.e. expected to grow; each
 # is scheduled by its own cron line (or not at all).
 
-@pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
 def test_dynamic_sources_are_the_rest() -> None:
     static = PublicationRegistry.static_sources()
     dynamic = PublicationRegistry.dynamic_sources()
@@ -654,13 +649,11 @@ def test_dynamic_sources_are_the_rest() -> None:
     assert set(static) | set(dynamic) == set(PublicationRegistry.SOURCES)
 
 
-@pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
 def test_no_source_keeps_the_old_closed_flag() -> None:
     for key, config in PublicationRegistry.SOURCES.items():
         assert 'closed' not in config, key
 
 
-@pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
 def test_every_publication_cron_line_names_a_dynamic_source() -> None:
     named = re.findall(r'--publication (\S+)', CRON.read_text())
     assert named

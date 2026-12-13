@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
 
-import pytest
-
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -111,7 +109,6 @@ class TestRecord:
 
 class TestPersistence:
 
-    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_saved_as_a_local_document(self) -> None:
         db = FakeDatabase('skol_dev')
         state = StaticSourceState(db)

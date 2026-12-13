@@ -53,12 +53,12 @@ SKIP_EXISTING=1
 # re-read all ~1,060 landing pages (~35-45 min) because the PDF URL is
 # only known after fetching each page.  SKIP_EXISTING is not consulted.
 0 14 * * 0 skol time /opt/skol/bin/ingest --publication persoonia-naturalis > ${LOGDIR}/ingest-persoonia-naturalis.log 2>&1
-# Closed sources ('closed': True in ingestors/publications.py: single
+# Static sources ('static': True in ingestors/publications.py: single
 # works, ceased journals) have no line of their own.  This sweep runs
-# each one this database has not finished (record: _local/closed-sources
+# each one this database has not finished (record: _local/static-sources
 # in skol_dev), retrying any that failed; most nights it runs nothing.
-# Exit 1 means a source failed; `ingest --closed --status` says which.
-30 2 * * * skol flock /var/lock/skol-closed.lock time /opt/skol/bin/ingest --closed > ${LOGDIR}/ingest-closed.log 2>&1
+# Exit 1 means a source failed; `ingest --static --status` says which.
+30 2 * * * skol flock /var/lock/skol-static.lock time /opt/skol/bin/ingest --static > ${LOGDIR}/ingest-static.log 2>&1
 # PMC ingestors — scheduled after 9 PM ET (off-peak) to comply with NCBI policy:
 # scripts making >100 requests must run outside Mon-Fri 5 AM – 9 PM ET.
 # flock prevents concurrent PMC API requests (also required by NCBI policy).

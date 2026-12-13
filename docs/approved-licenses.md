@@ -61,11 +61,11 @@ one does, SKOL complies with a takedown request for the *articles*
 themselves (the stored PDFs and their text), but not for the
 treatments extracted from them.
 
-## Closed sources follow the policy
+## Static sources follow the policy
 
-A closed source (`'closed': True`, swept by `bin/ingest --closed`) is
+A static source (`'static': True`, swept by `bin/ingest --static`) is
 done under the registry entry *and* the licence policy it ran under,
-so a change to `approved_licenses.json` makes every closed source
+so a change to `approved_licenses.json` makes every static source
 pending again: approving a licence retries the volumes it had
 rejected.
 
