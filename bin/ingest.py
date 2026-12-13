@@ -716,7 +716,7 @@ def main() -> int:
             # Warn on blocked sources unless we are asked not to.
             if config.get('blocked', False):
                 if not args.blocked:
-                    print(f"\nWarning blocked {key}.")
+                    print(f"\nWarning blocked {args.publication}.")
 
             if args.verbosity >= 2:
                 print(f"Using publication: {config['name']}")

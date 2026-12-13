@@ -337,8 +337,6 @@ class TestClosedMain:
 
 class TestBlockedPublication:
 
-    @pytest.mark.xfail(strict=True,
-                       reason="NameError: 'key' in the --publication branch")
     def test_blocked_publication_warns_by_name(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         argv = ['ingest.py', '--publication', 'mycology-taylor-francis']
