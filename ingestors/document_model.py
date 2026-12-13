@@ -121,6 +121,15 @@ class Assertion:
 
 
 @dataclasses.dataclass(frozen=True)
+class InlineSpan:
+    """Part of a block's text that the source marks up (E6-1b-1).
+
+    Skeleton only: the fields and checks come with the implementation
+    (docs/plans/jats-reader.md §3).
+    """
+
+
+@dataclasses.dataclass(frozen=True)
 class Block:
     """One block in reading order.  ``level`` is required for a
     heading (1 = top) and forbidden otherwise.  ``confidence`` is the
