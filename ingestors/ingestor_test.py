@@ -58,7 +58,7 @@ def _minimal() -> _Minimal:
 
 
 def test_a_new_ingestor_has_no_failures() -> None:
-    # bin/ingest --closed counts a source done only when its run ends
+    # bin/ingest --static counts a source done only when its run ends
     # with no failures, so every ingestor must have the list.
     assert _minimal().failures == []
 

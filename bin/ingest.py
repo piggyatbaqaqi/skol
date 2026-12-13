@@ -47,6 +47,7 @@ from skol_share import share_file
 try:
     from .bhl import BhlIngestor
     from .closed_sources import ClosedSourceState
+    from .static_sources import StaticSourceState  # noqa: F401
     from .licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from .crossref import CrossrefIngestor
     from .ingenta import IngentaIngestor
@@ -66,6 +67,7 @@ try:
 except ImportError:
     from ingestors.bhl import BhlIngestor
     from ingestors.closed_sources import ClosedSourceState
+    from ingestors.static_sources import StaticSourceState  # noqa: F401
     from ingestors.licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from ingestors.crossref import CrossrefIngestor
     from ingestors.ingenta import IngentaIngestor
@@ -582,6 +584,11 @@ def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
     failed = run_closed(state, sources, run_one,
                         verbosity=args.verbosity, dry_run=dry_run)
     return 1 if failed else 0
+
+
+# Skeleton: the static names for the closed-source sweep.
+run_static = run_closed
+static_context = closed_context
 
 
 def list_publications() -> None:

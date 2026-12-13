@@ -138,24 +138,24 @@ class TestMain:
         server.assert_not_called()
 
 
-# -- --closed: sweep the closed sources this database has not finished
-# (ingestors/closed_sources.py).
+# -- --static: sweep the static sources this database has not finished
+# (ingestors/static_sources.py).
 
 from datetime import datetime, timezone  # noqa: E402
 
-from ingestors.closed_sources import (  # noqa: E402
-    DONE, FAILED, PENDING, ClosedSourceState)
+from ingestors.static_sources import (  # noqa: E402
+    DONE, FAILED, PENDING, StaticSourceState)
 from ingestors.fake_couchdb import FakeDatabase  # noqa: E402
 
 WHEN = datetime(2026, 12, 12, 3, 30, tzinfo=timezone.utc)
-CLOSED: Dict[str, Dict[str, Any]] = {
+STATIC: Dict[str, Dict[str, Any]] = {
     'lloyd': {'name': 'Lloyd', 'source': 'bhl',
-              'ingestor_class': 'BhlIngestor', 'closed': True},
+              'ingestor_class': 'BhlIngestor', 'static': True},
     'schweinitz': {'name': 'Schweinitz', 'source': 'bhl',
-                   'ingestor_class': 'BhlIngestor', 'closed': True},
+                   'ingestor_class': 'BhlIngestor', 'static': True},
     'elenchus': {'name': 'Elenchus', 'source': 'internet-archive',
                  'ingestor_class': 'InternetArchiveIngestor',
-                 'closed': True},
+                 'static': True},
 }
 
 
@@ -175,11 +175,11 @@ class Runner:
 
 
 def sweep(db: FakeDatabase, runner: Runner, **kw: Any) -> int:
-    return int(ingest.run_closed(ClosedSourceState(db), CLOSED, runner,
+    return int(ingest.run_static(StaticSourceState(db), STATIC, runner,
                                  verbosity=0, now=lambda: WHEN, **kw))
 
 
-class TestRunClosed:
+class TestRunStatic:
 
     def test_runs_every_pending_source_in_order(self) -> None:
         runner = Runner()
@@ -189,7 +189,7 @@ class TestRunClosed:
     def test_clean_runs_are_done_and_saved(self) -> None:
         db = FakeDatabase('skol_dev')
         sweep(db, Runner())
-        assert ClosedSourceState(db).pending(CLOSED) == []
+        assert StaticSourceState(db).pending(STATIC) == []
 
     def test_done_sources_are_not_run_again(self) -> None:
         db = FakeDatabase('skol_dev')
@@ -203,9 +203,9 @@ class TestRunClosed:
         runner = Runner({'lloyd': ['BHL item 59615: download failed']})
         assert sweep(db, runner) == 1
         assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
-        state = ClosedSourceState(db)
-        assert state.status_of('lloyd', CLOSED['lloyd']) == FAILED
-        assert state.status_of('schweinitz', CLOSED['schweinitz']) == DONE
+        state = StaticSourceState(db)
+        assert state.status_of('lloyd', STATIC['lloyd']) == FAILED
+        assert state.status_of('schweinitz', STATIC['schweinitz']) == DONE
 
     def test_a_failed_source_is_retried_next_time(self) -> None:
         db = FakeDatabase('skol_dev')
@@ -219,7 +219,7 @@ class TestRunClosed:
         runner = Runner({'schweinitz': RuntimeError('robots.txt 500')})
         assert sweep(db, runner) == 1
         assert runner.ran == ['lloyd', 'schweinitz', 'elenchus']
-        row = {r['key']: r for r in ClosedSourceState(db).rows(CLOSED)}
+        row = {r['key']: r for r in StaticSourceState(db).rows(STATIC)}
         assert row['schweinitz']['status'] == FAILED
         assert 'RuntimeError' in row['schweinitz']['failures'][0]
 
@@ -229,9 +229,9 @@ class TestRunClosed:
         runner = Runner({'schweinitz': KeyboardInterrupt()})
         with pytest.raises(KeyboardInterrupt):
             sweep(db, runner)
-        state = ClosedSourceState(db)
-        assert state.status_of('lloyd', CLOSED['lloyd']) == DONE
-        assert state.status_of('schweinitz', CLOSED['schweinitz']) \
+        state = StaticSourceState(db)
+        assert state.status_of('lloyd', STATIC['lloyd']) == DONE
+        assert state.status_of('schweinitz', STATIC['schweinitz']) \
             == PENDING
 
     def test_dry_run_runs_but_records_nothing(self) -> None:
@@ -263,27 +263,30 @@ class TestRunIngestionFailures:
         assert failures == ['BHL item 1: download failed (HTTP 503)']
 
 
-class TestClosedParser:
+class TestStaticParser:
 
-    def test_closed_flag(self) -> None:
-        args = ingest.create_parser().parse_args(['--closed'])
-        assert args.closed is True
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
+    def test_static_flag(self) -> None:
+        args = ingest.create_parser().parse_args(['--static'])
+        assert args.static is True
         assert args.status is False
 
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_status_flag(self) -> None:
-        args = ingest.create_parser().parse_args(['--closed', '--status'])
+        args = ingest.create_parser().parse_args(['--static', '--status'])
         assert args.status is True
 
-    def test_closed_excludes_publication(
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
+    def test_static_excludes_publication(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         with pytest.raises(SystemExit) as exc:
             ingest.create_parser().parse_args(
-                ['--closed', '--publication', 'mycokeys'])
+                ['--static', '--publication', 'mycokeys'])
         assert exc.value.code == 2
         assert 'not allowed with argument' in capsys.readouterr().err
 
 
-class TestClosedMain:
+class TestStaticMain:
 
     def _main(self, argv: List[str], db: FakeDatabase,
               failures: Optional[Dict[str, List[str]]] = None) -> Any:
@@ -301,30 +304,33 @@ class TestClosedMain:
                                         '--database', 'skol_dev']), \
                 patch.object(ingest.couchdb, 'Server',
                              return_value=server), \
-                patch.object(ingest.PublicationRegistry, 'closed_sources',
-                             return_value=CLOSED, create=True), \
+                patch.object(ingest.PublicationRegistry, 'static_sources',
+                             return_value=STATIC, create=True), \
                 patch.object(ingest, 'run_ingestion', side_effect=fake_run):
             code = ingest.main()
         return code, ran
 
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_clean_sweep_exits_zero(self) -> None:
-        code, ran = self._main(['--closed'], FakeDatabase('skol_dev'))
+        code, ran = self._main(['--static'], FakeDatabase('skol_dev'))
         assert code == 0
         assert ran == ['Lloyd', 'Schweinitz', 'Elenchus']
 
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_any_failure_exits_one(self) -> None:
-        code, _ran = self._main(['--closed'], FakeDatabase('skol_dev'),
+        code, _ran = self._main(['--static'], FakeDatabase('skol_dev'),
                                 {'Schweinitz': ['boom']})
         assert code == 1
 
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_status_runs_nothing_and_lists_every_source(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         db = FakeDatabase('skol_dev')
-        state = ClosedSourceState(db, context=ingest.closed_context())
-        state.record('lloyd', CLOSED['lloyd'], [], WHEN)
-        state.record('schweinitz', CLOSED['schweinitz'], ['boom'], WHEN)
+        state = StaticSourceState(db, context=ingest.static_context())
+        state.record('lloyd', STATIC['lloyd'], [], WHEN)
+        state.record('schweinitz', STATIC['schweinitz'], ['boom'], WHEN)
         state.save()
-        code, ran = self._main(['--closed', '--status'], db)
+        code, ran = self._main(['--static', '--status'], db)
         assert code == 0
         assert ran == []
         out = capsys.readouterr().out
@@ -334,24 +340,25 @@ class TestClosedMain:
             assert status in line
         assert 'boom' in out
 
+    @pytest.mark.xfail(strict=True, reason='rename closed -> static not implemented')
     def test_a_licence_policy_change_reruns_done_sources(self) -> None:
         db = FakeDatabase('skol_dev')
-        self._main(['--closed'], db)
-        _code, ran = self._main(['--closed'], db)
+        self._main(['--static'], db)
+        _code, ran = self._main(['--static'], db)
         assert ran == []
-        with patch.object(ingest, 'closed_context',
+        with patch.object(ingest, 'static_context',
                           return_value={'license_policy': {'v': 'next'}}):
-            _code, ran = self._main(['--closed'], db)
+            _code, ran = self._main(['--static'], db)
         assert ran == ['Lloyd', 'Schweinitz', 'Elenchus']
 
 
-class TestClosedContext:
+class TestStaticContext:
 
     def test_is_the_shipped_licence_policy(self) -> None:
         import json
         from skol_share import share_file
         shipped = json.loads(share_file('approved_licenses.json').read_text())
-        assert ingest.closed_context() == {'license_policy': shipped}
+        assert ingest.static_context() == {'license_policy': shipped}
 
 
 class TestBlockedPublication:

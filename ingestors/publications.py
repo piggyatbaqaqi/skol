@@ -1358,6 +1358,16 @@ class PublicationRegistry:
         return result
 
     @classmethod
+    def static_sources(cls) -> Dict[str, Dict[str, Any]]:
+        """Skeleton."""
+        return {}
+
+    @classmethod
+    def dynamic_sources(cls) -> Dict[str, Dict[str, Any]]:
+        """Skeleton."""
+        return {}
+
+    @classmethod
     def closed_sources(cls) -> Dict[str, Dict[str, Any]]:
         """The sources marked ``'closed': True`` (not expected to grow),
         in registry order; swept by ``bin/ingest --closed``."""
