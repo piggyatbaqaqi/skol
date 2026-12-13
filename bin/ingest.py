@@ -20,6 +20,7 @@ Examples:
 """
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -40,11 +41,13 @@ if __name__ == '__main__' and __package__ is None:
 
 from env_config import get_env_config
 import couchdb
+from skol_share import share_file
 
 # Support both direct execution and module execution
 try:
     from .bhl import BhlIngestor
     from .closed_sources import ClosedSourceState
+    from .licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from .crossref import CrossrefIngestor
     from .ingenta import IngentaIngestor
     from .internet_archive import InternetArchiveIngestor
@@ -63,6 +66,7 @@ try:
 except ImportError:
     from ingestors.bhl import BhlIngestor
     from ingestors.closed_sources import ClosedSourceState
+    from ingestors.licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from ingestors.crossref import CrossrefIngestor
     from ingestors.ingenta import IngentaIngestor
     from ingestors.internet_archive import InternetArchiveIngestor
@@ -541,8 +545,11 @@ def print_closed_status(rows: List[Dict[str, Any]]) -> None:
 
 def closed_context() -> Dict[str, Any]:
     """What a closed source's "done" depends on besides its registry
-    entry (skeleton)."""
-    return {}
+    entry: the shipped licence policy, so approving a licence retries
+    every closed source."""
+    path = share_file(LICENSE_POLICY_FILE)
+    with open(path, encoding='utf-8') as handle:
+        return {'license_policy': json.load(handle)}
 
 
 def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
@@ -550,7 +557,7 @@ def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
     """``--closed``: sweep (or with ``--status``, report) the closed
     sources for ``db``.  Exit code 1 if any source failed."""
     sources = PublicationRegistry.closed_sources()
-    state = ClosedSourceState(db)
+    state = ClosedSourceState(db, context=closed_context())
     if args.status:
         print_closed_status(state.rows(sources))
         return 0

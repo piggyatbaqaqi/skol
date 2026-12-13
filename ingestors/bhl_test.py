@@ -483,7 +483,6 @@ class TestLicenseAssertion:
         item = dict(ITEM, CopyrightStatus=status, Year='2008')
         assert self._ing().item_license(item)[2] is True
 
-    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
     def test_no_known_copyright_is_not_overridden(self) -> None:
         nkc = ('No known copyright restrictions as determined by '
                'scanning institution.')
@@ -493,7 +492,6 @@ class TestLicenseAssertion:
         item = dict(ITEM, CopyrightStatus=nkc, Year='1924')
         assert ing.item_license(item) == ('no-known-copyright', nkc, True)
 
-    @pytest.mark.xfail(strict=True, reason="'Not in copyright' approved (operator, 2026-12-12)")
     def test_not_in_copyright_volume_is_public_domain(self) -> None:
         nic = ('Not in copyright. The BHL knows of no copyright '
                'restrictions on this item.')

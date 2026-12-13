@@ -293,19 +293,16 @@ class TestNoKnownCopyright:
 
     @pytest.mark.parametrize('raw', [NKC_FULL,
                                      'No known copyright restrictions'])
-    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
     def test_approved(self, policy: LicensePolicy, raw: str) -> None:
         assert policy.classify(raw) == 'no-known-copyright'
         assert policy.is_approved('no-known-copyright')
 
     @pytest.mark.parametrize('year', [1900, 1931, 2000])
-    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
     def test_keeps_its_own_id_at_any_date(self, policy: LicensePolicy,
                                           year: int) -> None:
         assert policy.evaluate([NKC_FULL], year=year, current_year=2026) \
             == ('no-known-copyright', NKC_FULL, True)
 
-    @pytest.mark.xfail(strict=True, reason='no-known-copyright approved (operator, 2026-12-12)')
     def test_date_rule_no_longer_lists_it(self) -> None:
         overrides = json.loads(SHIPPED.read_text())[
             'public_domain_by_date']['overrides']
@@ -331,14 +328,12 @@ class TestNotInCopyright:
         'Not in copyright.  The BHL knows of no copyright\nrestrictions '
         'on this item.',
     ])
-    @pytest.mark.xfail(strict=True, reason="'Not in copyright' approved (operator, 2026-12-12)")
     def test_is_public_domain(self, policy: LicensePolicy,
                               raw: str) -> None:
         assert policy.classify(raw) == 'public-domain'
         assert policy.is_approved(policy.classify(raw))
 
     @pytest.mark.parametrize('year', [None, 1900, 1931, 2008])
-    @pytest.mark.xfail(strict=True, reason="'Not in copyright' approved (operator, 2026-12-12)")
     def test_public_domain_at_any_date(self, policy: LicensePolicy,
                                        year: Any) -> None:
         assert policy.evaluate([NIC_FULL], year=year, current_year=2026) \
@@ -359,9 +354,7 @@ class TestNotInCopyright:
 class TestIsUnestablished:
     @pytest.mark.parametrize('license_id,expected', [
         ('unspecified', True),
-        pytest.param('no-known-copyright', False, marks=pytest.mark.xfail(
-            strict=True,
-            reason='no-known-copyright approved (operator, 2026-12-12)')),
+        ('no-known-copyright', False),
         (None, True),
         ('public-domain', False),
         ('public-domain-by-date', False),

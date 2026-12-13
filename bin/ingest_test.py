@@ -334,7 +334,6 @@ class TestClosedMain:
             assert status in line
         assert 'boom' in out
 
-    @pytest.mark.xfail(strict=True, reason='closed_context not implemented')
     def test_a_licence_policy_change_reruns_done_sources(self) -> None:
         db = FakeDatabase('skol_dev')
         self._main(['--closed'], db)
@@ -348,7 +347,6 @@ class TestClosedMain:
 
 class TestClosedContext:
 
-    @pytest.mark.xfail(strict=True, reason='closed_context not implemented')
     def test_is_the_shipped_licence_policy(self) -> None:
         import json
         from skol_share import share_file

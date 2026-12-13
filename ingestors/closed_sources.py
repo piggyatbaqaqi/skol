@@ -13,8 +13,10 @@ pulled from another machine sweeps once and finds everything stored,
 rather than trusting the other machine's record.
 
 A source is done when a run of it finished with no failures (see
-``Ingestor.failures``) under the registry entry it has now: each record
-keeps a hash of the entry, so editing a source makes it pending again.
+``Ingestor.failures``) under the registry entry it has now and the same
+*context*: whatever else decides what a run stores, such as the licence
+policy.  Each record keeps a hash of both, so editing a source, or the
+policy, makes it pending again.
 """
 from __future__ import annotations
 
@@ -50,6 +52,13 @@ class ClosedSourceState:
             doc if doc is not None else {'_id': STATE_DOC_ID})
         self.doc.setdefault('sources', {})
 
+    def _hash(self, config: Dict[str, Any]) -> str:
+        """The entry's hash, with the context when there is one (no
+        context hashes the entry alone)."""
+        if self.context is None:
+            return entry_hash(config)
+        return entry_hash({'entry': config, 'context': self.context})
+
     @property
     def _records(self) -> Dict[str, Dict[str, Any]]:
         records: Dict[str, Dict[str, Any]] = self.doc['sources']
@@ -61,7 +70,7 @@ class ClosedSourceState:
         record = self._records.get(key)
         if record is None:
             return PENDING
-        if record.get('hash') != entry_hash(config):
+        if record.get('hash') != self._hash(config):
             return CHANGED
         return FAILED if record.get('status') == FAILED else DONE
 
@@ -74,7 +83,7 @@ class ClosedSourceState:
                failures: List[str], when: datetime) -> None:
         """Record a finished run: DONE with no failures, else FAILED."""
         self._records[key] = {
-            'hash': entry_hash(config),
+            'hash': self._hash(config),
             'status': FAILED if failures else DONE,
             'when': when.isoformat(),
             'failures': list(failures),

@@ -19,10 +19,11 @@ from skol_share import share_file
 POLICY_FILE = 'approved_licenses.json'
 
 # Verdicts whose rights statement establishes nothing (blank, "Not
-# specified", "No known copyright restrictions"); None, an unrecognised
-# statement, is one too.  Only these may be overridden by the date rule
-# or by an operator's licence assertion.
-UNESTABLISHED = frozenset({'unspecified', 'no-known-copyright'})
+# specified", "Other"); None, an unrecognised statement, is one too.
+# Only these may be overridden by the date rule or by an operator's
+# licence assertion.  "No known copyright restrictions" is not one: it
+# states the scanning institution's due diligence (operator, 2026-12-12).
+UNESTABLISHED = frozenset({'unspecified'})
 
 # creativecommons.org/licenses/<family>/<version>
 _CC_URL = re.compile(r'^creativecommons\.org/licenses/([a-z-]+)/(\d+(?:\.\d+)?)$')
@@ -150,7 +151,7 @@ class LicensePolicy:
         CopyrightStatus): the first non-blank one decides.
 
         If that verdict is one the policy's ``public_domain_by_date``
-        overrides (unspecified, no-known-copyright, unrecognised) and
+        overrides (unspecified, unrecognised) and
         ``year`` is before ``current_year`` (default: this year) minus
         its ``years``, the work is public domain by date instead.
 

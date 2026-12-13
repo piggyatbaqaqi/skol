@@ -12,22 +12,24 @@ SKOL is a non-commercial, permanently free-access GPL-3.0 project
 
 | Licence | Approved | Why |
 |---|---|---|
-| Public domain (BHL `NOT_IN_COPYRIGHT`, Public Domain Mark) | yes | no restriction |
+| Public domain (BHL `NOT_IN_COPYRIGHT`, BHL "Not in copyright. The BHL knows of no copyright restrictions on this item.", Public Domain Mark) | yes | no restriction ("Not in copyright": operator, 2026-12-12) |
 | CC0 | yes | no restriction |
 | CC BY, CC BY-SA (any version) | yes | open |
 | CC BY-NC, CC BY-NC-SA (any version) | yes | SKOL is non-commercial |
 | CC BY-ND, CC BY-NC-ND (any version) | **no** | SKOL derives text (extraction, JSON) |
 | CDLA-Permissive-2.0 | yes | permissive data licence (operator, 2026-11-27) |
 | Elsevier open-access user licence | **no** | "may not redistribute, display or adapt" — stricter than ND (operator, 2026-12-12) |
-| "No known copyright restrictions" | **no** | not positive evidence; BHL itself says "proceed with caution" |
+| "No known copyright restrictions (as determined by scanning institution)" | yes | a positive statement of the scanning institution's due diligence; see *Takedown* (operator, 2026-12-12; rejected until then) |
 | Blank, "Not specified", "Other" | **no** | not positive evidence, although BHL counts them as public domain |
 | Anything unrecognised | **no** | recorded on the document so it can be added |
 
 **Public domain by date** (operator, 2026-11-23): a work *published*
 before the current year minus 95 (the US term for published works) is
 approved as `public-domain-by-date` when its stated rights are blank,
-"Not specified"/"Other", "No known copyright restrictions", or not
-recognised.  A positive licence (e.g. CC BY-ND) or an explicit
+"Not specified"/"Other", or not
+recognised.  ("No known copyright restrictions" was on that list until
+it was approved, 2026-12-12; it now keeps its own id at any date.)  A
+positive licence (e.g. CC BY-ND) or an explicit
 in-copyright statement keeps its own verdict.  The year is a volume's
 latest year (BHL `EndYear`, else `Year`) or an article's own date.
 Author death dates are not looked up, so unpublished works get no
@@ -43,13 +45,29 @@ statement establishes nothing but whose status the operator has
 decided, e.g. a US government work (17 U.S.C. 105) that BHL marks "Not
 provided".  The `id` must be an approved licence; the assertion is
 applied only to unestablished verdicts (blank, "Not specified",
-"Other", "No known copyright restrictions", unrecognised), never over a
+"Other", unrecognised), never over a
 positive licence or an in-copyright statement, and each document it
 decides records it (`license_assertion`).  Current assertions:
 
 | Source | Licence | Basis |
 |---|---|---|
 | `phaeocollybia-norvell-bhl` | public-domain | US government work (BLM Salem District, 17 U.S.C. 105) |
+
+## Takedown (operator, 2026-12-12)
+
+SKOL is scientific and non-profit.  Approving "No known copyright
+restrictions" accepts the small risk that a rightsholder appears.  If
+one does, SKOL complies with a takedown request for the *articles*
+themselves (the stored PDFs and their text), but not for the
+treatments extracted from them.
+
+## Closed sources follow the policy
+
+A closed source (`'closed': True`, swept by `bin/ingest --closed`) is
+done under the registry entry *and* the licence policy it ran under,
+so a change to `approved_licenses.json` makes every closed source
+pending again: approving a licence retries the volumes it had
+rejected.
 
 ## Components (software and models)
 
