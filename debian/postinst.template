@@ -165,6 +165,16 @@ ${SKOL_VENV}/bin/pip install 'PyMuPDF>=2.2,<3'
 echo "Installing ingest dependencies..."
 ${SKOL_VENV}/bin/pip install beautifulsoup4 feedparser habanero internetarchive
 
+echo "Installing the CUDA build of onnxruntime..."
+# PyMuPDF 2.x requires the CPU onnxruntime, whose files overwrite
+# onnxruntime-gpu's (same package directory).  Reinstall the GPU wheel
+# of the same version over it, last; the CPU wheel's metadata still
+# satisfies PyMuPDF.  Then add the CUDA and cuDNN libraries it loads.
+ORT_VERSION=$(${SKOL_VENV}/bin/python -c "from importlib.metadata import version; print(version('onnxruntime'))")
+${SKOL_VENV}/bin/pip install --force-reinstall --no-deps --no-cache-dir "onnxruntime-gpu==${ORT_VERSION}"
+${SKOL_VENV}/bin/pip install --no-cache-dir "onnxruntime-gpu[cuda,cudnn]==${ORT_VERSION}"
+${SKOL_VENV}/bin/python -c "import onnxruntime as o; print('onnxruntime providers:', o.get_available_providers())"
+
 # Set ownership of venv to skol user
 chown -R skol:skol ${SKOL_VENV}
 

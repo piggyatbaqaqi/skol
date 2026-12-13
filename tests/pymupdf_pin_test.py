@@ -69,7 +69,6 @@ def _skol_venv_pip_lines() -> List[str]:
             if line.strip().startswith('${SKOL_VENV}/bin/pip install')]
 
 
-@pytest.mark.xfail(strict=True, reason='postinst leaves the CPU onnxruntime')
 def test_postinst_reinstalls_onnxruntime_gpu_last() -> None:
     """PyMuPDF 2.x pulls in the CPU onnxruntime, whose files overwrite
     onnxruntime-gpu's: the GPU wheel goes back on top, at the same
