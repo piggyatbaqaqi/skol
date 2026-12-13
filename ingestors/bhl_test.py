@@ -493,6 +493,15 @@ class TestLicenseAssertion:
         item = dict(ITEM, CopyrightStatus=nkc, Year='1924')
         assert ing.item_license(item) == ('no-known-copyright', nkc, True)
 
+    @pytest.mark.xfail(strict=True, reason="'Not in copyright' approved (operator, 2026-12-12)")
+    def test_not_in_copyright_volume_is_public_domain(self) -> None:
+        nic = ('Not in copyright. The BHL knows of no copyright '
+               'restrictions on this item.')
+        ing = _make(license_policy=LicensePolicy.from_file(
+            share_file('approved_licenses.json')))
+        item = dict(ITEM, CopyrightStatus=nic, Year='2008')
+        assert ing.item_license(item) == ('public-domain', nic, True)
+
     def test_positive_licence_is_not_overridden(self) -> None:
         item = dict(ITEM, Year='2008', LicenseUrl=(
             'https://creativecommons.org/licenses/by-nd/4.0/'))

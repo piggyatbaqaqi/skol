@@ -312,6 +312,50 @@ class TestNoKnownCopyright:
         assert 'no-known-copyright' not in overrides
 
 
+NIC_FULL = ('Not in copyright. The BHL knows of no copyright restrictions '
+            'on this item.')
+
+
+class TestNotInCopyright:
+    """BHL's "Not in copyright. The BHL knows of no copyright
+    restrictions on this item." is public domain (operator,
+    2026-12-12)."""
+
+    @pytest.fixture
+    def policy(self) -> LicensePolicy:
+        return LicensePolicy.from_file(SHIPPED)
+
+    @pytest.mark.parametrize('raw', [
+        NIC_FULL,
+        NIC_FULL.upper(),
+        'Not in copyright.  The BHL knows of no copyright\nrestrictions '
+        'on this item.',
+    ])
+    @pytest.mark.xfail(strict=True, reason="'Not in copyright' approved (operator, 2026-12-12)")
+    def test_is_public_domain(self, policy: LicensePolicy,
+                              raw: str) -> None:
+        assert policy.classify(raw) == 'public-domain'
+        assert policy.is_approved(policy.classify(raw))
+
+    @pytest.mark.parametrize('year', [None, 1900, 1931, 2008])
+    @pytest.mark.xfail(strict=True, reason="'Not in copyright' approved (operator, 2026-12-12)")
+    def test_public_domain_at_any_date(self, policy: LicensePolicy,
+                                       year: Any) -> None:
+        assert policy.evaluate([NIC_FULL], year=year, current_year=2026) \
+            == ('public-domain', NIC_FULL, True)
+
+    @pytest.mark.parametrize('raw', [
+        'In copyright. Digitized with the permission of the rights holder.',
+        'In copyright.',
+        'Not in copyright. The BHL knows of no copyright restrictions '
+        'on this item, except the cover.',
+    ])
+    def test_other_wordings_are_not_public_domain(
+            self, policy: LicensePolicy, raw: str) -> None:
+        assert policy.classify(raw) != 'public-domain'
+        assert not policy.is_approved(policy.classify(raw))
+
+
 class TestIsUnestablished:
     @pytest.mark.parametrize('license_id,expected', [
         ('unspecified', True),
