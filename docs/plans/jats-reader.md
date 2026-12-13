@@ -198,6 +198,16 @@ Block.spans: Tuple[InlineSpan, ...] = ()
   JATS document with no PDF gets no record.  With decision 5, a JATS
   document's record is keyed on its XML whether or not it has a PDF.
 * **Routing** per decision 6.
+* **A JATS document may have no PDF,** but `ReadContext.source_pdf` is
+  required.  The reader ignores it; the store part decides what to pass.
+
+### Later: record the formatted form of each XML (operator, 2026-12-12)
+
+Whenever an ingestor downloads XML, it should also record the link to a
+formatted form of the same article, ideally the PDF, so that a JATS
+document can get its `article.pdf` (and `source_pdf`) and its page
+layout can be compared with the XML.  Most JATS sources publish one
+(PMC, Pensoft).  Not part of E6-1b; tracked on its own Trello card.
 
 ## 5. Testing
 
