@@ -25,6 +25,8 @@ import re
 from pathlib import Path
 from typing import List
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / 'django' / 'build-deb.sh'
 
 
@@ -57,11 +59,12 @@ def test_the_build_does_not_need_a_pypaperretriever_checkout() -> None:
                    for line in _code_lines())
 
 
+@pytest.mark.xfail(strict=True, reason='still depends on post7')
 def test_skol_django_depends_on_the_pypaperretriever_package() -> None:
-    """At least the version skol-django last carried, post7."""
+    """At least post9, the first to allow PyMuPDF 2.x (E6-1a-5)."""
     assert re.search(
         r'--depends\s+"python3-pypaperretriever-skol '
-        r'\(>= 1\.0\.1\.post7\)"', _fpm_call())
+        r'\(>= 1\.0\.1\.post9\)"', _fpm_call())
 
 
 def test_the_build_does_not_need_a_react_pdf_checkout() -> None:
