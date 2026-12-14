@@ -1,17 +1,19 @@
-"""Tests for ingestors/jats_reader.py (E6-1b, blocks and assertions).
+"""Tests for ingestors/jats_reader.py (E6-1b).
 
-The inputs are two small hand-written articles: a TaxPub one with both
-treatments in the TaxPub namespace, and a plain JATS one in a default
+The inputs are small hand-written articles: a TaxPub one with both
+treatments in the TaxPub namespace, a plain JATS one in a default
 namespace (as PMC's OAI-PMH serves it) whose treatment is the
-``sec sec-type="taxon-treatment"`` form.  Inline spans are a later
-part of E6-1b; here inline markup only has to vanish from the text.
+``sec sec-type="taxon-treatment"`` form, and one that gathers the
+inline markup found in the 23 local TaxPub documents.  Inline markup
+leaves the text and becomes spans (docs/plans/jats-reader.md §3).
 """
 from __future__ import annotations
 
+import html
 import re
 import sys
 from pathlib import Path
-from typing import Iterator, List, Optional, Set
+from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 import pytest
 from lxml import etree
@@ -30,6 +32,10 @@ from ingestors.jats_reader import JatsReader  # noqa: E402
 
 
 TP_NS = 'http://www.plazi.org/taxpub'
+
+# The reader doesn't make spans yet (E6-1b spans).
+SPANS_PENDING = pytest.mark.xfail(
+    strict=True, reason='E6-1b: the JATS reader makes no spans yet')
 
 TAXPUB = '''<?xml version="1.0" encoding="UTF-8"?>
 <article xmlns:tp="http://www.plazi.org/taxpub"
@@ -168,7 +174,7 @@ PLAIN = '''<?xml version="1.0" encoding="UTF-8"?>
       <title>Amanita alba sp. nov.</title>
       <sec sec-type="treatment-description">
         <title>Description</title>
-        <p>Pileus white.</p>
+        <p>Pileus <italic>white</italic>.</p>
       </sec>
     </sec>
     <sec>
@@ -182,8 +188,8 @@ PLAIN = '''<?xml version="1.0" encoding="UTF-8"?>
     </supplementary-material>
   </body>
   <back>
-    <ref-list><ref id="R1"><element-citation>Smith J (2001)
-      Fungi.</element-citation></ref></ref-list>
+    <ref-list><ref id="R1"><element-citation>Smith J
+      (<year>2001</year>) Fungi.</element-citation></ref></ref-list>
   </back>
 </article>
 '''
@@ -227,12 +233,13 @@ def _assertion(block: Block, layer: str) -> Optional[Assertion]:
 
 # --- the document as a whole ------------------------------------------
 
+@SPANS_PENDING
 def test_provenance_of_taxpub(taxpub: Document) -> None:
     p = taxpub.provenance
     assert taxpub.doc_id == 'doc-1'
     assert p.source_kind is SourceKind.JATS
     assert (p.engine, p.engine_version) == ('taxpub', '3.0')
-    assert (p.reader, p.reader_version) == ('jats', '1')
+    assert (p.reader, p.reader_version) == ('jats', '2')
     assert p.recorded_at == '2026-12-12T00:00:00Z'
     assert p.languages == ('en',)
 
@@ -549,6 +556,310 @@ def test_ordinals_count_both_forms(tmp_path: Path) -> None:
     assert _values(_block(doc, 'Notes'), 'treatment') == ['3']
 
 
-def test_no_spans_yet(taxpub: Document) -> None:
-    """Inline markup is dropped from the text; spans come later."""
-    assert all(b.spans == () for b in taxpub.blocks)
+# --- inline spans -----------------------------------------------------
+
+SPANS = """<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns:tp="http://www.plazi.org/taxpub"
+         xmlns:xlink="http://www.w3.org/1999/xlink"
+         dtd-version="3.0" xml:lang="en">
+  <front><article-meta><title-group>
+    <article-title>Spans</article-title>
+  </title-group></article-meta></front>
+  <body>
+    <p>Holotype <named-content content-type="dwc:institutional_code"
+      xlink:title="Mae Fah Luang University Culture Collection"
+      xlink:href="http://grbio.org/institution/mae-fah-luang-university-culture-collection"
+      >MFLUCC</named-content> 17-0001, at <named-content
+      content-type="dwc:verbatimCoordinates"><named-content
+      content-type="geo-json"
+      specific-use="{&quot;type&quot;:&quot;Point&quot;,&quot;coordinates&quot;:[97.633333,23.8]}"
+      id="NCID0E1">23&#xB0;48&apos;N, 97&#xB0;38&apos;E</named-content></named-content>;
+      kept in <named-content content-type="dwc:institutionCode"
+      >NY</named-content>, <named-content content-type="dwc:collectionCode"
+      >BPI</named-content> and the <named-content content-type="institution"
+      xlink:type="simple"
+      xlink:href="http://grbio.org/institution/american-type-culture-collection"
+      >American Type Culture Collection</named-content>.</p>
+    <p>ITS <ext-link ext-link-type="gen" xlink:type="simple"
+      xlink:href="http://www.ncbi.nlm.nih.gov/nuccore/MK000001"
+      >MK000001</ext-link>, see <ext-link ext-link-type="doi"
+      xlink:href="https://doi.org/10.3897/mycokeys.1.1"
+      >10.3897/mycokeys.1.1</ext-link> and <ext-link ext-link-type="uri"
+      xlink:href="https://www.mycobank.org">MycoBank</ext-link>;
+      <abbrev xlink:title="Maximum-Likelihood" id="ABBRID1">ML</abbrev>
+      at 25 &#xB0;C, 10<sup>5</sup> spores, H<sub>2</sub>O; voucher
+      <abbrev content-type="institution"
+      xlink:title="Herbarium of the College of Life Science, Capital Normal University"
+      >BJTC</abbrev> (<xref ref-type="bibr" rid="B1">Dai 2010</xref>).</p>
+    <p>Compare <italic><tp:taxon-name><object-id
+      content-type="arpha">9EE9</object-id><tp:taxon-name-part
+      taxon-name-part-type="genus" reg="Lophodermium">L.</tp:taxon-name-part>
+      <tp:taxon-name-part taxon-name-part-type="species"
+      reg="calceolatum">calceolatum</tp:taxon-name-part><object-id
+      content-type="mycobank" xlink:type="simple">861483</object-id
+      ></tp:taxon-name></italic> (<year>2020</year>) with
+      <foo-bar>plain</foo-bar> <italic> spaced </italic><bold> </bold>.</p>
+    <table-wrap id="T1">
+      <table><tbody><tr>
+        <td><italic>S. lunata</italic> &lt;5</td>
+        <td><named-content content-type="dwc:institutional_code"
+          >CBS</named-content> 144700</td>
+        <td><bold>&lt;5 &#xB5;m</bold></td>
+      </tr></tbody></table>
+    </table-wrap>
+  </body>
+  <back>
+    <ref-list><ref id="B1"><mixed-citation><person-group
+      person-group-type="author"><name name-style="western"
+      ><surname>Dai</surname><given-names>YC</given-names></name>, <name
+      ><surname>Cui</surname><given-names>BK</given-names></name
+      ></person-group> (<year>2010</year>) <article-title>Two
+      <italic>Sidera</italic></article-title>. <source>Mycologia</source>
+      <volume>1</volume>(<issue>2</issue>): <fpage>1</fpage>&#x2013;<lpage
+      >10</lpage>. <pub-id pub-id-type="doi">10.1/x</pub-id
+      ></mixed-citation></ref></ref-list>
+  </back>
+</article>
+"""
+
+_Span = Tuple[str, str, str, Dict[str, str]]
+
+
+@pytest.fixture
+def spans(tmp_path: Path) -> Document:
+    return _read(tmp_path, SPANS)
+
+
+def _spans(block: Block) -> List[_Span]:
+    """(label, the text it covers, origin, metadata), in the block's
+    order: by start, then longer first, then document order."""
+    return [(s.label, block.text[s.start:s.end], s.origin, dict(s.metadata))
+            for s in block.spans]
+
+
+def _starting(doc: Document, prefix: str) -> Block:
+    found = [b for b in doc.blocks if b.text.startswith(prefix)]
+    assert len(found) == 1, (prefix, [b.text for b in doc.blocks])
+    return found[0]
+
+
+GRBIO = 'http://grbio.org/institution/'
+
+
+@SPANS_PENDING
+def test_institution_codes_keep_the_publishers_statement(
+        spans: Document) -> None:
+    """The label follows the Darwin Core term; the content-type, link
+    and title are kept verbatim.  Coordinates and other named content
+    keep their content-type under the label ``named-content``, nested
+    ones each as their own span; ``id`` and ``xlink:type`` are not
+    kept."""
+    block = _starting(spans, 'Holotype')
+    assert block.text == (
+        "Holotype MFLUCC 17-0001, at 23°48'N, 97°38'E; kept in NY, BPI "
+        "and the American Type Culture Collection.")
+    assert _spans(block) == [
+        ('Institution-code', 'MFLUCC', 'jats', {
+            'content-type': 'dwc:institutional_code',
+            'title': 'Mae Fah Luang University Culture Collection',
+            'href': GRBIO + 'mae-fah-luang-university-culture-collection'}),
+        ('named-content', "23°48'N, 97°38'E", 'jats', {
+            'content-type': 'dwc:verbatimCoordinates'}),
+        ('named-content', "23°48'N, 97°38'E", 'jats', {
+            'content-type': 'geo-json',
+            'specific-use':
+                '{"type":"Point","coordinates":[97.633333,23.8]}'}),
+        ('Institution-code', 'NY', 'jats', {
+            'content-type': 'dwc:institutionCode'}),
+        ('Collection-code', 'BPI', 'jats', {
+            'content-type': 'dwc:collectionCode'}),
+        ('Institution', 'American Type Culture Collection', 'jats', {
+            'content-type': 'institution',
+            'href': GRBIO + 'american-type-culture-collection'}),
+    ]
+
+
+@SPANS_PENDING
+def test_links_references_abbreviations_and_scripts(
+        spans: Document) -> None:
+    """ext-link by type (GenBank, DOI, otherwise link), xref with its
+    target, abbrev with its expansion, superscript and subscript.  An
+    abbrev the publisher marks as an institution is an institution
+    code."""
+    block = _starting(spans, 'ITS')
+    assert block.text == (
+        'ITS MK000001, see 10.3897/mycokeys.1.1 and MycoBank; ML at 25 °C, '
+        '105 spores, H2O; voucher BJTC (Dai 2010).')
+    assert _spans(block) == [
+        ('GenBank', 'MK000001', 'jats', {
+            'ext-link-type': 'gen',
+            'href': 'http://www.ncbi.nlm.nih.gov/nuccore/MK000001'}),
+        ('DOI', '10.3897/mycokeys.1.1', 'jats', {
+            'ext-link-type': 'doi',
+            'href': 'https://doi.org/10.3897/mycokeys.1.1'}),
+        ('link', 'MycoBank', 'jats', {
+            'ext-link-type': 'uri', 'href': 'https://www.mycobank.org'}),
+        ('abbrev', 'ML', 'jats', {'title': 'Maximum-Likelihood'}),
+        ('superscript', '5', 'jats', {}),
+        ('subscript', '2', 'jats', {}),
+        ('Institution-code', 'BJTC', 'jats', {
+            'content-type': 'institution',
+            'title': 'Herbarium of the College of Life Science, '
+                     'Capital Normal University'}),
+        ('xref', 'Dai 2010', 'jats', {'ref-type': 'bibr', 'rid': 'B1'}),
+    ]
+
+
+@SPANS_PENDING
+def test_taxon_names_nest_and_keep_their_ids(spans: Document) -> None:
+    """A name inside italics, and its parts inside the name, are
+    separate spans; exact ties keep document order.  A part keeps its
+    rank and its ``reg`` (the unabbreviated form); the name keeps the
+    identifiers its ``object-id`` children give, which are not text.
+    Whitespace inside an element is not part of its span, an element
+    with no text has none, and markup the reader doesn't know (here
+    ``foo-bar``, and a citation part outside a citation) has none."""
+    block = _starting(spans, 'Compare')
+    assert block.text == 'Compare L. calceolatum (2020) with plain spaced .'
+    assert _spans(block) == [
+        ('italic', 'L. calceolatum', 'jats', {}),
+        ('TaxonName', 'L. calceolatum', 'taxpub', {
+            'object-id:arpha': '9EE9', 'object-id:mycobank': '861483'}),
+        ('TaxonName-part', 'L.', 'taxpub', {
+            'rank': 'genus', 'reg': 'Lophodermium'}),
+        ('TaxonName-part', 'calceolatum', 'taxpub', {
+            'rank': 'species', 'reg': 'calceolatum'}),
+        ('italic', 'spaced', 'jats', {}),
+    ]
+
+
+@SPANS_PENDING
+def test_table_spans_index_the_html(spans: Document) -> None:
+    """A table's text is HTML, so its spans cover the escaped cell
+    text: never a tag, and unescaped it is the element's text."""
+    block = next(b for b in spans.blocks if b.kind is BlockKind.TABLE)
+    assert block.text == (
+        '<table><tbody><tr><td>S. lunata &lt;5</td><td>CBS 144700</td>'
+        '<td>&lt;5 µm</td></tr></tbody></table>')
+    assert _spans(block) == [
+        ('italic', 'S. lunata', 'jats', {}),
+        ('Institution-code', 'CBS', 'jats', {
+            'content-type': 'dwc:institutional_code'}),
+        ('bold', '&lt;5 µm', 'jats', {}),
+    ]
+    assert [html.unescape(text) for _, text, _, _ in _spans(block)] == [
+        'S. lunata', 'CBS', '<5 µm']
+
+
+@SPANS_PENDING
+def test_citation_parts(spans: Document) -> None:
+    """Every part of a reference is a span labelled with its element
+    name, the space read between glued fields outside both.  A DOI
+    ``pub-id`` is a DOI."""
+    block = _starting(spans, 'Dai YC')
+    assert block.text == (
+        'Dai YC, Cui BK (2010) Two Sidera. Mycologia 1(2): 1–10. 10.1/x')
+    assert _spans(block) == [
+        ('person-group', 'Dai YC, Cui BK', 'jats', {
+            'person-group-type': 'author'}),
+        ('name', 'Dai YC', 'jats', {}),
+        ('surname', 'Dai', 'jats', {}),
+        ('given-names', 'YC', 'jats', {}),
+        ('name', 'Cui BK', 'jats', {}),
+        ('surname', 'Cui', 'jats', {}),
+        ('given-names', 'BK', 'jats', {}),
+        ('year', '2010', 'jats', {}),
+        ('article-title', 'Two Sidera', 'jats', {}),
+        ('italic', 'Sidera', 'jats', {}),
+        ('source', 'Mycologia', 'jats', {}),
+        ('volume', '1', 'jats', {}),
+        ('issue', '2', 'jats', {}),
+        ('fpage', '1', 'jats', {}),
+        ('lpage', '10', 'jats', {}),
+        ('DOI', '10.1/x', 'jats', {'pub-id-type': 'doi'}),
+    ]
+
+
+@SPANS_PENDING
+def test_nomenclature_heading_spans(taxpub: Document) -> None:
+    """The heading's name, authority, status and figure reference; a
+    name with no ``reg`` keeps only its rank."""
+    block = _block(taxpub, 'Sidera lunata Y.C. Dai, sp. nov. Fig. 1')
+    assert _spans(block) == [
+        ('TaxonName', 'Sidera lunata', 'taxpub', {
+            'object-id:arpha': 'urn:lsid:arpha:1234'}),
+        ('TaxonName-part', 'Sidera', 'taxpub', {'rank': 'genus'}),
+        ('TaxonName-part', 'lunata', 'taxpub', {'rank': 'species'}),
+        ('TaxonAuthority', 'Y.C. Dai', 'taxpub', {}),
+        ('TaxonStatus', 'sp. nov.', 'taxpub', {}),
+        ('xref', 'Fig. 1', 'jats', {'ref-type': 'fig', 'rid': 'F1'}),
+    ]
+
+
+@SPANS_PENDING
+def test_taxpub_spans_by_block(taxpub: Document) -> None:
+    """Spans land in the block that holds the element, at its offset
+    in that block's text (a caption's label and caption together; a
+    key row's cells together)."""
+    expected: Dict[str, List[_Span]] = {
+        'Two new Sidera species': [('italic', 'Sidera', 'jats', {})],
+        'Intro text.': [('italic', 'text', 'jats', {})],
+        'Sidera lunata Mycologia 1: 1': [
+            ('TaxonName', 'Sidera lunata', 'taxpub', {}),
+            ('comment', 'Mycologia 1: 1', 'jats', {})],
+        'Figure 1. Basidiomata of S. lunata.': [
+            ('italic', 'S. lunata', 'jats', {})],
+        'Similar to S. lunata.': [('italic', 'S. lunata', 'jats', {})],
+        '1 Hymenium grandinioid S. lunata': [
+            ('bold', 'S. lunata', 'jats', {}),
+            ('italic', 'S. lunata', 'jats', {})],
+        '– Hymenium poroid 2': [('bold', '2', 'jats', {})],
+        'Dai (2010) Title. Mycologia 1: 1–10.': [
+            ('person-group', 'Dai', 'jats', {}),
+            ('name', 'Dai', 'jats', {}),
+            ('surname', 'Dai', 'jats', {}),
+            ('source', 'Mycologia', 'jats', {})],
+    }
+    for text, found in expected.items():
+        assert _spans(_block(taxpub, text)) == found, text
+    table = next(b for b in taxpub.blocks if b.kind is BlockKind.TABLE)
+    assert _spans(table) == [('italic', 'S. lunata', 'jats', {})]
+    assert _block(taxpub, 'Figure 1. Basidiomata of S. lunata.').spans[
+        0].start == len('Figure 1. Basidiomata of ')
+    unmarked = set(expected) | {
+        'Sidera lunata Y.C. Dai, sp. nov. Fig. 1', table.text}
+    assert all(b.spans == () for b in taxpub.blocks
+               if b.text not in unmarked)
+
+
+@SPANS_PENDING
+def test_plain_jats_spans(plain: Document) -> None:
+    """A default namespace changes nothing."""
+    assert _spans(_block(plain, 'Pileus white.')) == [
+        ('italic', 'white', 'jats', {})]
+    assert _spans(_block(plain, 'Smith J (2001) Fungi.')) == [
+        ('year', '2001', 'jats', {})]
+
+
+TAXPUB_LABELS = {'TaxonName', 'TaxonName-part', 'TaxonAuthority',
+                 'TaxonStatus'}
+
+
+@pytest.mark.parametrize('xml', [TAXPUB, PLAIN, SPANS],
+                         ids=['taxpub', 'plain', 'spans'])
+def test_every_span_is_trimmed_text(tmp_path: Path, xml: str) -> None:
+    """No span is empty or starts or ends with whitespace, and the
+    origin is ``taxpub`` exactly for TaxPub's own elements."""
+    doc = _read(tmp_path, xml)
+    for block in doc.blocks:
+        for span in block.spans:
+            covered = block.text[span.start:span.end]
+            assert covered and covered == covered.strip(), (block, span)
+            assert (span.origin == 'taxpub') == (
+                span.label in TAXPUB_LABELS), span
+
+
+@SPANS_PENDING
+def test_spans_round_trip(spans: Document) -> None:
+    assert any(b.spans for b in spans.blocks)
+    assert Document.from_dict(spans.to_dict()) == spans
