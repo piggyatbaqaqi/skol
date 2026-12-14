@@ -144,17 +144,44 @@ Block.spans: Tuple[InlineSpan, ...] = ()
   * New labels where there is no existing one: `GenBank`, `xref`
     (metadata: `ref-type`, `rid`), `link`, `italic`, `bold`,
     `superscript`, `subscript`, and the remaining Darwin Core types.
-* **Institution codes keep the publisher's statement.**
-  `dwc:institutional_code` becomes `Institution-code`, not
-  `Fungarium-code`.  Culture collections have their own namespace,
-  managed by the WFCC, and the distinction between a culture collection
-  and a fungarium must not be lost.  TaxPub's markup doesn't make that
-  distinction (it marks both `CBS` and herbarium codes this way), so
-  deciding which a code is belongs to a later layer.  That layer can
-  check the herbarium registry skol already loads (`skol:fungaria`,
-  used by `ingestors/particle_detector.py`'s `Fungarium-code`) and a
-  WFCC culture-collection registry, which skol doesn't have yet.
-  Today only CBS has a culture-collection label (`CBS-number`).
+* **Institution codes keep the publisher's statement, all of it**
+  (revised 2026-12-14).  The reader records; it never resolves.
+  * The span text is the code exactly as printed.
+  * The label follows the Darwin Core term the publisher used, so
+    institution and collection codes stay apart:
+    `dwc:institutional_code` and `dwc:institutionCode` →
+    `Institution-code`; `dwc:collectionCode` → `Collection-code`;
+    `content-type="institution"` (a full name, not a code) →
+    `Institution`.  Never `Fungarium-code`.
+  * Metadata keeps the verbatim `content-type`, and the `xlink:href`
+    and `xlink:title` when present.
+  * In the 23 local documents: 285 `dwc:institutional_code`, 26
+    `institution`, no `institutionCode` or `collectionCode` (but
+    other publishers and older TaxPub use them).  146 of the codes
+    sit in table cells and 28 inside `bold`.
+  * **The link is the publisher's guess, not an identity.**  Every
+    `xlink:href` points at a legacy grbio.org slug
+    (`http://grbio.org/institution/mae-fah-luang-university-culture-collection`),
+    not a UUID, so it maps to GRSciColl only by lookup.  Pensoft's
+    tagger assigns it by matching the code, and gets some wrong:
+    `EFCC` is linked to "Epping Forest Conservation Center", `OSC`
+    (a herbarium) to "Culture Collection of Oregon State University".
+* **Resolution is a later layer** that reads these spans.  Culture
+  collections have their own namespace, managed by the WFCC, and the
+  distinction between a culture collection and a fungarium must not
+  be lost.  TaxPub's markup doesn't make that distinction (it marks
+  both `CBS` and herbarium codes the same way).  The layer:
+  * looks the code up in GRSciColl, in both institutions and
+    collections (Index Herbariorum entries appear under both);
+  * uses the publisher's link and title as one piece of evidence;
+  * picks among colliding codes (`M`, `UC`) by context, such as the
+    specimen's country and the discipline (mycology, botany,
+    microbiology), rather than guessing globally;
+  * keeps the verbatim code and records what it resolved to, and how,
+    as its own assertion.
+  Today skol has the herbarium registry `skol:fungaria` (used by
+  `ingestors/particle_detector.py`'s `Fungarium-code`) and only one
+  culture-collection label (`CBS-number`).
 * **A source for both registries (operator, 2026-12-12):** GBIF's
   GRSciColl has a JSON REST API that covers WDCM culture-collection
   numbers, and a CSV download (https://scientific-collections.gbif.org/faq).
@@ -187,7 +214,9 @@ Block.spans: Tuple[InlineSpan, ...] = ()
    blocks, not a subset.
 3. **Citation parts inside references** (authors, year, source,
    volume, pages, …) are spans from the start.
-4. Institution codes: `Institution-code`, as above.
+4. Institution codes: `Institution-code`, `Collection-code` and
+   `Institution` with the publisher's link in metadata, as above
+   (revised 2026-12-14); resolution is a later layer.
 
 ## 4. Store integration
 
