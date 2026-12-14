@@ -33,10 +33,6 @@ from ingestors.jats_reader import JatsReader  # noqa: E402
 
 TP_NS = 'http://www.plazi.org/taxpub'
 
-# The reader doesn't make spans yet (E6-1b spans).
-SPANS_PENDING = pytest.mark.xfail(
-    strict=True, reason='E6-1b: the JATS reader makes no spans yet')
-
 TAXPUB = '''<?xml version="1.0" encoding="UTF-8"?>
 <article xmlns:tp="http://www.plazi.org/taxpub"
          xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -233,7 +229,6 @@ def _assertion(block: Block, layer: str) -> Optional[Assertion]:
 
 # --- the document as a whole ------------------------------------------
 
-@SPANS_PENDING
 def test_provenance_of_taxpub(taxpub: Document) -> None:
     p = taxpub.provenance
     assert taxpub.doc_id == 'doc-1'
@@ -646,7 +641,6 @@ def _starting(doc: Document, prefix: str) -> Block:
 GRBIO = 'http://grbio.org/institution/'
 
 
-@SPANS_PENDING
 def test_institution_codes_keep_the_publishers_statement(
         spans: Document) -> None:
     """The label follows the Darwin Core term; the content-type, link
@@ -679,7 +673,6 @@ def test_institution_codes_keep_the_publishers_statement(
     ]
 
 
-@SPANS_PENDING
 def test_links_references_abbreviations_and_scripts(
         spans: Document) -> None:
     """ext-link by type (GenBank, DOI, otherwise link), xref with its
@@ -710,7 +703,6 @@ def test_links_references_abbreviations_and_scripts(
     ]
 
 
-@SPANS_PENDING
 def test_taxon_names_nest_and_keep_their_ids(spans: Document) -> None:
     """A name inside italics, and its parts inside the name, are
     separate spans; exact ties keep document order.  A part keeps its
@@ -733,7 +725,6 @@ def test_taxon_names_nest_and_keep_their_ids(spans: Document) -> None:
     ]
 
 
-@SPANS_PENDING
 def test_table_spans_index_the_html(spans: Document) -> None:
     """A table's text is HTML, so its spans cover the escaped cell
     text: never a tag, and unescaped it is the element's text."""
@@ -751,7 +742,6 @@ def test_table_spans_index_the_html(spans: Document) -> None:
         'S. lunata', 'CBS', '<5 µm']
 
 
-@SPANS_PENDING
 def test_citation_parts(spans: Document) -> None:
     """Every part of a reference is a span labelled with its element
     name, the space read between glued fields outside both.  A DOI
@@ -780,7 +770,6 @@ def test_citation_parts(spans: Document) -> None:
     ]
 
 
-@SPANS_PENDING
 def test_nomenclature_heading_spans(taxpub: Document) -> None:
     """The heading's name, authority, status and figure reference; a
     name with no ``reg`` keeps only its rank."""
@@ -796,7 +785,6 @@ def test_nomenclature_heading_spans(taxpub: Document) -> None:
     ]
 
 
-@SPANS_PENDING
 def test_taxpub_spans_by_block(taxpub: Document) -> None:
     """Spans land in the block that holds the element, at its offset
     in that block's text (a caption's label and caption together; a
@@ -809,6 +797,8 @@ def test_taxpub_spans_by_block(taxpub: Document) -> None:
             ('comment', 'Mycologia 1: 1', 'jats', {})],
         'Figure 1. Basidiomata of S. lunata.': [
             ('italic', 'S. lunata', 'jats', {})],
+        'Sidera vesiculosa': [
+            ('TaxonName', 'Sidera vesiculosa', 'taxpub', {})],
         'Similar to S. lunata.': [('italic', 'S. lunata', 'jats', {})],
         '1 Hymenium grandinioid S. lunata': [
             ('bold', 'S. lunata', 'jats', {}),
@@ -832,7 +822,6 @@ def test_taxpub_spans_by_block(taxpub: Document) -> None:
                if b.text not in unmarked)
 
 
-@SPANS_PENDING
 def test_plain_jats_spans(plain: Document) -> None:
     """A default namespace changes nothing."""
     assert _spans(_block(plain, 'Pileus white.')) == [
@@ -859,7 +848,6 @@ def test_every_span_is_trimmed_text(tmp_path: Path, xml: str) -> None:
                 span.label in TAXPUB_LABELS), span
 
 
-@SPANS_PENDING
 def test_spans_round_trip(spans: Document) -> None:
     assert any(b.spans for b in spans.blocks)
     assert Document.from_dict(spans.to_dict()) == spans
