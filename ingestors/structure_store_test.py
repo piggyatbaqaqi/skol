@@ -21,6 +21,7 @@ from ingestors.document_model import (  # noqa: E402
 from ingestors.fake_couchdb import FakeDatabase  # noqa: E402
 from ingestors.pdf_kind import PdfKind  # noqa: E402
 from ingestors.structure_store import (  # noqa: E402
+
     DOCUMENT_ATTACHMENT,
     DOCUMENTS_DB,
     Action,
@@ -29,10 +30,16 @@ from ingestors.structure_store import (  # noqa: E402
     load_document,
     load_raw,
     plan,
+    plan_jats,
     raw_attachment,
     route_for,
     save_outcome,
 )
+
+# Strict: E6-1b store integration (docs/plans/jats-reader.md §4)
+# is not implemented yet; remove once it is.
+_XFAIL_STORE_INTEGRATION = pytest.mark.xfail(
+    strict=True, reason='E6-1b store integration not yet implemented')
 
 
 WHEN = '2026-12-11T00:00:00+00:00'
@@ -250,3 +257,125 @@ def test_an_engine_failure_keeps_the_classification() -> None:
     assert record['route'] == 'error'
     assert kind_of(record) == SCAN_KIND
     assert record['source_kind'] == 'scan'
+
+
+# ---------------------------------------------------------------------
+# JATS records (E6-1b store integration, docs/plans/jats-reader.md §4)
+# ---------------------------------------------------------------------
+
+def _jats_document(reader_version: str = '2') -> Document:
+    return Document(
+        doc_id='ing-1',
+        blocks=(Block(kind=BlockKind.PARAGRAPH, text='Pileus convex.',
+                      source=SourceSpan(element='/article/body/p[1]'),
+                      language='en'),),
+        provenance=Provenance(
+            source_kind=SourceKind.JATS, engine='taxpub', engine_version='3.0',
+            reader='jats', reader_version=reader_version,
+            recorded_at=WHEN, languages=('en',)))
+
+
+def _save_jats(db: FakeDatabase, **overrides: Any) -> None:
+    args: Dict[str, Any] = dict(
+        ingest_db='skol_dev', pdf_digest=None, xml_digest='x1',
+        xml_format='taxpub', route=Route.JATS, recorded_at=WHEN,
+        document=_jats_document())
+    args.update(overrides)
+    save_outcome(db, 'ing-1', **args)
+
+
+def _jats_record(**fields: Any) -> Dict[str, Any]:
+    record: Dict[str, Any] = {
+        '_id': 'ing-1', 'pdf_digest': None, 'xml_digest': 'x1',
+        'xml_format': 'taxpub', 'route': 'jats',
+        'provenance': {'reader': 'jats', 'reader_version': '2'},
+        '_attachments': {DOCUMENT_ATTACHMENT: {}}}
+    record.update(fields)
+    return record
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_plan_jats_runs_a_new_document() -> None:
+    assert plan_jats(None, 'x1', 'jats', '2') is Action.RUN
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_plan_jats_skips_an_unchanged_read() -> None:
+    assert plan_jats(_jats_record(), 'x1', 'jats', '2') is Action.SKIP
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_plan_jats_runs_a_changed_xml() -> None:
+    # Staleness is the XML's digest, not the PDF's (jats-reader.md §2.5).
+    assert plan_jats(_jats_record(), 'x2', 'jats', '2') is Action.RUN
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_plan_jats_reads_again_for_a_new_reader_version() -> None:
+    # No raw output is stored, so a new reader is a run, not a re-read.
+    assert plan_jats(_jats_record(), 'x1', 'jats', '3') is Action.RUN
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_plan_jats_runs_a_classified_or_failed_document() -> None:
+    classified = _jats_record(_attachments={}, provenance=None)
+    assert plan_jats(classified, 'x1', 'jats', '2') is Action.RUN
+    failed = _jats_record(route='error', _attachments={}, provenance=None,
+                          error='XMLSyntaxError')
+    assert plan_jats(failed, 'x1', 'jats', '2') is Action.RUN
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_plan_jats_force_always_runs() -> None:
+    assert plan_jats(_jats_record(), 'x1', 'jats', '2',
+                     force=True) is Action.RUN
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_read_is_stored_without_raw_output() -> None:
+    # No copy of the XML goes in the store (jats-reader.md §2.5).
+    db = FakeDatabase(DOCUMENTS_DB)
+    _save_jats(db)
+    record = db['ing-1']
+    assert set(record['_attachments']) == {DOCUMENT_ATTACHMENT}
+    assert load_document(db, 'ing-1') == _jats_document()
+    assert load_raw(db, 'ing-1') is None
+    assert {k: record[k] for k in (
+        'route', 'pdf_digest', 'xml_digest', 'xml_format', 'pages')} == {
+        'route': 'jats', 'pdf_digest': None, 'xml_digest': 'x1',
+        'xml_format': 'taxpub', 'pages': None}
+    assert record['provenance']['reader'] == 'jats'
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_record_keeps_the_pdf_digest_when_there_is_a_pdf() -> None:
+    db = FakeDatabase(DOCUMENTS_DB)
+    _save_jats(db, pdf_digest='abc')
+    assert db['ing-1']['pdf_digest'] == 'abc'
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_route_takes_no_raw_output() -> None:
+    db = FakeDatabase(DOCUMENTS_DB)
+    with pytest.raises(ValueError, match='raw'):
+        _save_jats(db, raw=b'<article/>')
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_records_without_xml_have_no_xml_fields() -> None:
+    db = FakeDatabase(DOCUMENTS_DB)
+    _save_read(db)
+    assert (db['ing-1']['xml_digest'], db['ing-1']['xml_format']) == (
+        None, None)
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_a_jats_failure_keeps_its_xml_fields() -> None:
+    # So the next JATS pass knows the failed document is its own.
+    db = FakeDatabase(DOCUMENTS_DB)
+    save_outcome(db, 'ing-1', ingest_db='skol_dev', pdf_digest=None,
+                 xml_digest='x1', xml_format='jats', route=Route.ERROR,
+                 recorded_at=WHEN, error='XMLSyntaxError: unclosed tag')
+    record = db['ing-1']
+    assert (record['route'], record['xml_digest'], record['xml_format']) == (
+        'error', 'x1', 'jats')

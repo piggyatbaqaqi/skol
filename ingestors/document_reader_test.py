@@ -43,6 +43,12 @@ def test_context_needs_a_recorded_time() -> None:
         _context(recorded_at='')
 
 
+def test_context_without_a_pdf() -> None:
+    # A JATS document may have no PDF (E6-1b store integration).  None
+    # is stated, not defaulted: a caller says there is no PDF.
+    assert _context(source_pdf=None).source_pdf is None
+
+
 @pytest.mark.parametrize('bad', [0, -150])
 def test_context_min_ppi_is_positive(bad: int) -> None:
     with pytest.raises(ValueError, match='min_ppi'):

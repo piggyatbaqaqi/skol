@@ -24,7 +24,8 @@ class ReadContext:
     """Facts about a document that its tool output doesn't carry.
 
     ``doc_id`` names the document; ``source_pdf`` is the PDF the tool
-    read (olmOCR's results file is matched by its file name);
+    read (olmOCR's results file is matched by its file name), or None
+    when the reader takes no PDF (JATS XML, which may have none);
     ``recorded_at`` is an ISO 8601 time; ``engine_version`` is the
     tool's version when its output doesn't state it (Docling's);
     ``languages`` are the languages the tool was configured with;
@@ -32,7 +33,7 @@ class ReadContext:
     """
 
     doc_id: str
-    source_pdf: Path
+    source_pdf: Optional[Path]
     recorded_at: str
     engine_version: Optional[str] = None
     languages: Tuple[str, ...] = ()

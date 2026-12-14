@@ -245,15 +245,46 @@ Block.spans: Tuple[InlineSpan, ...] = ()
 
 ## 4. Store integration
 
-* **`bin/structure_ocr.py --route jats`** reads `article.xml` into the
-  store, with no engine run.  Today `structure_store.plan` returns SKIP
-  for the `jats` route.
-* **The classify pass sees only documents with an `article.pdf`.**  A
-  JATS document with no PDF gets no record.  With decision 5, a JATS
-  document's record is keyed on its XML whether or not it has a PDF.
-* **Routing** per decision 6.
-* **A JATS document may have no PDF,** but `ReadContext.source_pdf` is
-  required.  The reader ignores it; the store part decides what to pass.
+Before E6-1b, `structure_store.plan` returned SKIP for the `jats` route,
+the classify pass saw only documents with an `article.pdf`, and a JATS
+document with no PDF got no record.  In the local ingest database that
+was 12,908 of the 15,477 documents with XML; the rest are 1,274 TaxPub
+documents with a PDF and 1,294 Internet Archive DjVu XML files.  Every
+XML attachment is named `article.xml`, and a declared `xml_format`
+always agrees with `xml_formats.detect`.
+
+### Decisions accepted 2026-12-14
+
+1. **Classify sees documents with an `article.pdf` or an
+   `article.xml`.**
+2. **The JATS route needs an `article.xml` in a JATS-family format**:
+   the declared `xml_format`, or `detect()` when none is declared.  A
+   declared non-JATS format (DjVu) is not re-detected.  A document that
+   declares TaxPub but has no `article.xml` goes by its PDF.
+3. **Records gain `xml_digest` and `xml_format`**, None without JATS
+   XML; `pdf_digest` is None without a PDF.  Classify skips a document
+   only when both digests are unchanged, so XML that arrives later moves
+   the document to the JATS route.
+4. **XML in no known format, with no PDF, gets no record.**
+5. **`--route jats` (`jats_pass`) runs no engine and no batches.**  It
+   copies `article.xml` to a scratch file under `--work-dir`, reads it
+   with `JatsReader`, and removes it.  `--shard`, `--doc-ids`, `--limit`
+   and `--force` apply.
+6. **Only `document.json` is stored; no raw copy of the XML.**  So
+   `plan_jats` has no REREAD: it runs when there is no record, the XML
+   digest changed, there is no stored model, the last attempt was an
+   error, the reader name or version changed, or `--force` is given;
+   otherwise it skips.
+7. **`ReadContext.source_pdf` is `Optional[Path]` with no default**, so
+   "no PDF" is stated.  The JATS pass always passes None; the olmOCR
+   reader refuses None.
+8. **XML that doesn't parse is an `error` record that keeps its XML
+   fields**, so the JATS pass owns it and retries it each run.
+9. **The Docling and olmOCR passes leave JATS documents alone**, even
+   those with a PDF.  OCRing those PDFs for the E6-eval silver sets
+   needs a second record per document; open, not part of E6-1b.
+10. **The pass reports `read`, `skipped` and `error` counts**, and never
+    writes the ingest database.
 
 ### Later: record the formatted form of each XML (operator, 2026-12-12)
 

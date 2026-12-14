@@ -106,8 +106,20 @@ def plan(record: Optional[Mapping[str, Any]], pdf_digest: str,
     return Action.SKIP
 
 
+def plan_jats(record: Optional[Mapping[str, Any]], xml_digest: str,
+              reader_name: str, reader_version: str,
+              force: bool = False) -> Action:
+    """What to do with a JATS document, given its stored ``record`` and
+    the current digest of its ``article.xml``.  (E6-1b; not yet
+    implemented.)"""
+    raise NotImplementedError('plan_jats: E6-1b store integration')
+
+
 def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
-                 pdf_digest: str, route: Route, recorded_at: str,
+                 pdf_digest: Optional[str], route: Route,
+                 recorded_at: str,
+                 xml_digest: Optional[str] = None,
+                 xml_format: Optional[str] = None,
                  kind: Optional[PdfKind] = None,
                  document: Optional[Document] = None,
                  raw: Optional[bytes] = None,

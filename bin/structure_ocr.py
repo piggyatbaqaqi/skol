@@ -357,6 +357,16 @@ def engine_pass(ingest: Any, store: Any, *, route: Route,
     return counts
 
 
+def jats_pass(ingest: Any, store: Any, *, shard: Tuple[int, int],
+              recorded_at: str, work_dir: Path,
+              doc_ids: Optional[Sequence[str]] = None,
+              limit: Optional[int] = None,
+              force: bool = False) -> collections.Counter:
+    """Read the JATS documents in ``shard`` into the store.  (E6-1b;
+    not yet implemented.)"""
+    raise NotImplementedError('jats_pass: E6-1b store integration')
+
+
 class SubprocessEngine:
     """Runs Docling or olmOCR in its conda env over a batch, through the
     bake-off's command builder (``ocr_bakeoff_run.tool_command``).

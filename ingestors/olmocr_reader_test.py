@@ -6,6 +6,7 @@ the pages' character ranges and languages under ``attributes``.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -29,6 +30,11 @@ from ingestors.olmocr_reader import (  # noqa: E402
     find_record,
     split_blocks,
 )
+
+# Strict: E6-1b store integration (docs/plans/jats-reader.md §4)
+# is not implemented yet; remove once it is.
+_XFAIL_STORE_INTEGRATION = pytest.mark.xfail(
+    strict=True, reason='E6-1b store integration not yet implemented')
 
 
 def _record(source: str, pages: Sequence[Tuple[str, Optional[str]]],
@@ -164,6 +170,14 @@ def test_record_is_chosen_by_file_name(results: Path) -> None:
 def test_missing_record_is_refused(results: Path) -> None:
     with pytest.raises(ValueError, match='absent.pdf'):
         find_record(results, Path('absent.pdf'))
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_reading_needs_the_source_pdf(results: Path) -> None:
+    # The record is found by the PDF's file name, so there must be one.
+    context = dataclasses.replace(CONTEXT, source_pdf=None)
+    with pytest.raises(ValueError, match='source_pdf'):
+        OlmocrReader().read(results, context)
 
 
 def test_ambiguous_file_name_is_refused(tmp_path: Path) -> None:

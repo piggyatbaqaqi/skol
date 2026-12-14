@@ -23,7 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import structure_ocr  # noqa: E402
 from ingestors.docling_reader import DoclingReader  # noqa: E402
-from ingestors.fake_couchdb import FakeDatabase, FakeServer  # noqa: E402
+from ingestors.jats_reader import JatsReader  # noqa: E402
+from ingestors.fake_couchdb import (  # noqa: E402
+    FakeDatabase, FakeServer, attachment_digest)
 from ingestors.structure_store import (  # noqa: E402
     DOCUMENTS_DB,
     Route,
@@ -32,6 +34,7 @@ from ingestors.structure_store import (  # noqa: E402
 )
 from ocr_bakeoff_manifest import Entry  # noqa: E402
 from structure_ocr import (  # noqa: E402
+
     WORK_DIR,
     EngineRunner,
     SubprocessEngine,
@@ -39,10 +42,16 @@ from structure_ocr import (  # noqa: E402
     classify_pass,
     docling_version,
     engine_pass,
+    jats_pass,
     main,
     parse_shard,
     shard_of,
 )
+
+# Strict: E6-1b store integration (docs/plans/jats-reader.md §4)
+# is not implemented yet; remove once it is.
+_XFAIL_STORE_INTEGRATION = pytest.mark.xfail(
+    strict=True, reason='E6-1b store integration not yet implemented')
 
 
 WHEN = '2026-12-11T00:00:00+00:00'
@@ -72,23 +81,72 @@ def _pdf(kind: str) -> bytes:
     return data
 
 
+TAXPUB_XML = b'''<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns:tp="http://www.plazi.org/taxpub" dtd-version="3.0"
+         xml:lang="en">
+  <front><article-meta><title-group>
+    <article-title>Two new species</article-title>
+  </title-group></article-meta></front>
+  <body><p>Pileus convex.</p></body>
+</article>
+'''
+JATS_XML = b'''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article PUBLIC
+  "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.2 20190208//EN"
+  "JATS-journalpublishing1.dtd">
+<article dtd-version="1.2" xml:lang="en">
+  <front><article-meta><title-group>
+    <article-title>A plain article</article-title>
+  </title-group></article-meta></front>
+  <body><p>Stipe central.</p></body>
+</article>
+'''
+# Detected as JATS from its header, but it does not parse.
+BROKEN_JATS_XML = (b'<?xml version="1.0"?>\n<!DOCTYPE article PUBLIC '
+                   b'"-//NLM//DTD JATS (Z39.96) Journal Publishing DTD '
+                   b'v1.2 20190208//EN" "x.dtd">\n<article><body><p>cut')
+DJVU_XML = b'<?xml version="1.0"?>\n<DjVuXML><BODY/></DjVuXML>\n'
+
+
 def _add(db: FakeDatabase, doc_id: str, pdf: Optional[bytes],
-         **fields: Any) -> None:
+         xml: Optional[bytes] = None, **fields: Any) -> None:
     doc: Dict[str, Any] = {'_id': doc_id, 'title': doc_id, **fields}
     db.save(doc)
     if pdf is not None:
         db.put_attachment(doc, pdf, 'article.pdf', 'application/pdf')
+    if xml is not None:
+        db.put_attachment(doc, xml, 'article.xml', 'application/xml')
 
 
 def _ingest() -> FakeDatabase:
     db = FakeDatabase('skol_dev')
     _add(db, 'digital', _pdf('digital'))
     _add(db, 'scan', _pdf('scan'))
-    _add(db, 'jats', _pdf('digital'), xml_format='taxpub')
+    _add(db, 'jats', _pdf('digital'), TAXPUB_XML, xml_format='taxpub')
     _add(db, 'blank', _pdf('blank'))
     _add(db, 'broken', b'<html>Not found</html>')
     _add(db, 'nopdf', None)
     db.save({'_id': '_design/skol', 'views': {}})
+    return db
+
+
+def _xml_ingest() -> FakeDatabase:
+    """Documents with XML (E6-1b store integration)."""
+    db = FakeDatabase('skol_dev')
+    # TaxPub with its PDF.
+    _add(db, 'taxpub', _pdf('digital'), TAXPUB_XML, xml_format='taxpub')
+    # JATS and no PDF: today's classify pass gives these no record.
+    _add(db, 'jatsonly', None, JATS_XML, xml_format='jats')
+    # JATS with no xml_format: detected from the XML (decision 6).
+    _add(db, 'undeclared', None, JATS_XML)
+    # Declared JATS, but the XML does not parse.
+    _add(db, 'brokenxml', None, BROKEN_JATS_XML, xml_format='jats')
+    # Internet Archive DjVuXML is not JATS: the PDF decides.
+    _add(db, 'djvu', _pdf('digital'), DJVU_XML, xml_format='djvu')
+    # Declared TaxPub with no XML to read: the PDF decides.
+    _add(db, 'declaredonly', _pdf('digital'), None, xml_format='taxpub')
+    # XML in no format we know, and no PDF: nothing to read.
+    _add(db, 'notxml', None, b'<html>Not found</html>')
     return db
 
 
@@ -454,7 +512,6 @@ def test_docling_version() -> None:
 @pytest.mark.parametrize('argv', [
     [],                                         # no pass named
     ['--classify', '--route', 'docling'],       # two passes
-    ['--route', 'jats'],                        # no engine
     ['--route', 'docling', '--shard', '5/4'],
     ['--classify', '--bogus'],                  # strict parsing
 ])
@@ -667,3 +724,230 @@ def test_subprocess_engine_without_a_cap_runs_the_tool_directly(
     SubprocessEngine('cuda', 4.0, run=run)(
         Route.DOCLING, _entries(tmp_path, False), tmp_path / 'out')
     assert run.calls[0]['command'][0] != 'systemd-run'
+
+
+# ---------------------------------------------------------------------
+# JATS documents (E6-1b store integration, docs/plans/jats-reader.md §4)
+# ---------------------------------------------------------------------
+
+def _jats(ingest: FakeDatabase, store: FakeDatabase, tmp_path: Path,
+          **options: Any) -> 'collections.Counter[str]':
+    args: Dict[str, Any] = dict(shard=(1, 1), recorded_at=WHEN,
+                                work_dir=tmp_path / 'work')
+    args.update(options)
+    counts: 'collections.Counter[str]' = jats_pass(ingest, store, **args)
+    return counts
+
+
+def _xml_digest(ingest: FakeDatabase, doc_id: str) -> str:
+    digest: str = ingest[doc_id]['_attachments']['article.xml']['digest']
+    return digest
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_classify_routes_documents_with_xml() -> None:
+    ingest = _xml_ingest()
+    store = FakeDatabase(DOCUMENTS_DB)
+    counts = classify_pass(ingest, store, ingest_name='skol_dev',
+                           recorded_at=WHEN)
+    assert {doc_id: store[doc_id]['route'] for doc_id in store} == {
+        'taxpub': 'jats', 'jatsonly': 'jats', 'undeclared': 'jats',
+        'brokenxml': 'jats', 'djvu': 'docling', 'declaredonly': 'docling'}
+    assert counts == collections.Counter(jats=4, docling=2)
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_classify_records_the_xml_digest_and_format() -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    taxpub = store['taxpub']
+    assert (taxpub['xml_digest'], taxpub['xml_format']) == (
+        _xml_digest(ingest, 'taxpub'), 'taxpub')
+    assert taxpub['pdf_digest'] == (
+        ingest['taxpub']['_attachments']['article.pdf']['digest'])
+    assert store['jatsonly']['pdf_digest'] is None
+    # Detected, and recorded, when the ingest document doesn't say.
+    assert store['undeclared']['xml_format'] == 'jats'
+    # An XML that isn't JATS is not recorded as the document's source.
+    assert store['djvu']['xml_digest'] is None
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_classify_again_skips_unchanged_xml_documents() -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    writes = store.writes
+    counts = classify_pass(ingest, store, ingest_name='skol_dev',
+                           recorded_at=WHEN)
+    assert counts == collections.Counter(skipped=6)
+    assert store.writes == writes
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_classify_redoes_a_document_whose_xml_arrives() -> None:
+    ingest = _digital_ingest(1)
+    store = _classified(ingest)
+    assert store['d0']['route'] == 'docling'
+    doc = ingest['d0']
+    doc['xml_format'] = 'taxpub'
+    ingest.save(doc)
+    ingest.put_attachment(doc, TAXPUB_XML, 'article.xml', 'application/xml')
+    classify_pass(ingest, store, ingest_name='skol_dev', recorded_at=WHEN)
+    assert store['d0']['route'] == 'jats'
+
+
+def test_classify_never_writes_the_ingest_database_for_xml() -> None:
+    ingest = _xml_ingest()
+    before = ingest.writes
+    _classified(ingest)
+    assert ingest.writes == before
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_reads_xml_into_the_store(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    counts = _jats(ingest, store, tmp_path)
+    assert counts == collections.Counter(read=3, error=1)
+    assert _text(store, 'taxpub') == 'Two new species Pileus convex.'
+    assert _text(store, 'jatsonly') == 'A plain article Stipe central.'
+    doc = load_document(store, 'undeclared')
+    assert doc is not None
+    assert (doc.provenance.reader, doc.provenance.reader_version) == (
+        JatsReader.name, JatsReader.version)
+    assert store['taxpub']['provenance']['engine'] == 'taxpub'
+    # The model only: no copy of the XML (jats-reader.md §2.5).
+    assert set(store['taxpub']['_attachments']) == {'document.json'}
+    assert load_raw(store, 'taxpub') is None
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_records_a_failure_and_keeps_its_xml_fields(
+        tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    _jats(ingest, store, tmp_path)
+    broken = store['brokenxml']
+    assert broken['route'] == 'error'
+    assert broken['error']
+    assert (broken['xml_digest'], broken['xml_format']) == (
+        _xml_digest(ingest, 'brokenxml'), 'jats')
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_retries_a_failure_once_the_xml_is_fixed(
+        tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    _jats(ingest, store, tmp_path)
+    ingest.put_attachment(ingest['brokenxml'], JATS_XML, 'article.xml',
+                          'application/xml')
+    classify_pass(ingest, store, ingest_name='skol_dev', recorded_at=WHEN)
+    counts = _jats(ingest, store, tmp_path)
+    assert counts == collections.Counter(read=1, skipped=3)
+    assert store['brokenxml']['route'] == 'jats'
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_skips_unchanged_documents(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    _jats(ingest, store, tmp_path)
+    counts = _jats(ingest, store, tmp_path)
+    # The broken XML is tried again; the rest are settled.
+    assert counts == collections.Counter(skipped=3, error=1)
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_reads_again_for_a_new_reader_version(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    _jats(ingest, store, tmp_path)
+    monkeypatch.setattr(JatsReader, 'version', '99')
+    counts = _jats(ingest, store, tmp_path, doc_ids=['taxpub'])
+    assert counts == collections.Counter(read=1)
+    assert store['taxpub']['provenance']['reader_version'] == '99'
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_force_reads_everything(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    _jats(ingest, store, tmp_path)
+    counts = _jats(ingest, store, tmp_path, force=True)
+    assert counts == collections.Counter(read=3, error=1)
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_doc_ids_limit_and_shards(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    assert _jats(ingest, store, tmp_path, doc_ids=['jatsonly']) == (
+        collections.Counter(read=1))
+    store = _classified(ingest)
+    assert sum(_jats(ingest, store, tmp_path, limit=2).values()) == 2
+    store = _classified(ingest)
+    jats_ids = ['taxpub', 'jatsonly', 'undeclared', 'brokenxml']
+    for k in (1, 2):
+        _jats(ingest, store, tmp_path, shard=(k, 2))
+        done = {i for i in jats_ids if store[i].get('provenance')
+                or store[i]['route'] == 'error'}
+        assert done == {i for i in jats_ids if shard_of(i, 2) <= k}
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_touches_only_jats_documents(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    before = {i: store[i] for i in ('djvu', 'declaredonly')}
+    _jats(ingest, store, tmp_path)
+    assert {i: store[i] for i in ('djvu', 'declaredonly')} == before
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_never_writes_the_ingest_database(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    before = ingest.writes
+    _jats(ingest, store, tmp_path)
+    assert ingest.writes == before
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_jats_pass_leaves_no_scratch_files(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    _jats(ingest, store, tmp_path)
+    work = tmp_path / 'work'
+    assert not work.exists() or not any(work.iterdir())
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_engine_passes_leave_jats_documents_alone(tmp_path: Path) -> None:
+    ingest = _xml_ingest()
+    store = _classified(ingest)
+    engine = FakeEngine()
+    _engine(ingest, store, Route.DOCLING, tmp_path, engine)
+    assert sorted(engine.stems) == ['declaredonly', 'djvu']
+
+
+@_XFAIL_STORE_INTEGRATION
+def test_main_route_jats(tmp_path: Path,
+                         capsys: pytest.CaptureFixture[str]) -> None:
+    server = FakeServer()
+    server._dbs['skol_dev'] = _xml_ingest()
+    main(['--classify', '--ingest-db-name', 'skol_dev'], server=server,
+         now=WHEN)
+    capsys.readouterr()
+    assert main(['--route', 'jats', '--ingest-db-name', 'skol_dev',
+                 '--work-dir', str(tmp_path)], server=server,
+                now=WHEN) == 0
+    assert json.loads(capsys.readouterr().out) == {'error': 1, 'read': 3}
+    assert load_document(server[DOCUMENTS_DB], 'jatsonly') is not None
+
+
+def test_fake_digest_is_couchdbs() -> None:
+    # The tests above compare stored digests with the fake's; this pins
+    # the fake to CouchDB's md5 form.
+    assert attachment_digest(b'') == 'md5-1B2M2Y8AsgTpgAmY7PhCfg=='
