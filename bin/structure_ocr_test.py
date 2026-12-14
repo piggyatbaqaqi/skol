@@ -48,11 +48,6 @@ from structure_ocr import (  # noqa: E402
     shard_of,
 )
 
-# Strict: a listed attachment that can't be fetched (zero-length in
-# CouchDB) still crashes the passes; remove once it doesn't.
-_XFAIL_UNFETCHABLE = pytest.mark.xfail(
-    strict=True, reason='unfetchable attachments not yet handled')
-
 
 WHEN = '2026-12-11T00:00:00+00:00'
 TEXT = ('Pileus convex, 3-5 cm broad, surface dry, '
@@ -290,7 +285,6 @@ def test_classify_records_evidence_and_digest() -> None:
     assert 'PDF' in store['broken']['error']
 
 
-@_XFAIL_UNFETCHABLE
 def test_classify_records_an_unfetchable_pdf_as_an_error(
         monkeypatch: pytest.MonkeyPatch) -> None:
     # CouchDB answers 404 for a zero-length attachment, so the PDF is
@@ -862,7 +856,6 @@ def test_jats_pass_retries_a_failure_once_the_xml_is_fixed(
     assert store['brokenxml']['route'] == 'jats'
 
 
-@_XFAIL_UNFETCHABLE
 def test_unfetchable_xml_is_an_error_not_a_crash(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # As for a zero-length PDF: classify can't detect the format of an

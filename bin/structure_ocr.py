@@ -139,19 +139,39 @@ def _pdf_digest(doc: Mapping[str, Any]) -> Optional[str]:
     return _digest(doc, PDF)
 
 
+def _fetch(ingest: Any, doc_id: str, name: str) -> bytes:
+    """The content of attachment ``name``.
+
+    Raises:
+        ValueError: When it can't be fetched.  CouchDB answers 404 for
+            a zero-length attachment its document still lists.
+    """
+    blob = ingest.get_attachment(doc_id, name)
+    if blob is None:
+        raise ValueError(f'{doc_id}: {name} is listed but could not be '
+                         'fetched (zero-length?)')
+    data: bytes = blob.read()
+    return data
+
+
 def _jats_xml(ingest: Any,
               doc: Mapping[str, Any]) -> Tuple[Optional[str], Optional[str]]:
     """``(digest, format)`` of the document's ``article.xml`` when it is
     in a JATS-family format; ``(None, None)`` otherwise.
 
     The declared ``xml_format`` is trusted; the XML is read only when
-    none is declared.
+    none is declared, and an undeclared XML that can't be fetched is
+    taken to be in no known format.
     """
     digest = _digest(doc, XML)
     if digest is None:
         return None, None
-    xml_format = doc.get('xml_format') or detect(
-        ingest.get_attachment(doc['_id'], XML).read())
+    xml_format = doc.get('xml_format')
+    if not xml_format:
+        try:
+            xml_format = detect(_fetch(ingest, doc['_id'], XML))
+        except ValueError:
+            return None, None
     if not is_jats_family(xml_format):
         return None, None
     return digest, xml_format
@@ -216,9 +236,8 @@ def classify_pass(ingest: Any, store: Any, *, ingest_name: str,
                          **common)
             counts[Route.JATS.value] += 1
             continue
-        pdf: bytes = ingest.get_attachment(doc_id, PDF).read()
         try:
-            kind = classify_pdf(pdf)
+            kind = classify_pdf(_fetch(ingest, doc_id, PDF))
         except ValueError as error:
             save_outcome(store, doc_id, route=Route.ERROR, error=str(error),
                          **common)
@@ -455,8 +474,8 @@ def jats_pass(ingest: Any, store: Any, *, shard: Tuple[int, int],
                 recorded_at=recorded_at)
             scratch.mkdir(parents=True, exist_ok=True)
             path = scratch / XML
-            path.write_bytes(ingest.get_attachment(doc_id, XML).read())
             try:
+                path.write_bytes(_fetch(ingest, doc_id, XML))
                 document = reader.read(path, ReadContext(
                     doc_id=doc_id, source_pdf=None, recorded_at=recorded_at))
             except ValueError as error:
