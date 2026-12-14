@@ -8,18 +8,22 @@ Two passes:
 
 * ``--classify`` records each document's route in
   ``skol_exp_experiment6_00_00_documents`` (``ingestors/structure_store.py``):
-  ``jats`` for a JATS-family ``article.xml`` (the PDF is not read),
-  otherwise ``docling``, ``olmocr``, ``empty`` or ``error`` from
-  ``ingestors/pdf_kind.py``.
+  ``jats`` for a JATS-family ``article.xml``, with or without a PDF (the
+  PDF is not read), otherwise ``docling``, ``olmocr``, ``empty`` or
+  ``error`` from ``ingestors/pdf_kind.py``.
 * ``--route docling|olmocr [--shard K/N]`` runs the engine over that
   route's documents in shard K of N (``sha256(doc_id) mod N``), in
   batches of ``--batch-size``, reads each output with the route's reader
   and stores the model and the raw output.
+* ``--route jats [--shard K/N]`` reads each JATS document's
+  ``article.xml`` with the JATS reader and stores the model only
+  (docs/plans/jats-reader.md §4).
 
 The ingest database is only read.  Re-runs skip unchanged documents and
 re-read stored output for a new reader version
-(``structure_store.plan``); ``--force`` reruns.  A document whose PDF
-changed after classification is left for the next ``--classify``.
+(``structure_store.plan``; ``plan_jats`` for JATS); ``--force`` reruns.
+A document whose PDF or XML changed after classification is left for
+the next ``--classify``.
 
 Docling runs with the GPU (``--docling-device cuda``, held to
 ``--vram-limit-gib`` each) or without it (``cpu``, beside olmOCR).
@@ -29,6 +33,7 @@ Usage::
     structure_ocr.py --classify
     parallel -j 4 structure_ocr.py --route docling --shard {}/4 ::: 1 2 3 4
     structure_ocr.py --route olmocr
+    structure_ocr.py --route jats
 """
 from __future__ import annotations
 
@@ -56,6 +61,7 @@ from env_config import common_parser, get_env_config  # noqa: E402
 from ingestors.docling_reader import DoclingReader  # noqa: E402
 from ingestors.document_model import Document  # noqa: E402
 from ingestors.document_reader import ReadContext  # noqa: E402
+from ingestors.jats_reader import JatsReader  # noqa: E402
 from ingestors.olmocr_reader import OlmocrReader, find_record  # noqa: E402
 from ingestors.pdf_kind import classify_pdf  # noqa: E402
 from ingestors.structure_store import (  # noqa: E402
@@ -65,16 +71,18 @@ from ingestors.structure_store import (  # noqa: E402
     kind_of,
     load_raw,
     plan,
+    plan_jats,
     route_for,
     save_outcome,
 )
-from ingestors.xml_formats import is_jats_family  # noqa: E402
+from ingestors.xml_formats import detect, is_jats_family  # noqa: E402
 from ocr_bakeoff_manifest import VERSION, Entry  # noqa: E402
 from ocr_bakeoff_run import (  # noqa: E402
     DOCLING_ENV, tool_command, tool_env)
 
 WORK_DIR = Path('/data/skol/structure-ocr')
 PDF = 'article.pdf'
+XML = 'article.xml'
 ENGINE_ROUTES = (Route.DOCLING, Route.OLMOCR)
 # Documents per engine run.  olmOCR's are small: a 50-scan batch grew
 # vLLM to 37 GiB of host RAM on 2026-12-12.
@@ -122,14 +130,37 @@ def docling_version(run: Callable[..., Any] = subprocess.run) -> str:
     return version
 
 
-def _pdf_digest(doc: Mapping[str, Any]) -> Optional[str]:
-    meta = (doc.get('_attachments') or {}).get(PDF)
+def _digest(doc: Mapping[str, Any], name: str) -> Optional[str]:
+    meta = (doc.get('_attachments') or {}).get(name)
     return meta.get('digest') if meta else None
+
+
+def _pdf_digest(doc: Mapping[str, Any]) -> Optional[str]:
+    return _digest(doc, PDF)
+
+
+def _jats_xml(ingest: Any,
+              doc: Mapping[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+    """``(digest, format)`` of the document's ``article.xml`` when it is
+    in a JATS-family format; ``(None, None)`` otherwise.
+
+    The declared ``xml_format`` is trusted; the XML is read only when
+    none is declared.
+    """
+    digest = _digest(doc, XML)
+    if digest is None:
+        return None, None
+    xml_format = doc.get('xml_format') or detect(
+        ingest.get_attachment(doc['_id'], XML).read())
+    if not is_jats_family(xml_format):
+        return None, None
+    return digest, xml_format
 
 
 def _ingest_docs(ingest: Any, doc_ids: Optional[Sequence[str]],
                  limit: Optional[int]) -> Iterator[Dict[str, Any]]:
-    """Ingest documents with an ``article.pdf``, in id order."""
+    """Ingest documents with an ``article.pdf`` or an ``article.xml``,
+    in id order."""
     if doc_ids:
         docs = (ingest.get(doc_id) for doc_id in doc_ids)
     else:
@@ -139,7 +170,7 @@ def _ingest_docs(ingest: Any, doc_ids: Optional[Sequence[str]],
     for doc in docs:
         if doc is None or doc['_id'].startswith('_design/'):
             continue
-        if _pdf_digest(doc) is None:
+        if _pdf_digest(doc) is None and _digest(doc, XML) is None:
             continue
         if limit is not None and taken >= limit:
             return
@@ -156,25 +187,33 @@ def classify_pass(ingest: Any, store: Any, *, ingest_name: str,
                   doc_ids: Optional[Sequence[str]] = None,
                   limit: Optional[int] = None,
                   force: bool = False) -> collections.Counter:
-    """Record the route of each ingest document with an ``article.pdf``.
+    """Record the route of each ingest document with an ``article.pdf``
+    or a JATS-family ``article.xml``.  XML in any other format, with no
+    PDF, gets no record.
 
-    Returns counts by route, plus ``skipped`` for unchanged documents.
+    Returns counts by route, plus ``skipped`` for documents whose PDF
+    and JATS XML are both unchanged.
     """
     counts: collections.Counter = collections.Counter()
     for doc in _ingest_docs(ingest, doc_ids, limit):
         doc_id = doc['_id']
         digest = _pdf_digest(doc)
-        assert digest is not None
+        xml_digest, xml_format = _jats_xml(ingest, doc)
+        if digest is None and xml_digest is None:
+            continue
         record = store.get(doc_id)
         if (not force and record is not None
-                and record.get('pdf_digest') == digest):
+                and record.get('pdf_digest') == digest
+                and record.get('xml_digest') == xml_digest):
             counts['skipped'] += 1
             continue
         common: Dict[str, Any] = dict(
             ingest_db=ingest_name, pdf_digest=digest,
             recorded_at=recorded_at)
-        if is_jats_family(doc.get('xml_format')):
-            save_outcome(store, doc_id, route=Route.JATS, **common)
+        if xml_digest is not None:
+            save_outcome(store, doc_id, route=Route.JATS,
+                         xml_digest=xml_digest, xml_format=xml_format,
+                         **common)
             counts[Route.JATS.value] += 1
             continue
         pdf: bytes = ingest.get_attachment(doc_id, PDF).read()
@@ -357,14 +396,81 @@ def engine_pass(ingest: Any, store: Any, *, route: Route,
     return counts
 
 
+def _jats_records(store: Any, shard: Tuple[int, int],
+                  doc_ids: Optional[Sequence[str]],
+                  limit: Optional[int]) -> List[Dict[str, Any]]:
+    """The records the JATS pass owns in ``shard``: those with JATS XML,
+    whether read, waiting or failed."""
+    wanted = set(doc_ids) if doc_ids else None
+    records: List[Dict[str, Any]] = []
+    for row in store.view('_all_docs', include_docs=True):
+        record = row.doc
+        if record is None or record['_id'].startswith('_design/'):
+            continue
+        if wanted is not None and record['_id'] not in wanted:
+            continue
+        if shard_of(record['_id'], shard[1]) != shard[0]:
+            continue
+        if record.get('xml_digest') is None or record.get('route') not in (
+                Route.JATS.value, Route.ERROR.value):
+            continue
+        records.append(record)
+        if limit is not None and len(records) >= limit:
+            break
+    return records
+
+
 def jats_pass(ingest: Any, store: Any, *, shard: Tuple[int, int],
               recorded_at: str, work_dir: Path,
               doc_ids: Optional[Sequence[str]] = None,
               limit: Optional[int] = None,
               force: bool = False) -> collections.Counter:
-    """Read the JATS documents in ``shard`` into the store.  (E6-1b;
-    not yet implemented.)"""
-    raise NotImplementedError('jats_pass: E6-1b store integration')
+    """Read the JATS documents in ``shard`` into the store, one
+    ``article.xml`` at a time through a scratch file under ``work_dir``.
+    Only the document model is stored.
+
+    Returns counts of ``read``, ``skipped`` and ``error``, and ``stale``
+    for documents whose XML changed since classification (``--classify``
+    again first).
+    """
+    reader = JatsReader()
+    counts: collections.Counter = collections.Counter()
+    ingest_name = getattr(ingest, 'name', '')
+    scratch = work_dir / f'jats-{shard[0]}of{shard[1]}'
+    try:
+        for record in _jats_records(store, shard, doc_ids, limit):
+            doc_id = record['_id']
+            doc = ingest.get(doc_id)
+            xml_digest = _digest(doc, XML) if doc is not None else None
+            if xml_digest is None or xml_digest != record['xml_digest']:
+                counts['stale'] += 1
+                continue
+            if plan_jats(record, xml_digest, reader.name, reader.version,
+                         force) is Action.SKIP:
+                counts['skipped'] += 1
+                continue
+            common: Dict[str, Any] = dict(
+                ingest_db=ingest_name, pdf_digest=record.get('pdf_digest'),
+                xml_digest=xml_digest, xml_format=record.get('xml_format'),
+                recorded_at=recorded_at)
+            scratch.mkdir(parents=True, exist_ok=True)
+            path = scratch / XML
+            path.write_bytes(ingest.get_attachment(doc_id, XML).read())
+            try:
+                document = reader.read(path, ReadContext(
+                    doc_id=doc_id, source_pdf=None, recorded_at=recorded_at))
+            except ValueError as error:
+                message = str(error).replace(str(path), XML)
+                save_outcome(store, doc_id, route=Route.ERROR,
+                             error=message, **common)
+                counts['error'] += 1
+                continue
+            save_outcome(store, doc_id, route=Route.JATS, document=document,
+                         **common)
+            counts['read'] += 1
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    return counts
 
 
 class SubprocessEngine:
@@ -423,9 +529,12 @@ def build_parser() -> argparse.ArgumentParser:
                     '(docs/plans/structure-ocr-runs.md).')
     passes = parser.add_mutually_exclusive_group(required=True)
     passes.add_argument('--classify', action='store_true',
-                        help='record each PDF\'s route')
-    passes.add_argument('--route', choices=[r.value for r in ENGINE_ROUTES],
-                        help='run this engine over its documents')
+                        help='record each document\'s route')
+    passes.add_argument('--route',
+                        choices=[r.value for r in ENGINE_ROUTES]
+                        + [Route.JATS.value],
+                        help='run this engine (or the JATS reader) over its '
+                             'documents')
     parser.add_argument('--shard', type=parse_shard, default=(1, 1),
                         metavar='K/N', help='shard K of N (default 1/1)')
     parser.add_argument('--work-dir', type=Path, default=WORK_DIR,
@@ -480,6 +589,11 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
         counts = classify_pass(ingest, store, ingest_name=ingest_name,
                                recorded_at=recorded_at, doc_ids=doc_ids,
                                limit=args.limit, force=bool(args.force))
+    elif args.route == Route.JATS.value:
+        counts = jats_pass(ingest, store, shard=args.shard,
+                           recorded_at=recorded_at, work_dir=args.work_dir,
+                           doc_ids=doc_ids, limit=args.limit,
+                           force=bool(args.force))
     else:
         route = Route(args.route)
         memory = (args.memory_max_gib if args.memory_max_gib is not None

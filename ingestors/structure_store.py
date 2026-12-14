@@ -109,10 +109,25 @@ def plan(record: Optional[Mapping[str, Any]], pdf_digest: str,
 def plan_jats(record: Optional[Mapping[str, Any]], xml_digest: str,
               reader_name: str, reader_version: str,
               force: bool = False) -> Action:
-    """What to do with a JATS document, given its stored ``record`` and
-    the current digest of its ``article.xml``.  (E6-1b; not yet
-    implemented.)"""
-    raise NotImplementedError('plan_jats: E6-1b store integration')
+    """What to do with a JATS document, given its stored ``record`` (None
+    when there is none) and the current digest of its ``article.xml``.
+
+    No raw output is stored for JATS, so there is no REREAD: a new
+    reader name or version reads the XML again.  A failed read is
+    retried every run.
+    """
+    if (record is None or force
+            or record.get('xml_digest') != xml_digest
+            or record.get('route') != Route.JATS.value):
+        return Action.RUN
+    attachments = record.get('_attachments') or {}
+    provenance = record.get('provenance')
+    if DOCUMENT_ATTACHMENT not in attachments or not provenance:
+        return Action.RUN
+    if (provenance.get('reader'), provenance.get('reader_version')) != (
+            reader_name, reader_version):
+        return Action.RUN
+    return Action.SKIP
 
 
 def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
@@ -128,14 +143,21 @@ def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
     its attachments.
 
     An engine route's result needs both ``document`` and ``raw``; a
-    record from the classify pass has neither.  Without ``kind`` the
-    earlier record's classification is kept, so a failed engine run
-    still says which engine the document needs.
+    record from the classify pass has neither.  A JATS read stores only
+    ``document``: the XML stays in the ingest database, and
+    ``xml_digest`` and ``xml_format`` say which XML was read.  Without
+    ``kind`` the earlier record's classification is kept, so a failed
+    engine run still says which engine the document needs.
 
     Raises:
-        ValueError: When only one of ``document`` and ``raw`` is given.
+        ValueError: When only one of ``document`` and ``raw`` is given
+            for an engine route, or ``raw`` for the JATS route.
     """
-    if (document is None) != (raw is None):
+    if route is Route.JATS:
+        if raw is not None:
+            raise ValueError(f'{ingest_id}: the jats route stores no raw '
+                             'output')
+    elif (document is None) != (raw is None):
         missing = 'raw output' if raw is None else 'document'
         raise ValueError(f'{ingest_id}: a read needs its {missing} too')
     current = db.get(ingest_id)
@@ -145,6 +167,8 @@ def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
         '_id': ingest_id,
         'ingest_db': ingest_db,
         'pdf_digest': pdf_digest,
+        'xml_digest': xml_digest,
+        'xml_format': xml_format,
         'route': route.value,
         'recorded_at': recorded_at,
         'source_kind': (kind.source_kind.value
@@ -160,9 +184,10 @@ def save_outcome(db: Any, ingest_id: str, *, ingest_db: str,
         record['_rev'] = current['_rev']
     # Saved without attachment stubs, CouchDB drops the old attachments.
     db.save(record)
-    if document is not None and raw is not None:
+    if document is not None:
         db.put_attachment(record, json.dumps(document.to_dict()),
                           DOCUMENT_ATTACHMENT, 'application/json')
+    if raw is not None:
         db.put_attachment(record, raw, raw_attachment(route),
                           'application/json')
 

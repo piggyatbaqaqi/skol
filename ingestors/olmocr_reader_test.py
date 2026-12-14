@@ -31,11 +31,6 @@ from ingestors.olmocr_reader import (  # noqa: E402
     split_blocks,
 )
 
-# Strict: E6-1b store integration (docs/plans/jats-reader.md §4)
-# is not implemented yet; remove once it is.
-_XFAIL_STORE_INTEGRATION = pytest.mark.xfail(
-    strict=True, reason='E6-1b store integration not yet implemented')
-
 
 def _record(source: str, pages: Sequence[Tuple[str, Optional[str]]],
             version: str = '0.4.27') -> Dict[str, Any]:
@@ -172,7 +167,6 @@ def test_missing_record_is_refused(results: Path) -> None:
         find_record(results, Path('absent.pdf'))
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_reading_needs_the_source_pdf(results: Path) -> None:
     # The record is found by the PDF's file name, so there must be one.
     context = dataclasses.replace(CONTEXT, source_pdf=None)

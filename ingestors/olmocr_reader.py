@@ -137,7 +137,9 @@ class OlmocrReader:
     def read(self, output: Path, context: ReadContext) -> Document:
         """The document model for ``context.source_pdf`` in the results
         file at ``output``."""
-        assert context.source_pdf is not None  # E6-1b: not yet refused
+        if context.source_pdf is None:
+            raise ValueError(f'{context.doc_id}: olmOCR results are matched '
+                             'by the source_pdf file name; none was given')
         record = find_record(output, context.source_pdf)
         text: str = record['text']
         attributes = record['attributes']

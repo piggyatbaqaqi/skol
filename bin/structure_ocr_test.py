@@ -48,11 +48,6 @@ from structure_ocr import (  # noqa: E402
     shard_of,
 )
 
-# Strict: E6-1b store integration (docs/plans/jats-reader.md §4)
-# is not implemented yet; remove once it is.
-_XFAIL_STORE_INTEGRATION = pytest.mark.xfail(
-    strict=True, reason='E6-1b store integration not yet implemented')
-
 
 WHEN = '2026-12-11T00:00:00+00:00'
 TEXT = ('Pileus convex, 3-5 cm broad, surface dry, '
@@ -87,7 +82,7 @@ TAXPUB_XML = b'''<?xml version="1.0" encoding="UTF-8"?>
   <front><article-meta><title-group>
     <article-title>Two new species</article-title>
   </title-group></article-meta></front>
-  <body><p>Pileus convex.</p></body>
+  <body><p><tp:taxon-name>Pileus</tp:taxon-name> convex.</p></body>
 </article>
 '''
 JATS_XML = b'''<?xml version="1.0" encoding="UTF-8"?>
@@ -744,7 +739,6 @@ def _xml_digest(ingest: FakeDatabase, doc_id: str) -> str:
     return digest
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_classify_routes_documents_with_xml() -> None:
     ingest = _xml_ingest()
     store = FakeDatabase(DOCUMENTS_DB)
@@ -756,7 +750,6 @@ def test_classify_routes_documents_with_xml() -> None:
     assert counts == collections.Counter(jats=4, docling=2)
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_classify_records_the_xml_digest_and_format() -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -772,7 +765,6 @@ def test_classify_records_the_xml_digest_and_format() -> None:
     assert store['djvu']['xml_digest'] is None
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_classify_again_skips_unchanged_xml_documents() -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -783,7 +775,6 @@ def test_classify_again_skips_unchanged_xml_documents() -> None:
     assert store.writes == writes
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_classify_redoes_a_document_whose_xml_arrives() -> None:
     ingest = _digital_ingest(1)
     store = _classified(ingest)
@@ -803,7 +794,6 @@ def test_classify_never_writes_the_ingest_database_for_xml() -> None:
     assert ingest.writes == before
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_reads_xml_into_the_store(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -821,7 +811,6 @@ def test_jats_pass_reads_xml_into_the_store(tmp_path: Path) -> None:
     assert load_raw(store, 'taxpub') is None
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_records_a_failure_and_keeps_its_xml_fields(
         tmp_path: Path) -> None:
     ingest = _xml_ingest()
@@ -834,7 +823,6 @@ def test_jats_pass_records_a_failure_and_keeps_its_xml_fields(
         _xml_digest(ingest, 'brokenxml'), 'jats')
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_retries_a_failure_once_the_xml_is_fixed(
         tmp_path: Path) -> None:
     ingest = _xml_ingest()
@@ -848,7 +836,6 @@ def test_jats_pass_retries_a_failure_once_the_xml_is_fixed(
     assert store['brokenxml']['route'] == 'jats'
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_skips_unchanged_documents(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -858,7 +845,6 @@ def test_jats_pass_skips_unchanged_documents(tmp_path: Path) -> None:
     assert counts == collections.Counter(skipped=3, error=1)
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_reads_again_for_a_new_reader_version(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ingest = _xml_ingest()
@@ -870,7 +856,6 @@ def test_jats_pass_reads_again_for_a_new_reader_version(
     assert store['taxpub']['provenance']['reader_version'] == '99'
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_force_reads_everything(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -879,7 +864,6 @@ def test_jats_pass_force_reads_everything(tmp_path: Path) -> None:
     assert counts == collections.Counter(read=3, error=1)
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_doc_ids_limit_and_shards(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -896,7 +880,6 @@ def test_jats_pass_doc_ids_limit_and_shards(tmp_path: Path) -> None:
         assert done == {i for i in jats_ids if shard_of(i, 2) <= k}
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_touches_only_jats_documents(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -905,7 +888,6 @@ def test_jats_pass_touches_only_jats_documents(tmp_path: Path) -> None:
     assert {i: store[i] for i in ('djvu', 'declaredonly')} == before
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_never_writes_the_ingest_database(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -914,7 +896,6 @@ def test_jats_pass_never_writes_the_ingest_database(tmp_path: Path) -> None:
     assert ingest.writes == before
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_jats_pass_leaves_no_scratch_files(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -923,7 +904,6 @@ def test_jats_pass_leaves_no_scratch_files(tmp_path: Path) -> None:
     assert not work.exists() or not any(work.iterdir())
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_engine_passes_leave_jats_documents_alone(tmp_path: Path) -> None:
     ingest = _xml_ingest()
     store = _classified(ingest)
@@ -932,7 +912,6 @@ def test_engine_passes_leave_jats_documents_alone(tmp_path: Path) -> None:
     assert sorted(engine.stems) == ['declaredonly', 'djvu']
 
 
-@_XFAIL_STORE_INTEGRATION
 def test_main_route_jats(tmp_path: Path,
                          capsys: pytest.CaptureFixture[str]) -> None:
     server = FakeServer()
