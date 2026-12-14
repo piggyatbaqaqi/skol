@@ -239,6 +239,15 @@ def test_provenance_of_taxpub(taxpub: Document) -> None:
     assert p.languages == ('en',)
 
 
+def test_provenance_names_the_readers_own_version(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Provenance records the reader's ``name`` and ``version``, which
+    the store compares with them to decide what to read again."""
+    monkeypatch.setattr(JatsReader, 'version', '99')
+    p = _read(tmp_path, PLAIN).provenance
+    assert (p.reader, p.reader_version) == (JatsReader.name, '99')
+
+
 def test_provenance_of_plain_jats(tmp_path: Path) -> None:
     """No TaxPub element, no dtd-version and no xml:lang: the engine is
     plain JATS, its version unknown, and the languages the context's."""

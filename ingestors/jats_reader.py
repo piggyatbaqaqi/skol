@@ -646,7 +646,7 @@ class JatsReader:
                 source_kind=SourceKind.JATS,
                 engine='taxpub' if taxpub else 'jats',
                 engine_version=root.get('dtd-version') or '',
-                reader=READER_NAME,
-                reader_version=READER_VERSION,
+                reader=self.name,
+                reader_version=self.version,
                 recorded_at=context.recorded_at,
                 languages=(lang,) if lang else context.languages))
