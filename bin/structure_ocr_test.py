@@ -48,6 +48,11 @@ from structure_ocr import (  # noqa: E402
     shard_of,
 )
 
+# Strict: a listed attachment that can't be fetched (zero-length in
+# CouchDB) still crashes the passes; remove once it doesn't.
+_XFAIL_UNFETCHABLE = pytest.mark.xfail(
+    strict=True, reason='unfetchable attachments not yet handled')
+
 
 WHEN = '2026-12-11T00:00:00+00:00'
 TEXT = ('Pileus convex, 3-5 cm broad, surface dry, '
@@ -283,6 +288,27 @@ def test_classify_records_evidence_and_digest() -> None:
         ingest['scan']['_attachments']['article.pdf']['digest'])
     assert scan['ingest_db'] == 'skol_dev'
     assert 'PDF' in store['broken']['error']
+
+
+@_XFAIL_UNFETCHABLE
+def test_classify_records_an_unfetchable_pdf_as_an_error(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    # CouchDB answers 404 for a zero-length attachment, so the PDF is
+    # listed but can't be fetched (one such document in skol_dev,
+    # 2026-12-14).  It is an error record, and the pass goes on.
+    ingest = _ingest()
+    fetch = ingest.get_attachment
+    monkeypatch.setattr(
+        ingest, 'get_attachment',
+        lambda doc_id, name: None if doc_id == 'digital' else fetch(
+            doc_id, name))
+    store = FakeDatabase(DOCUMENTS_DB)
+    counts = classify_pass(ingest, store, ingest_name='skol_dev',
+                           recorded_at=WHEN)
+    assert store['digital']['route'] == 'error'
+    assert 'article.pdf' in store['digital']['error']
+    assert store['scan']['route'] == 'olmocr'
+    assert counts['error'] == 2   # this one and 'broken'
 
 
 def test_classify_never_writes_the_ingest_database() -> None:
@@ -834,6 +860,25 @@ def test_jats_pass_retries_a_failure_once_the_xml_is_fixed(
     counts = _jats(ingest, store, tmp_path)
     assert counts == collections.Counter(read=1, skipped=3)
     assert store['brokenxml']['route'] == 'jats'
+
+
+@_XFAIL_UNFETCHABLE
+def test_unfetchable_xml_is_an_error_not_a_crash(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # As for a zero-length PDF: classify can't detect the format of an
+    # undeclared XML it can't fetch, so it gets no record; the JATS pass
+    # records an error for a declared one.
+    ingest = _xml_ingest()
+    fetch = ingest.get_attachment
+    monkeypatch.setattr(
+        ingest, 'get_attachment',
+        lambda doc_id, name: None if doc_id in ('jatsonly', 'undeclared')
+        and name == 'article.xml' else fetch(doc_id, name))
+    store = _classified(ingest)
+    assert 'undeclared' not in store
+    counts = _jats(ingest, store, tmp_path)
+    assert counts == collections.Counter(read=1, error=2)
+    assert 'article.xml' in store['jatsonly']['error']
 
 
 def test_jats_pass_skips_unchanged_documents(tmp_path: Path) -> None:
