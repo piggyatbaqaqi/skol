@@ -100,3 +100,8 @@ test DOIs reached a usable pair.
 2. Whether development needs to be split further by source (Pensoft
    apart from PMC) for treatment-level work, given TaxPub is the only
    source with treatment markup.
+3. One work can carry two DOIs: a preprint and its published version,
+   or a Zenodo deposit and the article.  E6-6b (document dedup) will
+   find these after the split is fixed.  Proposed rule: a dedup group
+   whose DOIs fall in different splits is kept out of test scoring and
+   listed, rather than reassigned, so test membership never moves.
