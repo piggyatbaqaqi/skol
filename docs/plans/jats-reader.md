@@ -192,6 +192,31 @@ Block.spans: Tuple[InlineSpan, ...] = ()
     abbreviated (*C.* for *Cortinarius*);
   * an `xref`'s target id;
   * a link's `href`.
+* **Span decisions, approved with the tests (2026-12-14):**
+  1. A name part keeps `rank` and, whenever present, `reg`.
+  2. A taxon name keeps its `object-id` children's ids in metadata as
+     `object-id:<content-type>` (`object-id:mycobank`,
+     `object-id:arpha`); they are not text.
+  3. `abbrev content-type="institution"` → `Institution-code`; any
+     other `abbrev` → `abbrev`, its expansion as `title`.
+  4. Any other `named-content` → `named-content` with its verbatim
+     `content-type` (and `specific-use`, which holds the GeoJSON point
+     of a `geo-json` coordinate).
+  5. `tp:taxon-authority` → `TaxonAuthority`, `tp:taxon-status` →
+     `TaxonStatus`.  Origin is `taxpub` exactly for TaxPub elements.
+  6. Citation parts are labelled with their element name (`surname`,
+     `year`, `source`, …), only inside a citation (`mixed-citation`,
+     `element-citation`, `tp:nomenclature-citation`).  A DOI `pub-id`
+     → `DOI`.
+  7. A table's spans index its HTML text, covering the escaped cell
+     text.
+  8. Not kept: `id`, `xlink:type`, `name-style`.
+  9. Unknown inline elements make no span.
+  10. Typography: `italic`, `bold`, `superscript`, `subscript` only
+      (no small caps, underline or monospace in the local documents).
+  A span never covers surrounding whitespace, and an element with no
+  text makes none.  Exact ties keep document order (outer first).
+  Reader version 2.
 * **Schema:** `document-model/2`.  `from_dict` keeps reading
   `document-model/1` as blocks with no spans, so the 409 stored local
   records stay loadable.  The markdown printer can render italic and
