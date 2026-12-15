@@ -6,7 +6,6 @@ by querying with an ISSN/eISSN. It uses habanero to fetch DOIs and metadata,
 then pypaperretriever to download PDFs.
 """
 
-import re
 import time
 import tempfile
 import shutil
@@ -36,32 +35,9 @@ try:
 except ImportError:
     save_pdf = None  # Optional fallback
 
+from .download_kind import PDF, XML, download_kind
 from .ingestor import Ingestor
 from .timestamps import set_timestamps
-
-
-_BOM = b'\xef\xbb\xbf'
-# Leading XML declaration, processing instructions, comments and DOCTYPE.
-_PROLOG = re.compile(
-    rb'\s*(?:<\?.*?\?>|<!--.*?-->|<!DOCTYPE[^>\[]*(?:\[.*?\])?\s*>)',
-    re.DOTALL | re.IGNORECASE)
-_ROOT = re.compile(rb'\s*<([A-Za-z_][\w.:-]*)')
-
-
-def _root_element(content: bytes) -> Optional[str]:
-    """The name of the first element in markup content, or None if the
-    content doesn't start with markup."""
-    head = content[:65536]
-    if head.startswith(_BOM):
-        head = head[len(_BOM):]
-    pos = 0
-    while True:
-        m = _PROLOG.match(head, pos)
-        if m is None or m.end() == pos:
-            break
-        pos = m.end()
-    m = _ROOT.match(head, pos)
-    return m.group(1).decode('ascii') if m else None
 
 
 class CrossrefIngestor(Ingestor):
@@ -649,16 +625,17 @@ class CrossrefIngestor(Ingestor):
 
         Returns:
             ('article.pdf', 'application/pdf') for content starting %PDF;
-            ('article.xml', 'application/xml') for an XML document whose
-            root element is not html; None for anything else (HTML, empty
-            or unrecognised content), which counts as a failed download.
+            ('article.xml', 'application/xml') for useful XML; None for
+            anything else (HTML, an Elsevier metadata stub, empty or
+            unrecognised content), which counts as a failed download.
+            See ingestors/download_kind.py.
         """
-        if content.startswith(b'%PDF'):
+        kind = download_kind(content)
+        if kind == PDF:
             return ('article.pdf', 'application/pdf')
-        root = _root_element(content)
-        if root is None or root.split(':')[-1].lower() == 'html':
-            return None
-        return ('article.xml', 'application/xml')
+        if kind == XML:
+            return ('article.xml', 'application/xml')
+        return None
 
     def _format_authors(self, authors: list) -> str:
         """

@@ -11,6 +11,7 @@ from typing import Dict, List, Optional
 from unittest.mock import MagicMock, patch, PropertyMock
 from uuid import uuid5, NAMESPACE_URL
 
+import pytest
 
 from .crossref import CrossrefIngestor
 
@@ -1048,7 +1049,8 @@ HTML_SAMPLES = {
 }
 
 PDF_ATTACHMENT = (PDF, 'article.pdf', 'application/pdf')
-ELSEVIER_ATTACHMENT = (ELSEVIER_XML, 'article.xml', 'application/xml')
+
+STUB_NOT_IMPLEMENTED = 'Y4Anwky7 Elsevier stub not implemented'
 JATS_ATTACHMENT = (JATS_XML, 'article.xml', 'application/xml')
 
 
@@ -1067,8 +1069,15 @@ class TestDetectContentTypeY4Anwky7(unittest.TestCase):
         self.assertEqual(self.ing._detect_content_type(JATS_XML),
                          ('article.xml', 'application/xml'))
 
+    @pytest.mark.xfail(strict=True, reason=STUB_NOT_IMPLEMENTED)
+    def test_elsevier_metadata_stub_is_not_a_document(self):
+        """Elsevier's answer to a caller not entitled to the full text:
+        coredata only, nothing Crossref doesn't already give us."""
+        self.assertIsNone(self.ing._detect_content_type(ELSEVIER_XML))
+
     def test_elsevier_full_text_is_xml(self):
-        self.assertEqual(self.ing._detect_content_type(ELSEVIER_XML),
+        from .download_kind_test import ELSEVIER_FULL_TEXT
+        self.assertEqual(self.ing._detect_content_type(ELSEVIER_FULL_TEXT),
                          ('article.xml', 'application/xml'))
 
     def test_xml_with_byte_order_mark(self):
@@ -1125,21 +1134,28 @@ class TestPdfSearchY4Anwky7(unittest.TestCase):
         ing._try_paperscraper.assert_called_once()
 
     def test_xml_kept_and_search_goes_on_to_a_pdf(self):
-        ing = _searching_ingestor(tdm=ELSEVIER_XML, retriever=PDF,
+        ing = _searching_ingestor(tdm=JATS_XML, retriever=PDF,
                                   scraper=PDF)
-        self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT, PDF_ATTACHMENT])
+        self.assertEqual(_search(ing), [JATS_ATTACHMENT, PDF_ATTACHMENT])
         ing._try_citation_pdf_url.assert_called_once()
         ing._try_pypaperretriever.assert_called_once()
         ing._try_paperscraper.assert_not_called()
 
     def test_xml_only(self):
-        ing = _searching_ingestor(tdm=ELSEVIER_XML)
-        self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT])
+        ing = _searching_ingestor(tdm=JATS_XML)
+        self.assertEqual(_search(ing), [JATS_ATTACHMENT])
         ing._try_paperscraper.assert_called_once()
 
     def test_first_xml_wins(self):
-        ing = _searching_ingestor(tdm=ELSEVIER_XML, citation=JATS_XML)
-        self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT])
+        other = JATS_XML.replace(b'<front/>', b'<front><x/></front>')
+        ing = _searching_ingestor(tdm=JATS_XML, citation=other)
+        self.assertEqual(_search(ing), [JATS_ATTACHMENT])
+
+    @pytest.mark.xfail(strict=True, reason=STUB_NOT_IMPLEMENTED)
+    def test_elsevier_stub_is_a_failed_download(self):
+        ing = _searching_ingestor(tdm=ELSEVIER_XML, citation=PDF)
+        self.assertEqual(_search(ing), [PDF_ATTACHMENT])
+        ing._try_citation_pdf_url.assert_called_once()
 
     def test_html_is_a_failed_download(self):
         for name, html in HTML_SAMPLES.items():
@@ -1175,7 +1191,7 @@ class TestIngestWorkAttachmentsY4Anwky7(unittest.TestCase):
 
     def test_xml_and_pdf_both_stored(self):
         _ing, db = self._ingest(
-            attachments=[ELSEVIER_ATTACHMENT, PDF_ATTACHMENT])
+            attachments=[JATS_ATTACHMENT, PDF_ATTACHMENT])
         names = [c.args[2] for c in db.put_attachment.call_args_list]
         self.assertEqual(names, ['article.xml', 'article.pdf'])
         types = [c.args[3] for c in db.put_attachment.call_args_list]
