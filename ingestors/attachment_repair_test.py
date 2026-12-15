@@ -8,9 +8,11 @@ import pytest
 from .attachment_repair import (
     CARD, MOVED, REMOVED, REPAIRS_FIELD, apply_repair, plan_repair, run)
 from .crossref_test import ELSEVIER_XML, HTML_SAMPLES, JATS_XML, PDF
+from .download_kind_test import HEADLESS_PDF
 from .fake_couchdb import FakeDatabase, attachment_digest
 
 NOW = '2026-12-15T22:00:00+00:00'
+DAMAGED_NOT_IMPLEMENTED = 'Y4Anwky7 damaged PDF not implemented'
 OTHER_XML = JATS_XML.replace(b'<front/>', b'<front><x/></front>')
 
 
@@ -85,6 +87,12 @@ def test_xml_identical_to_article2_dropped() -> None:
     doc = _doc(article_pdf=JATS_XML, article_xml=OTHER_XML,
                article2_xml=JATS_XML)
     assert plan_repair(doc, JATS_XML)['kind'] == 'xml-duplicate'
+
+
+@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
+def test_damaged_pdf_kept() -> None:
+    """A PDF missing its first bytes is kept for a person to look at."""
+    assert plan_repair(_doc(article_pdf=HEADLESS_PDF), HEADLESS_PDF) is None
 
 
 # --------------------------------------------------------------- apply
@@ -244,3 +252,18 @@ def test_pdf_read_only_in_part() -> None:
     db.get_attachment = spy  # type: ignore[method-assign]
     run(db, write=False, now=NOW)
     assert max(reads) <= 65536
+
+
+@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
+def test_damaged_pdfs_reported_not_repaired() -> None:
+    db = _db(
+        {'_id': 'headless', 'journal': 'FUSE', 'issn': ['2589-3823'],
+         'files': {'article.pdf': HEADLESS_PDF}},
+        {'_id': 'good', 'journal': 'FUSE', 'issn': ['2589-3823'],
+         'files': {'article.pdf': PDF}},
+    )
+    counts = run(db, write=True, now=NOW)
+    assert counts['repaired'] == {}
+    assert counts['damaged_pdf'] == ['headless']
+    assert counts['reingest'] == []
+    assert _attachments(db, 'headless') == {'article.pdf': HEADLESS_PDF}

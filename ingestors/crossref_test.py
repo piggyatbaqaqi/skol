@@ -1171,6 +1171,34 @@ class TestPdfSearchY4Anwky7(unittest.TestCase):
         self.assertEqual(_search(ing), [PDF_ATTACHMENT])
 
 
+class TestDamagedPdfY4Anwky7(unittest.TestCase):
+    """A PDF missing its first bytes is a last resort: the search goes on,
+    and it is stored as article.pdf only if no clean PDF turns up."""
+
+    def setUp(self):
+        from .download_kind_test import HEADLESS_PDF
+        self.headless = HEADLESS_PDF
+
+    def test_clean_pdf_preferred(self):
+        ing = _searching_ingestor(tdm=self.headless, retriever=PDF)
+        self.assertEqual(_search(ing), [PDF_ATTACHMENT])
+        ing._try_pypaperretriever.assert_called_once()
+
+    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 damaged PDF')
+    def test_damaged_pdf_kept_as_last_resort(self):
+        ing = _searching_ingestor(tdm=self.headless)
+        self.assertEqual(_search(ing), [
+            (self.headless, 'article.pdf', 'application/pdf')])
+        ing._try_paperscraper.assert_called_once()
+
+    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 damaged PDF')
+    def test_damaged_pdf_with_xml(self):
+        ing = _searching_ingestor(tdm=JATS_XML, citation=self.headless)
+        self.assertEqual(_search(ing), [
+            JATS_ATTACHMENT,
+            (self.headless, 'article.pdf', 'application/pdf')])
+
+
 class TestIngestWorkAttachmentsY4Anwky7(unittest.TestCase):
     """_ingest_work stores every attachment the search returns."""
 

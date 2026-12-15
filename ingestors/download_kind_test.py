@@ -5,8 +5,19 @@ import pytest
 
 from .crossref_test import ELSEVIER_XML, HTML_SAMPLES, JATS_XML, PDF
 from .download_kind import (
-    DOCUMENT_KINDS, ELSEVIER_STUB, EMPTY, HTML, PDF as PDF_KIND, UNKNOWN,
-    XML, download_kind, root_element)
+    DOCUMENT_KINDS, ELSEVIER_STUB, EMPTY, HTML, PDF as PDF_KIND, PDF_DAMAGED,
+    UNKNOWN, XML, download_kind, root_element)
+
+DAMAGED_NOT_IMPLEMENTED = 'Y4Anwky7 damaged PDF not implemented'
+
+# Shortened from skol_dev a37a3389 (2026-12-15): a 187 MB volume whose
+# first bytes are missing.  PyMuPDF opens it: 280 pages.
+HEADLESS_PDF = (
+    b'.1[aid=10327748])>>/Subtype/Link/Border[0 0 0]/Rect[118 238.89 190 '
+    b'250.89]>>\nendobj\n159 0 obj\n<</P 1 0 R>>\nendobj\n'
+    b'xref\n0 1\n0000000000 65535 f \ntrailer\n<</Size 160/Root 1 0 R>>\n'
+    b'startxref\n116\n%%EOF\n'
+)
 
 # An Elsevier response that does carry the article (an entitled caller).
 ELSEVIER_FULL_TEXT = (
@@ -73,3 +84,27 @@ def test_root_element_skips_prolog() -> None:
 
 def test_root_element_of_text_is_none() -> None:
     assert root_element(b'hello') is None
+
+
+@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
+def test_pdf_header_after_leading_bytes() -> None:
+    """PDF readers accept %PDF anywhere in the first 1024 bytes."""
+    assert download_kind(b'\r\n' * 20 + PDF) == PDF_KIND
+
+
+def test_pdf_header_too_late() -> None:
+    assert download_kind(b'x' * 2000 + PDF) == UNKNOWN
+
+
+@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
+def test_headless_pdf() -> None:
+    assert download_kind(HEADLESS_PDF) == PDF_DAMAGED
+
+
+def test_eof_marker_alone_is_not_a_pdf() -> None:
+    """%%EOF in text that has no PDF objects is not a damaged PDF."""
+    assert download_kind(b'some log output\n%%EOF\n') == UNKNOWN
+
+
+def test_damaged_pdf_is_not_a_document_kind() -> None:
+    assert PDF_DAMAGED not in DOCUMENT_KINDS

@@ -15,6 +15,9 @@ PDF = 'pdf'
 XML = 'xml'
 HTML = 'html'
 ELSEVIER_STUB = 'elsevier-stub'
+#: PDF body and trailer without its first bytes: no %PDF header, but it
+#: ends %%EOF.  PyMuPDF rebuilds such files; 6 found in skol_dev.
+PDF_DAMAGED = 'pdf-damaged'
 EMPTY = 'empty'
 UNKNOWN = 'unknown'
 
