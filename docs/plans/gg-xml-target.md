@@ -126,9 +126,67 @@ Two consequences follow:
   MycoKeys 117 and 125 and IMA Fungus 17.  An article that is missing
   today may be present later; `bin/backfill_plazi_uuids.py` already
   re-checks on a schedule.
-- **Not yet measured:** what fraction of *SKOL's* corpus Plazi
-  covers.  The `plazi.uuids` stamps on the production ingest docs
-  answer that with a count.
+
+#### Measured on SKOL's corpus (GG-0, 2026-12-14)
+
+A read-only count of the `plazi` stamps on production `skol_dev`
+(49 658 documents).  `bin/backfill_plazi_uuids.py` wrote them in
+November and December 2026, and a known article
+(10.3114/persoonia.2025.54.07) carries its 23 treatment UUIDs, so they
+are current.
+
+| Documents | Count |
+|---|---|
+| With a DOI | 43 063 |
+| Looked up | 42 864 |
+| — in Plazi | **2 180 (5.1%)**, holding 12 175 treatments |
+| — not in Plazi | 40 684 |
+| Lookup failed | 104 |
+| Not yet looked up | 95 |
+| No DOI (never looked up) | 6 595 |
+
+- **Seven of 73 journals have any article in Plazi:**
+
+  | Journal | Articles in Plazi | Treatments |
+  |---|---|---|
+  | MycoKeys | 1 802 of 2 041 looked up (88%) | 8 406 |
+  | IMA Fungus | 116 (10%) | 1 644 |
+  | Cryptogamie, Mycologie | 61 (6%) | 329 |
+  | Persoonia (both journal names) | 45 | 912 |
+  | Fungal Systematics and Evolution | 2 | 10 |
+  | no journal recorded | 154 | 874 |
+
+- **Persoonia: recent issues only.** 41 of the 54 articles with
+  `10.3114` DOIs (2025 on) are in Plazi, but only 4 of the 480 with
+  `10.3767` DOIs (2017–2024).
+- **None at all:** Mycologia (14 182 documents), Journal of Fungi
+  (14 066), Mycotaxon (4 298), Mycobiology, Medical Mycology Case
+  Reports, and Studies in Mycology (740, all `10.1016/j.simyco` DOIs,
+  although Plazi holds 193 Studies in Mycology treatments; probably
+  from other years or another DOI series, not checked).
+- **By decade:** hits only in the 2010s (235) and 2020s (871), plus
+  1 074 undated.  Nothing before 2010.
+- **Route (a stand-in):** the stamps don't record the route.  Of the
+  documents with TaxPub XML (from Pensoft), 1 037 of 1 269 looked up
+  are in Plazi (82%).  MycoKeys is Pensoft-published, so its 1 802
+  articles are almost certainly the Pensoft route.  That leaves about
+  380 articles for the curated route.  `checkinUser` in each treatment
+  (GG-1) gives the exact answer.
+- **Plazi's largest curated fungal sources are not in SKOL's corpus
+  at all:** Phytotaxa (7 958 treatments), Zootaxa, European Journal of
+  Taxonomy and Biodiversity Data Journal.  Plazi could add documents
+  to SKOL, not only short-circuit ones SKOL already has.
+
+**What this means:**
+
+- **GG-1** fetches about 12 200 treatment XMLs for 2 180 articles: 3½
+  to 7 hours at 1–2 s pacing.
+- **GG-5** (short-circuit) would skip processing for 5% of documents
+  with a DOI, mostly MycoKeys.
+- **Training data for scanned documents:** the curated route holds
+  nothing from before 2010 in SKOL's corpus.  Its value for the scans
+  is as a model of curated output, not as pairs of scans and
+  treatments.
 
 ### 2.5 Retrieval
 
