@@ -85,10 +85,10 @@ def test_crossref_ingestor(
         verbosity=verbosity
     )
 
-    # Override _download_pdf_with_pypaperretriever if skipping PDFs
+    # Override _download_attachments if skipping PDFs
     if skip_pdf:
         print("PDF downloads disabled for faster testing")
-        ingestor._download_pdf_with_pypaperretriever = lambda doi: None
+        ingestor._download_attachments = lambda doi, work: []
 
     # Run ingestion
     print()

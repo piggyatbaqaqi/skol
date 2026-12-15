@@ -10,7 +10,7 @@ import time
 import tempfile
 import shutil
 from pathlib import Path
-from typing import Any, Dict, Iterator, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 from io import BytesIO
 
 try:
@@ -297,10 +297,9 @@ class CrossrefIngestor(Ingestor):
         # Try four PDF sources in order: TDM link, citation_pdf_url meta-tag,
         # pypaperretriever's publisher resolver, then paperscraper as last
         # resort.  Each falls through to the next on failure.
-        attachment_data = self._download_pdf_with_pypaperretriever(doi, work)
+        attachments = self._download_attachments(doi, work)
 
-        if attachment_data:
-            content, filename, content_type = attachment_data
+        for content, filename, content_type in attachments:
             # Attach content to document
             if self.verbosity >= 3:
                 print(f"  Attaching {filename} ({len(content)} bytes)")
@@ -314,9 +313,30 @@ class CrossrefIngestor(Ingestor):
 
             if self.verbosity >= 2:
                 print(f"  Successfully ingested with {filename}")
-        else:
+        if not attachments:
             if self.verbosity >= 2:
                 print("  Could not download PDF or XML")
+
+    def _download_attachments(
+            self, doi: str, work: Dict[str, Any]
+    ) -> List[Tuple[bytes, str, str]]:
+        """
+        Search the PDF sources for one work (Trello Y4Anwky7).
+
+        Sources are tried in order: TDM link, citation_pdf_url,
+        pypaperretriever, paperscraper.  Only content starting ``%PDF`` is
+        stored as ``article.pdf``, and it ends the search.  The first XML
+        found is kept as ``article.xml`` and the search goes on.  HTML and
+        anything unrecognised count as a failed download.
+
+        Returns:
+            (content, filename, content_type) for each attachment to store:
+            ``article.xml`` first if one was found, then ``article.pdf`` if
+            one was found.  Empty if neither was.
+        """
+        # Skeleton: the old single-result search, until Y4Anwky7 lands.
+        found = self._download_pdf_with_pypaperretriever(doi, work)
+        return [found] if found else []
 
     def _download_pdf_with_pypaperretriever(
             self, doi: str, work: Dict[str, Any]) -> Optional[tuple]:

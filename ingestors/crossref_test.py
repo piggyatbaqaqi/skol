@@ -7,9 +7,11 @@ ISSN normalization, constructor parameters, and the PDF download pipeline.
 """
 
 import unittest
-from typing import Dict
+from typing import Dict, List, Optional
 from unittest.mock import MagicMock, patch, PropertyMock
 from uuid import uuid5, NAMESPACE_URL
+
+import pytest
 
 from .crossref import CrossrefIngestor
 
@@ -82,15 +84,17 @@ class TestContentTypeDetection(unittest.TestCase):
         self.assertEqual(filename, 'article.xml')
         self.assertEqual(content_type, 'application/xml')
 
-    def test_unknown_defaults_to_pdf(self):
-        content = b'\x89PNG\r\n\x1a\n some image data'
-        filename, content_type = self.ing._detect_content_type(content)
-        self.assertEqual(filename, 'article.pdf')
-        self.assertEqual(content_type, 'application/pdf')
+    # Y4Anwky7: only %PDF is a PDF.  Anything unrecognised used to be
+    # stored as article.pdf; now it is not a document at all (None).
 
-    def test_empty_content_defaults_to_pdf(self):
-        filename, content_type = self.ing._detect_content_type(b'')
-        self.assertEqual(filename, 'article.pdf')
+    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 not implemented')
+    def test_unknown_is_not_a_document(self):
+        content = b'\x89PNG\r\n\x1a\n some image data'
+        self.assertIsNone(self.ing._detect_content_type(content))
+
+    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 not implemented')
+    def test_empty_content_is_not_a_document(self):
+        self.assertIsNone(self.ing._detect_content_type(b''))
 
 
 class TestFormatAuthors(unittest.TestCase):
@@ -241,8 +245,8 @@ class TestDocumentIdStability(unittest.TestCase):
 
         ing = _make_ingestor(db=db)
         # Stub out PDF download so _ingest_work only creates the doc
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()
@@ -278,13 +282,13 @@ class TestSkipExisting(unittest.TestCase):
         db.__getitem__ = MagicMock(return_value=existing)
 
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock()
+        ing._download_attachments = MagicMock()
 
         work = _make_work()
         ing._ingest_work(work)
 
         # Should not attempt download
-        ing._download_pdf_with_pypaperretriever.assert_not_called()
+        ing._download_attachments.assert_not_called()
 
     def test_add_pdf_to_existing_without_attachment(self):
         """Download PDF for existing doc that has no PDF attachment."""
@@ -298,14 +302,14 @@ class TestSkipExisting(unittest.TestCase):
 
         ing = _make_ingestor(db=db)
         pdf_content = b'%PDF-1.4 content'
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=(pdf_content, 'article.pdf', 'application/pdf')
+        ing._download_attachments = MagicMock(
+            return_value=[(pdf_content, 'article.pdf', 'application/pdf')]
         )
 
         work = _make_work()
         ing._ingest_work(work)
 
-        ing._download_pdf_with_pypaperretriever.assert_called_once()
+        ing._download_attachments.assert_called_once()
         db.put_attachment.assert_called_once()
 
     def test_existing_doc_without_attachments_key(self):
@@ -316,15 +320,15 @@ class TestSkipExisting(unittest.TestCase):
         db.__getitem__ = MagicMock(return_value=existing)
 
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()
         ing._ingest_work(work)
 
         # Should attempt download (no _attachments means no PDF)
-        ing._download_pdf_with_pypaperretriever.assert_called_once()
+        ing._download_attachments.assert_called_once()
 
 
 class TestIssnNormalization(unittest.TestCase):
@@ -389,8 +393,8 @@ class TestIngestWork(unittest.TestCase):
         db.__contains__ = MagicMock(return_value=False)
 
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()
@@ -422,8 +426,8 @@ class TestIngestWork(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work(title=None)
@@ -437,8 +441,8 @@ class TestIngestWork(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()
@@ -691,8 +695,8 @@ class TestAbstractExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -710,8 +714,8 @@ class TestAbstractExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()  # no abstract field
@@ -729,8 +733,8 @@ class TestReferenceExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -749,8 +753,8 @@ class TestReferenceExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -764,8 +768,8 @@ class TestReferenceExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()  # no reference field
@@ -783,8 +787,8 @@ class TestSubjectExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -801,8 +805,8 @@ class TestSubjectExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()
@@ -820,8 +824,8 @@ class TestArticleTypeExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -839,8 +843,8 @@ class TestLanguageExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -854,8 +858,8 @@ class TestLanguageExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work()
@@ -873,8 +877,8 @@ class TestIssnExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -888,8 +892,8 @@ class TestIssnExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -909,8 +913,8 @@ class TestPublisherExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -928,8 +932,8 @@ class TestCitationCountExtraction(unittest.TestCase):
         db = MagicMock()
         db.__contains__ = MagicMock(return_value=False)
         ing = _make_ingestor(db=db)
-        ing._download_pdf_with_pypaperretriever = MagicMock(
-            return_value=None
+        ing._download_attachments = MagicMock(
+            return_value=[]
         )
 
         work = _make_work_full()
@@ -967,9 +971,9 @@ class TestPdfDownloadPipeline(unittest.TestCase):
     def test_download_reaches_the_pdf_sources(self):
         ing = self._ingestor()
         work = self._work()
-        result = ing._download_pdf_with_pypaperretriever(work['DOI'], work)
+        result = ing._download_attachments(work['DOI'], work)
         self.assertEqual(
-            result, (b'%PDF-1.4 content', 'article.pdf', 'application/pdf'))
+            result, [(b'%PDF-1.4 content', 'article.pdf', 'application/pdf')])
         ing.http_client.get.assert_called_once()
         self.assertEqual(ing.http_client.get.call_args.args[0], self.TDM_URL)
 
@@ -980,6 +984,239 @@ class TestPdfDownloadPipeline(unittest.TestCase):
         ing._ingest_work(self._work())
         db.put_attachment.assert_called_once()
         self.assertEqual(db.put_attachment.call_args.args[2], 'article.pdf')
+
+
+# ---------------------------------------------------------------------------
+# Trello Y4Anwky7: keep looking for a PDF.
+#
+# The samples below are shortened from article.pdf attachments found in
+# skol_dev on 2026-12-15 (tokens and nonces replaced).  In skol_dev 3,155
+# such attachments are HTML and 1,893 are Elsevier full-text XML.
+# ---------------------------------------------------------------------------
+
+PDF = b'%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<< /Type /Catalog >>\nendobj\n'
+
+# Mycoscience and Cryptogamie Mycologie, via the Elsevier TDM link.
+ELSEVIER_XML = (
+    b'<full-text-retrieval-response '
+    b'xmlns="http://www.elsevier.com/xml/svapi/article/dtd" '
+    b'xmlns:ce="http://www.elsevier.com/xml/common/dtd">'
+    b'<coredata><prism:doi>10.1016/j.myc.2015.01.001</prism:doi></coredata>'
+    b'</full-text-retrieval-response>'
+)
+
+JATS_XML = (
+    b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    b'<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing '
+    b'DTD v1.2 20190208//EN" "JATS-journalpublishing1.dtd">\n'
+    b'<article xmlns:xlink="http://www.w3.org/1999/xlink"><front/></article>'
+)
+
+HTML_SAMPLES = {
+    # MDPI (Journal of Fungi) bot check with a meta refresh.
+    'bot_check': (
+        b'<!DOCTYPE html><html><head> <meta charset="utf-8"> '
+        b'<meta http-equiv="refresh" content="5; '
+        b'URL=\'/2309-608X/9/10/1019/pdf?bm-verify=TOKEN\'">'
+    ),
+    # Google reCAPTCHA challenge page, lower-case doctype.
+    'recaptcha': (
+        b'<!doctype html><html lang="en-US" dir="ltr"><head>'
+        b'<base href="https://www.google.com/recaptcha/challengepage/">'
+    ),
+    # "Preparing to download ..." page with leading blank lines, no doctype.
+    'preparing': (
+        b'\n\n\n\n<html>\n  <head>\n    <meta name="viewport" '
+        b'content="width=device-width, initial-scale=1.0">\n'
+        b'    <title>Preparing to download ...</title>\n'
+    ),
+    # Upper-case META, attributes on the html element.
+    'robots': (
+        b'<html style="height:100%"><head>'
+        b'<META NAME="ROBOTS" CONTENT="NOINDEX, NOFOLLOW">'
+    ),
+    # A landing page served instead of the PDF.
+    'landing': (
+        b'\n\n\n\n<!DOCTYPE html>\n<html lang="en" '
+        b'class="nexus-font-support">\n\n\n<head>\n'
+        b'    <meta charset="utf-8"/>\n    <title>\n        Rethinking'
+    ),
+    # XHTML: an XML declaration, but the root element is html.
+    'xhtml': (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" '
+        b'"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">\n'
+        b'<html xmlns="http://www.w3.org/1999/xhtml"><head>'
+    ),
+}
+
+PDF_ATTACHMENT = (PDF, 'article.pdf', 'application/pdf')
+ELSEVIER_ATTACHMENT = (ELSEVIER_XML, 'article.xml', 'application/xml')
+JATS_ATTACHMENT = (JATS_XML, 'article.xml', 'application/xml')
+
+NOT_IMPLEMENTED = 'Y4Anwky7 not implemented'
+
+
+class TestDetectContentTypeY4Anwky7(unittest.TestCase):
+    """_detect_content_type returns (filename, content_type) for a PDF or
+    an XML document, and None for anything else."""
+
+    def setUp(self):
+        self.ing = _make_ingestor()
+
+    def test_pdf(self):
+        self.assertEqual(self.ing._detect_content_type(PDF),
+                         ('article.pdf', 'application/pdf'))
+
+    def test_jats_with_doctype(self):
+        self.assertEqual(self.ing._detect_content_type(JATS_XML),
+                         ('article.xml', 'application/xml'))
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_elsevier_full_text_is_xml(self):
+        self.assertEqual(self.ing._detect_content_type(ELSEVIER_XML),
+                         ('article.xml', 'application/xml'))
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_xml_with_byte_order_mark(self):
+        content = b'\xef\xbb\xbf' + JATS_XML
+        self.assertEqual(self.ing._detect_content_type(content),
+                         ('article.xml', 'application/xml'))
+
+    def test_xml_with_comment_before_root(self):
+        content = (b'<?xml version="1.0"?>\n<!-- generated -->\n'
+                   b'<pmc-articleset><article/></pmc-articleset>')
+        self.assertEqual(self.ing._detect_content_type(content),
+                         ('article.xml', 'application/xml'))
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_html_samples_are_not_documents(self):
+        for name, content in HTML_SAMPLES.items():
+            with self.subTest(name):
+                self.assertIsNone(self.ing._detect_content_type(content))
+
+
+def _searching_ingestor(tdm: Optional[bytes] = None,
+                        citation: Optional[bytes] = None,
+                        retriever: Optional[bytes] = None,
+                        scraper: Optional[bytes] = None):
+    """An ingestor whose four PDF sources return the given bytes (None is
+    a failed download)."""
+    ing = _make_ingestor()
+    ing._try_tdm_link = MagicMock(return_value=tdm)
+    ing._try_citation_pdf_url = MagicMock(return_value=citation)
+    ing._try_pypaperretriever = MagicMock(return_value=retriever)
+    ing._try_paperscraper = MagicMock(return_value=scraper)
+    return ing
+
+
+def _search(ing) -> List[tuple]:
+    work = _make_work()
+    return ing._download_attachments(work['DOI'], work)
+
+
+class TestPdfSearchY4Anwky7(unittest.TestCase):
+    """_download_attachments tries the sources in order.  A PDF ends the
+    search.  The first XML is kept and the search goes on.  HTML, empty
+    and unrecognised content count as failed downloads."""
+
+    def test_first_source_pdf_ends_the_search(self):
+        ing = _searching_ingestor(tdm=PDF, citation=PDF)
+        self.assertEqual(_search(ing), [PDF_ATTACHMENT])
+        ing._try_citation_pdf_url.assert_not_called()
+        ing._try_pypaperretriever.assert_not_called()
+        ing._try_paperscraper.assert_not_called()
+
+    def test_nothing_found(self):
+        ing = _searching_ingestor()
+        self.assertEqual(_search(ing), [])
+        ing._try_paperscraper.assert_called_once()
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_xml_kept_and_search_goes_on_to_a_pdf(self):
+        ing = _searching_ingestor(tdm=ELSEVIER_XML, retriever=PDF,
+                                  scraper=PDF)
+        self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT, PDF_ATTACHMENT])
+        ing._try_citation_pdf_url.assert_called_once()
+        ing._try_pypaperretriever.assert_called_once()
+        ing._try_paperscraper.assert_not_called()
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_xml_only(self):
+        ing = _searching_ingestor(tdm=ELSEVIER_XML)
+        self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT])
+        ing._try_paperscraper.assert_called_once()
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_first_xml_wins(self):
+        ing = _searching_ingestor(tdm=ELSEVIER_XML, citation=JATS_XML)
+        self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT])
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_html_is_a_failed_download(self):
+        for name, html in HTML_SAMPLES.items():
+            with self.subTest(name):
+                ing = _searching_ingestor(tdm=html, citation=PDF)
+                self.assertEqual(_search(ing), [PDF_ATTACHMENT])
+                ing._try_citation_pdf_url.assert_called_once()
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_html_everywhere_stores_nothing(self):
+        html = HTML_SAMPLES['bot_check']
+        ing = _searching_ingestor(tdm=html, citation=html, retriever=html,
+                                  scraper=html)
+        self.assertEqual(_search(ing), [])
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_empty_download_is_a_failed_download(self):
+        ing = _searching_ingestor(tdm=b'', retriever=PDF)
+        self.assertEqual(_search(ing), [PDF_ATTACHMENT])
+
+
+class TestIngestWorkAttachmentsY4Anwky7(unittest.TestCase):
+    """_ingest_work stores every attachment the search returns."""
+
+    def _ingest(self, existing: Optional[Dict] = None,
+                attachments: Optional[List[tuple]] = None):
+        db = MagicMock()
+        db.__contains__ = MagicMock(return_value=existing is not None)
+        if existing is not None:
+            db.__getitem__ = MagicMock(return_value=existing)
+        ing = _make_ingestor(db=db)
+        ing._download_attachments = MagicMock(return_value=attachments or [])
+        ing._ingest_work(_make_work())
+        return ing, db
+
+    def test_xml_and_pdf_both_stored(self):
+        _ing, db = self._ingest(
+            attachments=[ELSEVIER_ATTACHMENT, PDF_ATTACHMENT])
+        names = [c.args[2] for c in db.put_attachment.call_args_list]
+        self.assertEqual(names, ['article.xml', 'article.pdf'])
+        types = [c.args[3] for c in db.put_attachment.call_args_list]
+        self.assertEqual(types, ['application/xml', 'application/pdf'])
+
+    def test_xml_only_document_searched_again(self):
+        """A document holding only article.xml has no PDF yet, so a later
+        run searches again."""
+        existing = {'_id': 'fake', '_attachments': {
+            'article.xml': {'content_type': 'application/xml'}}}
+        ing, _db = self._ingest(existing=existing)
+        ing._download_attachments.assert_called_once()
+
+    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
+    def test_html_never_stored(self):
+        """End to end through the real search: a source that serves HTML
+        leaves no attachment."""
+        db = MagicMock()
+        db.__contains__ = MagicMock(return_value=False)
+        db.save.return_value = ('fake_id', 'fake_rev')
+        ing = _make_ingestor(db=db)
+        ing._try_tdm_link = MagicMock(return_value=HTML_SAMPLES['recaptcha'])
+        ing._try_citation_pdf_url = MagicMock(return_value=None)
+        ing._try_pypaperretriever = MagicMock(return_value=None)
+        ing._try_paperscraper = MagicMock(return_value=None)
+        ing._ingest_work(_make_work())
+        db.put_attachment.assert_not_called()
 
 
 if __name__ == '__main__':
