@@ -19,9 +19,6 @@ from ingestors.user_agent import (  # noqa: E402
 EXPECTED = ('SKOL/1.0 (synoptickeyof.life scraper; '
             '+https://synoptickeyof.life; mailto:piggy@synoptickeyof.life)')
 
-xfail = pytest.mark.xfail(
-    strict=True, reason='User-Agent: tests first, not implemented yet')
-
 
 @pytest.fixture(autouse=True)
 def _no_contact_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -30,13 +27,11 @@ def _no_contact_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 # --- the string ------------------------------------------------------------
 
-@xfail
 def test_default_user_agent() -> None:
     assert DEFAULT_CONTACT == 'piggy@synoptickeyof.life'
     assert skol_user_agent() == EXPECTED
 
 
-@xfail
 def test_contact_argument_beats_environment_beats_default(
         monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(CONTACT_ENV, 'scraper@synoptickeyof.life')
@@ -45,7 +40,6 @@ def test_contact_argument_beats_environment_beats_default(
         'mailto:ops@example.org)')
 
 
-@xfail
 @pytest.mark.parametrize('bad', [
     '', 'nobody', 'a b@example.org', 'a@example.org\r\nX-Evil: 1',
     'a@example.org)', '<a@example.org>'])
@@ -54,7 +48,6 @@ def test_refuses_a_contact_that_is_not_a_plain_address(bad: str) -> None:
         skol_user_agent(bad)
 
 
-@xfail
 def test_is_a_safe_header_value() -> None:
     value = skol_user_agent()
     assert value.isascii() and value.isprintable()
@@ -62,7 +55,6 @@ def test_is_a_safe_header_value() -> None:
 
 # --- the shared rate-limited client ----------------------------------------
 
-@xfail
 def test_rate_limited_client_defaults_to_skol_user_agent(
         monkeypatch: pytest.MonkeyPatch) -> None:
     from ingestors import rate_limited_client
@@ -89,33 +81,37 @@ def test_rate_limited_client_defaults_to_skol_user_agent(
 # --- clients that call requests directly -----------------------------------
 
 class _Reply:
+    """A reply carrying ``payload`` as its JSON: gnparser answers with a
+    list, gnfinder with ``{"names": [...]}``."""
+
+    def __init__(self, payload: Any) -> None:
+        self.payload = payload
+
     def raise_for_status(self) -> None:
         pass
 
-    def json(self) -> Dict[str, Any]:
-        return {'names': []}
+    def json(self) -> Any:
+        return self.payload
 
 
-@xfail
 def test_gnparser_identifies_itself(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: Dict[str, Any] = {}
 
     def fake_get(url: str, **kwargs: Any) -> _Reply:
         seen.update(kwargs)
-        return _Reply()
+        return _Reply([])
 
     monkeypatch.setattr(gnparser_client.requests, 'get', fake_get)
     gnparser_client.parse_authorship_after_name('Fr. 1821')
     assert seen['headers']['User-Agent'] == EXPECTED
 
 
-@xfail
 def test_gnfinder_identifies_itself(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: Dict[str, Any] = {}
 
     def fake_post(url: str, **kwargs: Any) -> _Reply:
         seen.update(kwargs)
-        return _Reply()
+        return _Reply({'names': []})
 
     monkeypatch.setattr(gnfinder_client.requests, 'post', fake_post)
     gnfinder_client.find_names('Amanita muscaria grows here.')
@@ -164,6 +160,10 @@ def test_the_scan_finds_literals() -> None:
         assert not _LITERAL.search(line), line
 
 
-@xfail
+@pytest.mark.xfail(
+    strict=True,
+    reason='two User-Agent lines carry personal addresses; the operator '
+           'replaces them (bin/enrich_ann_merged.py, '
+           'ingestors/extract_plaintext.py)')
 def test_no_other_user_agent_literals() -> None:
     assert _literal_user_agents() == []

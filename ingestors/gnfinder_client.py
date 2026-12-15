@@ -22,6 +22,8 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from ingestors.user_agent import skol_user_agent
+
 _DEFAULT_URL = "https://finder.globalnames.org/api/v1/find"
 _DEFAULT_TIMEOUT = 30  # seconds
 _DEFAULT_RETRIES = 3
@@ -94,6 +96,7 @@ def find_names(
             resp = requests.post(
                 gnfinder_url,
                 json=payload,
+                headers={'User-Agent': skol_user_agent()},
                 timeout=timeout,
                 verify=verify,
             )

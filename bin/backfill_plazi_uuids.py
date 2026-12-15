@@ -80,6 +80,7 @@ from env_config import (  # type: ignore[import]  # noqa: E402
 from ingestors.rate_limited_client import (  # noqa: E402
     RateLimitedHttpClient,
 )
+from ingestors.user_agent import skol_user_agent  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -87,10 +88,7 @@ from ingestors.rate_limited_client import (  # noqa: E402
 # ---------------------------------------------------------------------------
 
 _DEFAULT_PLAZI_URL = 'https://tb.plazi.org/GgServer'
-_USER_AGENT = (
-    'skol-plazi-backfill/1.0 '
-    '(https://synoptickeyof.life)'
-)
+_USER_AGENT = skol_user_agent()
 # Source tag bumped 2026-06-10 to mark the srsStats migration.
 # Docs whose `source` is the old `plazi:GgSrvApi:v1` were stamped
 # via the searchByDOI endpoint (which matched against LnkDoi); a

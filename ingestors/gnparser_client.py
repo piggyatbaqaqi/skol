@@ -19,6 +19,8 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from ingestors.user_agent import skol_user_agent
+
 _DEFAULT_URL = "https://parser.globalnames.org/api/v1"
 _DEFAULT_TIMEOUT = 30  # seconds
 _DEFAULT_RETRIES = 3
@@ -147,7 +149,9 @@ def _batch_parse(
         if attempt > 0:
             time.sleep(_BACKOFF_BASE * (2 ** (attempt - 1)))
         try:
-            resp = requests.get(url, timeout=timeout)
+            resp = requests.get(
+                url, timeout=timeout,
+                headers={'User-Agent': skol_user_agent()})
             resp.raise_for_status()
             return resp.json()  # type: ignore[no-any-return]
         except (requests.HTTPError, requests.Timeout, requests.ConnectionError) as exc:

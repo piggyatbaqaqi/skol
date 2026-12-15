@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from env_config import get_env_config, create_redis_client
+from ingestors.user_agent import skol_user_agent  # noqa: E402
 
 # ============================================================================
 # Constants
@@ -78,7 +79,7 @@ def download_institutions(verbosity: int = 1) -> List[Dict[str, Any]]:
 
     # Set headers to identify as a legitimate client
     headers = {
-        'User-Agent': 'SKOL/1.0 (Synoptic Key of Life; https://synoptickeyof.life)',
+        'User-Agent': skol_user_agent(),
         'Accept': 'application/json',
     }
 
@@ -118,7 +119,7 @@ def get_institution_by_code(code: str, verbosity: int = 1) -> Optional[Dict[str,
         print(f"Fetching {url}...")
 
     headers = {
-        'User-Agent': 'SKOL/1.0 (Synoptic Key of Life; https://synoptickeyof.life)',
+        'User-Agent': skol_user_agent(),
         'Accept': 'application/json',
     }
 

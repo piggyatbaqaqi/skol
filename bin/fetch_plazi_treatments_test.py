@@ -120,8 +120,6 @@ def test_limit_and_refetch_are_passed_on(
     assert seen['now'] <= datetime.now(timezone.utc)
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='User-Agent: tests first, not implemented yet')
 def test_main_builds_a_polite_rate_limited_client(
         monkeypatch: pytest.MonkeyPatch) -> None:
     made: Dict[str, Any] = {}

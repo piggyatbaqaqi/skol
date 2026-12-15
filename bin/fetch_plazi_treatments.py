@@ -5,8 +5,8 @@ Fetch Plazi's GG-XML treatments of the ingest database's articles into
 docs/plans/gg-xml-target.md §2.5).
 
 Plazi is a small community service: requests go through the shared
-rate-limited client, 1-2 s apart by default, with a generic
-User-Agent.  Production runs are the operator's.
+rate-limited client, 1-2 s apart by default, identified by SKOL's
+User-Agent (ingestors/user_agent.py).  Production runs are the operator's.
 
 Usage::
 
@@ -35,8 +35,8 @@ from ingestors.plazi_treatments import (  # noqa: E402
     DEFAULT_PLAZI_URL, TREATMENTS_DB, run)
 from ingestors.rate_limited_client import (  # noqa: E402
     RateLimitedHttpClient)
+from ingestors.user_agent import skol_user_agent  # noqa: E402
 
-USER_AGENT = 'skol-research/0.1'
 DEFAULT_RATE_LIMIT_MIN_MS = 1000
 DEFAULT_RATE_LIMIT_MAX_MS = 2000
 
@@ -94,7 +94,7 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
         store = None if dry_run else server.create(name)
     if http_client is None:
         http_client = RateLimitedHttpClient(
-            user_agent=USER_AGENT,
+            user_agent=skol_user_agent(),
             rate_limit_min_ms=args.rate_limit_min_ms,
             rate_limit_max_ms=args.rate_limit_max_ms,
             verbosity=int(config.get('verbosity', 1) or 0))

@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'bin'))
 
 from env_config import get_env_config
 from ingestors.timestamps import set_timestamps
+from ingestors.user_agent import skol_user_agent  # noqa: E402
 
 
 # Rate limit tracking per domain
@@ -58,7 +59,7 @@ DEFAULT_RATE_LIMIT_MIN_MS = 2000
 DEFAULT_RATE_LIMIT_MAX_MS = 5000
 
 # User agent for requests
-USER_AGENT = "SKOL-PDFDownloader/1.0 (https://github.com/piggyatbaqaqi/skol; scholarly research)"
+USER_AGENT = skol_user_agent()
 
 
 def get_robots_parser(domain: str) -> Optional[RobotFileParser]:

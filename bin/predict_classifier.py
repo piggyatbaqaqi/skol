@@ -260,7 +260,6 @@ def redownload_pdf_from_url(
         else:
             # Create a simple client for one-off downloads
             client = RateLimitedHttpClient(
-                user_agent='SKOL-Classifier/1.0',
                 verbosity=verbosity,
                 timeout=60
             )
@@ -819,7 +818,6 @@ def predict_and_save(
                 couch_db = couch_server[config['ingest_db_name']]
                 # Create shared HTTP client for rate-limited downloads
                 http_client = RateLimitedHttpClient(
-                    user_agent='SKOL-Classifier/1.0',
                     verbosity=verbosity,
                     timeout=60
                 )
@@ -1043,7 +1041,6 @@ def predict_and_save(
 
                 # Create shared HTTP client for rate-limited downloads
                 http_client = RateLimitedHttpClient(
-                    user_agent='SKOL-Classifier/1.0',
                     verbosity=verbosity,
                     timeout=60
                 )

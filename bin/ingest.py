@@ -46,6 +46,7 @@ from skol_share import share_file
 # Support both direct execution and module execution
 try:
     from .bhl import BhlIngestor
+    from .user_agent import skol_user_agent
     from .static_sources import StaticSourceState
     from .licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from .crossref import CrossrefIngestor
@@ -65,6 +66,7 @@ try:
     from .publications import PublicationRegistry
 except ImportError:
     from ingestors.bhl import BhlIngestor
+    from ingestors.user_agent import skol_user_agent
     from ingestors.static_sources import StaticSourceState
     from ingestors.licenses import POLICY_FILE as LICENSE_POLICY_FILE
     from ingestors.crossref import CrossrefIngestor
@@ -247,8 +249,9 @@ Environment Variables for Work Control:
     parser.add_argument(
         '--user-agent',
         type=str,
-        default='synoptickeyof.life',
-        help='User agent string for HTTP requests (default: synoptickeyof.life)'
+        default=None,
+        help="User agent string for HTTP requests (default: SKOL's, "
+             'from ingestors/user_agent.py)'
     )
     parser.add_argument(
         '--robots-url',
@@ -381,7 +384,7 @@ def check_force(config: Dict, force: bool, skip_existing: bool) -> None:
 def run_ingestion(
     db: couchdb.Database,
     config: Dict,
-    user_agent: str = 'synoptickeyof.life',
+    user_agent: Optional[str] = None,
     robots_url: Optional[str] = None,
     verbosity: int = 2,
     dry_run: bool = False,
@@ -417,6 +420,9 @@ def run_ingestion(
             ingestor must declare ``SUPPORTS_FORCE``
     """
     check_force(config, force, skip_existing)
+
+    if user_agent is None:
+        user_agent = skol_user_agent()
 
     # Set up robot parser
     source = config.get('source', 'unknown')

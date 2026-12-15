@@ -149,7 +149,7 @@ def main() -> int:
     robots = RobotFileParser('https://archive.org/robots.txt')
     robots.read()
     client = RateLimitedHttpClient(
-        user_agent='synoptickeyof.life', robot_parser=robots,
+        robot_parser=robots,
         verbosity=verbosity, rate_limit_min_ms=1000, rate_limit_max_ms=3000)
 
     def fetch(identifier: str) -> Dict[str, Any]:
