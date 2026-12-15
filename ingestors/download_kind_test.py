@@ -8,8 +8,6 @@ from .download_kind import (
     DOCUMENT_KINDS, ELSEVIER_STUB, EMPTY, HTML, PDF as PDF_KIND, UNKNOWN,
     XML, download_kind, root_element)
 
-NOT_IMPLEMENTED = 'Y4Anwky7 Elsevier stub not implemented'
-
 # An Elsevier response that does carry the article (an entitled caller).
 ELSEVIER_FULL_TEXT = (
     b'<full-text-retrieval-response '
@@ -57,7 +55,6 @@ def test_unknown(content: bytes) -> None:
     assert download_kind(content) == UNKNOWN
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
 def test_elsevier_metadata_stub() -> None:
     """All 1,893 Elsevier files in skol_dev (2026-12-15) are this shape:
     coredata only, about 1.8 KB."""

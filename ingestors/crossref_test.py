@@ -1049,8 +1049,6 @@ HTML_SAMPLES = {
 }
 
 PDF_ATTACHMENT = (PDF, 'article.pdf', 'application/pdf')
-
-STUB_NOT_IMPLEMENTED = 'Y4Anwky7 Elsevier stub not implemented'
 JATS_ATTACHMENT = (JATS_XML, 'article.xml', 'application/xml')
 
 
@@ -1069,7 +1067,6 @@ class TestDetectContentTypeY4Anwky7(unittest.TestCase):
         self.assertEqual(self.ing._detect_content_type(JATS_XML),
                          ('article.xml', 'application/xml'))
 
-    @pytest.mark.xfail(strict=True, reason=STUB_NOT_IMPLEMENTED)
     def test_elsevier_metadata_stub_is_not_a_document(self):
         """Elsevier's answer to a caller not entitled to the full text:
         coredata only, nothing Crossref doesn't already give us."""
@@ -1151,7 +1148,6 @@ class TestPdfSearchY4Anwky7(unittest.TestCase):
         ing = _searching_ingestor(tdm=JATS_XML, citation=other)
         self.assertEqual(_search(ing), [JATS_ATTACHMENT])
 
-    @pytest.mark.xfail(strict=True, reason=STUB_NOT_IMPLEMENTED)
     def test_elsevier_stub_is_a_failed_download(self):
         ing = _searching_ingestor(tdm=ELSEVIER_XML, citation=PDF)
         self.assertEqual(_search(ing), [PDF_ATTACHMENT])

@@ -65,5 +65,7 @@ def download_kind(content: bytes) -> str:
         return UNKNOWN
     if root.split(':')[-1].lower() == 'html':
         return HTML
-    # Skeleton: elsevier-stub is not told apart yet (Y4Anwky7).
+    if (root.split(':')[-1] == 'full-text-retrieval-response'
+            and b'<originalText' not in content):
+        return ELSEVIER_STUB
     return XML

@@ -31,7 +31,6 @@ def _no_env(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
-@pytest.mark.xfail(strict=True, reason='Y4Anwky7 repair')
 def test_default_is_a_dry_run(capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
     before = server['skol_dev'].writes
@@ -44,7 +43,6 @@ def test_default_is_a_dry_run(capsys: pytest.CaptureFixture[str]) -> None:
     assert out['repaired'] == {'html': 1}
 
 
-@pytest.mark.xfail(strict=True, reason='Y4Anwky7 repair')
 def test_write(capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
     repair_attachments.main(['--ingest-db-name', 'skol_dev', '--write'],

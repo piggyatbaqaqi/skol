@@ -10,8 +10,6 @@ from .attachment_repair import (
 from .crossref_test import ELSEVIER_XML, HTML_SAMPLES, JATS_XML, PDF
 from .fake_couchdb import FakeDatabase, attachment_digest
 
-pytestmark = pytest.mark.xfail(strict=True, reason='Y4Anwky7 repair')
-
 NOW = '2026-12-15T22:00:00+00:00'
 OTHER_XML = JATS_XML.replace(b'<front/>', b'<front><x/></front>')
 

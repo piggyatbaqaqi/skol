@@ -23,7 +23,13 @@ without an ``article.pdf``.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, Optional
+import collections
+import re
+from io import BytesIO
+from typing import Any, Dict, Iterable, List, Optional
+
+from .download_kind import PDF, XML, download_kind
+from .timestamps import set_timestamps
 
 CARD = 'Y4Anwky7'
 SOURCE = 'article.pdf'
@@ -34,6 +40,9 @@ HEAD_BYTES = 65536
 
 MOVED = 'moved'
 REMOVED = 'removed'
+XML_DUPLICATE = 'xml-duplicate'
+
+_XML_NAME = re.compile(r'article(\d*)\.xml\Z')
 
 
 def plan_repair(doc: Dict[str, Any], content: bytes
@@ -47,7 +56,28 @@ def plan_repair(doc: Dict[str, Any], content: bytes
     XML identical to an existing ``article.xml``; ``to`` is the new
     attachment name for a move, else None.
     """
-    raise NotImplementedError('Y4Anwky7 repair')
+    attachments = doc.get('_attachments', {})
+    if SOURCE not in attachments:
+        return None
+    kind = download_kind(content)
+    if kind == PDF:
+        return None
+    if kind != XML:
+        return {'action': REMOVED, 'kind': kind, 'to': None}
+    digest = attachments[SOURCE].get('digest')
+    numbers = set()
+    for name, meta in attachments.items():
+        m = _XML_NAME.match(name)
+        if m is None:
+            continue
+        if digest is not None and meta.get('digest') == digest:
+            return {'action': REMOVED, 'kind': XML_DUPLICATE, 'to': None}
+        numbers.add(int(m.group(1) or 1))
+    n = 1
+    while n in numbers:
+        n += 1
+    to = 'article.xml' if n == 1 else f'article{n}.xml'
+    return {'action': MOVED, 'kind': XML, 'to': to}
 
 
 def apply_repair(doc: Dict[str, Any], plan: Dict[str, Any],
@@ -60,7 +90,13 @@ def apply_repair(doc: Dict[str, Any], plan: Dict[str, Any],
     ``from`` (``article.pdf``), ``to``, and the removed attachment's
     ``digest`` and ``length``.
     """
-    raise NotImplementedError('Y4Anwky7 repair')
+    removed = doc.get('_attachments', {}).pop(SOURCE, {})
+    entry = {'date': now, 'card': CARD, 'action': plan['action'],
+             'kind': plan['kind'], 'from': SOURCE, 'to': plan['to'],
+             'digest': removed.get('digest'),
+             'length': removed.get('length')}
+    doc.setdefault(REPAIRS_FIELD, []).append(entry)
+    return entry
 
 
 def run(db: Any, *, write: bool, now: str,
@@ -79,4 +115,78 @@ def run(db: Any, *, write: bool, now: str,
     ``reingest`` lists the ISSNs of the repaired documents that have no
     PDF now, for re-running the ingest.
     """
-    raise NotImplementedError('Y4Anwky7 repair')
+    ids: Iterable[str] = list(doc_ids) if doc_ids is not None else list(db)
+    checked = pdf = 0
+    repaired: Dict[str, int] = collections.Counter()
+    moved_to: Dict[str, int] = collections.Counter()
+    by_journal: Dict[str, int] = collections.Counter()
+    reingest = set()
+    done = 0
+    for doc_id in ids:
+        if doc_id.startswith('_design/'):
+            continue
+        if limit is not None and done >= limit:
+            break
+        doc = db.get(doc_id)
+        if doc is None:
+            continue
+        checked += 1
+        if SOURCE not in doc.get('_attachments', {}):
+            continue
+        content = _read(db, doc_id)
+        if content.startswith(b'%PDF'):
+            pdf += 1
+            continue
+        plan = plan_repair(doc, content)
+        if plan is None:
+            pdf += 1
+            continue
+        done += 1
+        repaired[plan['kind']] += 1
+        if plan['to']:
+            moved_to[plan['to']] += 1
+        by_journal[str(doc.get('journal', ''))] += 1
+        reingest.update(_issns(doc))
+        if write:
+            _write(db, doc, plan, content, now)
+    return {'write': write, 'checked': checked, 'pdf': pdf,
+            'repaired': dict(repaired), 'moved_to': dict(moved_to),
+            'by_journal': dict(by_journal), 'reingest': sorted(reingest)}
+
+
+def _read(db: Any, doc_id: str) -> bytes:
+    """``article.pdf``'s bytes: only the first HEAD_BYTES if they start
+    %PDF, else the whole attachment."""
+    blob = db.get_attachment(doc_id, SOURCE)
+    if blob is None:
+        return b''
+    try:
+        head: bytes = blob.read(HEAD_BYTES)
+        if head.startswith(b'%PDF'):
+            return head
+        rest: bytes = blob.read()
+        return head + rest
+    finally:
+        close = getattr(blob, 'close', None)
+        if close is not None:
+            close()
+
+
+def _issns(doc: Dict[str, Any]) -> List[str]:
+    issn = doc.get('issn') or []
+    if isinstance(issn, str):
+        issn = [issn]
+    return [str(i) for i in issn if i]
+
+
+def _write(db: Any, doc: Dict[str, Any], plan: Dict[str, Any],
+           content: bytes, now: str) -> None:
+    """Add the moved attachment (if any), then save ``doc`` without
+    article.pdf and with the repair entry: two revisions.  A run stopped
+    between them leaves an identical copy, which the next run drops."""
+    if plan['action'] == MOVED:
+        db.put_attachment(doc, BytesIO(content), plan['to'],
+                          'application/xml')
+    apply_repair(doc, plan, now)
+    set_timestamps(doc)
+    db.save(doc)
