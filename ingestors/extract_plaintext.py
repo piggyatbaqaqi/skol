@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 
 from ingestors.jats_to_yedda import extract_text, strip_ns
 from ingestors.rate_limited_client import RateLimitedHttpClient
+from ingestors.user_agent import skol_user_agent
 from pdf_section_extractor import PDFSectionExtractor
 
 # NCBI E-utilities base URL
@@ -27,7 +28,7 @@ _EFETCH_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 _JATS_SKIP_TAGS = frozenset({"object-id"})
 
 # NCBI E-utilities user agent
-_NCBI_USER_AGENT = "skol/1.0 (taxonomy extraction; mailto:piggy@baqaqi.com)"
+_NCBI_USER_AGENT = skol_user_agent()
 
 
 def plaintext_from_pdf(pdf_bytes: bytes) -> str:

@@ -160,10 +160,5 @@ def test_the_scan_finds_literals() -> None:
         assert not _LITERAL.search(line), line
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='two User-Agent lines carry personal addresses; the operator '
-           'replaces them (bin/enrich_ann_merged.py, '
-           'ingestors/extract_plaintext.py)')
 def test_no_other_user_agent_literals() -> None:
     assert _literal_user_agents() == []

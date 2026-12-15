@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from env_config import get_env_config  # type: ignore[import]  # noqa: E402
-
+from ingestors.user_agent import skol_user_agent  # noqa:E402
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -59,7 +59,7 @@ _DOI_RE = re.compile(
 )
 _FIRST_PAGE_FALLBACK_CHARS = 4000
 _CROSSREF_URL = "https://api.crossref.org/works/{}"
-_USER_AGENT = "skol-enrich/1.0 (mailto:piggy.yarroll@gmail.com)"
+_USER_AGENT = skol_user_agent()
 _HTTP_TIMEOUT = 30
 _HTTP_RETRIES = 3
 _HTTP_BACKOFF = 2.0
