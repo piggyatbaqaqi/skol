@@ -175,7 +175,14 @@ are current.
 - **Plazi's largest curated fungal sources are not in SKOL's corpus
   at all:** Phytotaxa (7 958 treatments), Zootaxa, European Journal of
   Taxonomy and Biodiversity Data Journal.  Plazi could add documents
-  to SKOL, not only short-circuit ones SKOL already has.
+  to SKOL, not only short-circuit ones SKOL already has.  GG-7
+  (BVEYsGxd) harvests them.  **Decision (operator, 2026-12-14):** SKOL
+  relies on Plazi's due diligence that the treatment material it
+  serves is not copyrightable.  The harvest takes only what Plazi
+  serves (treatments and their article metadata), not the publisher's
+  full article.  It takes no figures, because Plazi's copies of
+  figures carry their own licences.  Each harvested document's
+  provenance records this decision.
 
 **What this means:**
 
