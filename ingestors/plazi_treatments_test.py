@@ -31,6 +31,12 @@ CURATED_DOI = '10.3114/persoonia.2025.54.07'
 # Pensoft route, MycoKeys.
 OTHER_ID = '2757D973FE1557F7B635D27D8BFFAA59'
 OTHER_DOI = '10.3897/mycokeys.127.174823'
+# Curated route, Persoonia; an identification key, docType="key".
+KEY_ID = '9C19878F706EFFD4FF7617C4FAA4B5A3'
+KEY_DOI = '10.3114/persoonia.2025.54.01'
+
+# GG-1 rerun, 2026-12-15: 17 keys refused as not_treatment.
+_KEYS = pytest.mark.xfail(strict=True, reason='docType="key" not accepted yet')
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 
@@ -123,6 +129,23 @@ def test_parse_a_curated_treatment() -> None:
         'taxonomicNames', 'treatmentCitations', 'treatments')
 
 
+@_KEYS
+def test_parse_an_identification_key() -> None:
+    key = parse_treatment(_xml(KEY_ID))
+    assert key.doc_type == 'key'
+    assert key.uuid == KEY_ID
+    assert key.master_doc_id == '6020FFF7704CFFF7FFF71349FFEDB244'
+    assert key.doc_version == 4
+    assert key.doi == KEY_DOI
+    assert key.route == CURATED
+
+
+@_KEYS
+@pytest.mark.parametrize('uuid', [PENSOFT_ID, CURATED_ID, OTHER_ID])
+def test_parse_reports_a_treatment_as_a_treatment(uuid: str) -> None:
+    assert parse_treatment(_xml(uuid)).doc_type == 'treatment'
+
+
 def test_parse_tolerates_missing_optional_attributes() -> None:
     xml = (f'<document docType="treatment" docId="{CURATED_ID}">'
            '<treatment/></document>').encode()
@@ -207,6 +230,7 @@ def test_needs_fetch() -> None:
 
 # --- fetch_one -------------------------------------------------------------
 
+@_KEYS
 def test_fetch_one_stores_the_record_and_the_xml() -> None:
     store = FakeDatabase('skol_plazi_treatments_inbound')
     http = _Http()
@@ -230,6 +254,7 @@ def test_fetch_one_stores_the_record_and_the_xml() -> None:
         'approved_facets': [
             'bibliography', 'illustrations', 'materialsCitations', 'tables',
             'taxonomicNames', 'treatmentCitations', 'treatments'],
+        'doc_type': 'treatment',
         'xml_digest': 'sha256:' + hashlib.sha256(xml).hexdigest(),
         'url': treatment_url(CURATED_ID),
         'fetched_at': NOW.isoformat(),
@@ -238,6 +263,34 @@ def test_fetch_one_stores_the_record_and_the_xml() -> None:
     assert _attachment(store, CURATED_ID) == xml
     assert record['_attachments'][XML_ATTACHMENT]['content_type'] == \
         'application/xml'
+
+
+@_KEYS
+def test_fetch_one_stores_a_key() -> None:
+    store = FakeDatabase('skol_plazi_treatments_inbound')
+    assert fetch_one(KEY_ID, Wanted(KEY_DOI, ['crossref-9']),
+                     http_client=_Http(), store=store,
+                     now=NOW) == 'fetched'
+    record = store[KEY_ID]
+    assert record['doc_type'] == 'key'
+    assert record['fetched_at'] == NOW.isoformat()
+    assert _attachment(store, KEY_ID) == _xml(KEY_ID)
+
+
+@_KEYS
+def test_fetch_one_replaces_an_old_not_treatment_error_on_a_key() -> None:
+    store = FakeDatabase('skol_plazi_treatments_inbound')
+    store.save({'_id': KEY_ID, 'uuid': KEY_ID, 'doi': KEY_DOI,
+                'ingest_ids': ['crossref-9'], 'error': 'not_treatment',
+                'detail': "docType is 'key', not a treatment",
+                'failed_at': (NOW - timedelta(days=1)).isoformat()})
+    assert needs_fetch(store[KEY_ID], NOW)
+    assert fetch_one(KEY_ID, Wanted(KEY_DOI, ['crossref-9']),
+                     http_client=_Http(), store=store,
+                     now=NOW) == 'fetched'
+    record = store[KEY_ID]
+    assert 'error' not in record and 'detail' not in record
+    assert record['doc_type'] == 'key'
 
 
 @pytest.mark.parametrize('response, reason', [

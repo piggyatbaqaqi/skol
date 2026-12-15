@@ -1,0 +1,651 @@
+<document id="BF2EFC550D332CE1ED24D1EE21C26C5E" ID-CLB-Dataset="311814" ID-DOI="10.3114/persoonia.2025.54.01" ID-GBIF-Dataset="3306a3e4-6c39-423f-ae41-5129d4742c95" ID-ISSN="1878-9080" ID-Zenodo-Dep="16898522" IM.bibliography_approvedBy="julia" IM.illustrations_approvedBy="julia" IM.materialsCitations_approvedBy="julia" IM.metadata_approvedBy="julia" IM.tables_approvedBy="julia" IM.taxonomicNames_approvedBy="julia" IM.treatments_approvedBy="julia" checkinTime="1755193211613" checkinUser="felipe" docAuthor="Jerusalem, M., Amalfi, M., Yombiyeni, P., Castillo, G. &amp; Decock, C." docDate="2025" docId="9C19878F706EFFD4FF7617C4FAA4B5A3" docLanguage="en" docName="Persoonia.54.1-46.pdf" docOrigin="Persoonia 54 (1)" docSource="https://doi.org/10.3114/persoonia.2025.54.01" docStyle="DocumentStyle:9F767FD04021790DDB23B84AB6E1E634.1:Persoonia.2025-.journal_article" docStyleId="9F767FD04021790DDB23B84AB6E1E634" docStyleName="Persoonia.2025-.journal_article" docStyleVersion="1" docTitle="Phylloporia Heinemann 1870" docType="key" docVersion="4" lastPageNumber="36" masterDocId="6020FFF7704CFFF7FFF71349FFEDB244" masterDocTitle="A comprehensive multigene phylogeny of Phylloporia (Hymenochaetaceae, Basidiomycota), with an emphasis on tropical African species" masterLastPageNumber="46" masterPageNumber="1" pageNumber="35" updateTime="1755557678818" updateUser="ExternalLinkService" zenodo-license-document="CC-BY-NC-ND-4.0">
+<mods:mods id="CB03D60B707A728B46BE75D82952AA44" xmlns:mods="http://www.loc.gov/mods/v3">
+<mods:titleInfo id="C06C580F0F6FD9084FD00BBD1777C11C">
+<mods:title id="4B99D393E97B99DD4FD6A1EE92815ED1">A comprehensive multigene phylogeny of Phylloporia (Hymenochaetaceae, Basidiomycota), with an emphasis on tropical African species</mods:title>
+</mods:titleInfo>
+<mods:name id="E93978995B1B2F12C8B2478E861C7791" type="personal">
+<mods:role id="FA9454E09BD04656F2DD4595FB4A4F31">
+<mods:roleTerm id="DFE069ABE7F59BB38B8BE517667F0AB2">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="B41C7A2075320FA0A5ADF04B815529B7">Jerusalem, M.</mods:namePart>
+<mods:affiliation id="98A282D331A05E69EC082C637D0164A0">Département de Biologie, Ecologie et Evolution, Université de Liège, Quai Edouard Van Beneden 22, 4020 Liège, Belgium</mods:affiliation>
+</mods:name>
+<mods:name id="60C5A02499B9D64F88E3F3912AC39724" type="personal">
+<mods:role id="58266679859108CE3619E7D94FEFB2A4">
+<mods:roleTerm id="D09C547AAA08BAF2CE857087BB642E93">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="1ED614E5AEE147A4180E555EDA7710AC">Amalfi, M.</mods:namePart>
+<mods:affiliation id="AF15BA9326FC3E5B63D953E47BAF71CF">Service Général de l’Enseignement Supérieur et de la Recherche Scientifique, Fédération Wallonie-Bruxelles, 1080 Brussels, Belgium &amp; Meise Botanic Garden, Niewlaan 32, 1860 Meise, Belgium</mods:affiliation>
+</mods:name>
+<mods:name id="E5A2FECD6C174797105BFC5B25E257C0" type="personal">
+<mods:role id="90E1CF035BD74018EF557D44EA7CD724">
+<mods:roleTerm id="CD23248337FB0AB10FF94591E212B46E">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="5C9F35D277FCD02473B78EC5928125A4">Yombiyeni, P.</mods:namePart>
+<mods:affiliation id="A0258EAB2E75437FC277F1C2563DEA26">Institut de Recherche en Ecologie Tropicale (IRET), BP- 13354 Gros Bouquet, Libreville, Gabon</mods:affiliation>
+</mods:name>
+<mods:name id="8F7D80E1C12708C5294321F77C93A8DD" type="personal">
+<mods:role id="4A91AD9016618AF32CA2CC2D42F7688A">
+<mods:roleTerm id="1EB41B67072865A65E225F28F7B20105">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="25C46C01D96F05F092DC35DF8E7A97B6">Castillo, G.</mods:namePart>
+<mods:affiliation id="F6ED477BC2284D206EE733FBAFD09496">Département de Biologie, Ecologie et Evolution, Université de Liège, Quai Edouard Van Beneden 22, 4020 Liège, Belgium</mods:affiliation>
+</mods:name>
+<mods:name id="3B4002D2F30ECF8FD80E66DAD42E0076" type="personal">
+<mods:role id="5A83DAB7846DC0B72835A6584C5EE867">
+<mods:roleTerm id="DEC6D9DF9F49BD1BC644820930813578">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="9FB8A6F1A8A269D1228C00AF0FA4632F">Decock, C.</mods:namePart>
+<mods:affiliation id="40D103B1D2BB50B6F1ECD913E1F3A268">Université catholique de Louvain (MUCL, BCCM), Earth and Life Institute - Microbiology (ELIM), Université catholique de Louvain, Croix du Sud 2 bte L 7.05.06, 1348 Louvain-la-Neuve, Belgium</mods:affiliation>
+<mods:nameIdentifier id="0FB8BBFE65A77794E93BD48F2FD04182" type="email">cony.decock@uclouvain.be</mods:nameIdentifier>
+</mods:name>
+<mods:typeOfResource id="DA7C20B2447BEFC128B5FCF49875A608">text</mods:typeOfResource>
+<mods:relatedItem id="E796EF97B0E40309FD71108FE2D9BF3F" type="host">
+<mods:titleInfo id="D3C1B6F0130FB1EA9D19787C8C059C3B">
+<mods:title id="BC1D58479818EE660677A6915616BB75">Persoonia</mods:title>
+</mods:titleInfo>
+<mods:part id="C5294B80CD665DFB3F83518DB38ABCFE">
+<mods:date id="C18FA870FBBA748FC00C7F4F0AA55BBA">2025</mods:date>
+<mods:detail id="75D1CA66E8D0694EF621AE41B4FFF55D" type="pubDate">
+<mods:number id="B8409668D2D2DDD077E3B8474F9173F6">2025-04-04</mods:number>
+</mods:detail>
+<mods:detail id="76E10A1FED020F06A4533AD367D41F57" type="volume">
+<mods:number id="7F1DBEA5615C0EC52B4B68F2D2BBB7A1">54</mods:number>
+</mods:detail>
+<mods:detail id="BD6177B7DF15D3ED32C32D6B02A33DB8" type="issue">
+<mods:number id="8D11ACFE0A2FE67995F46C56818AF979">1</mods:number>
+</mods:detail>
+<mods:extent id="9B6E3872B4920C0E091C04B34D1AA0E4" unit="page">
+<mods:start id="D251FA03A563A0B8C2DAEBE8325EFEA5">1</mods:start>
+<mods:end id="B9DB4E11D77A3703AA6D5E416F32199C">46</mods:end>
+</mods:extent>
+</mods:part>
+</mods:relatedItem>
+<mods:location id="C288A9638442B195F059A8BFCFC3AA57">
+<mods:url id="F32F8AA0045847F4652981DE36A89EAE">https://doi.org/10.3114/persoonia.2025.54.01</mods:url>
+</mods:location>
+<mods:classification id="88EF36708BB7CF25D85E4025FE7186D6">journal article</mods:classification>
+<mods:identifier id="310D60E20B512E4A47C97E98EBB80AA7" type="CLB-Dataset">311814</mods:identifier>
+<mods:identifier id="A740FBAB0E471E6EADC1E8717707F100" type="DOI">10.3114/persoonia.2025.54.01</mods:identifier>
+<mods:identifier id="ACFADE4E3D41341CCB1BF6A90E21D665" type="GBIF-Dataset">3306a3e4-6c39-423f-ae41-5129d4742c95</mods:identifier>
+<mods:identifier id="8096E26B4E86B8865FBF633C8C8D6B49" type="ISSN">1878-9080</mods:identifier>
+<mods:identifier id="358F5B988DD20743E332F7379363F5B2" type="Zenodo-Dep">16898522</mods:identifier>
+</mods:mods>
+<treatment id="9C19878F706EFFD4FF7617C4FAA4B5A3" ID-DOI="http://doi.org/10.5281/zenodo.16898564" ID-GBIF-Taxon="268650759" ID-Zenodo-Dep="16898564" LSID="urn:lsid:plazi:treatment:9C19878F706EFFD4FF7617C4FAA4B5A3" httpUri="http://treatment.plazi.org/id/9C19878F706EFFD4FF7617C4FAA4B5A3" lastPageId="35" lastPageNumber="36" pageId="34" pageNumber="35" scope_family="Hymenochaetaceae" scope_kingdom="Fungi">
+<subSubSection id="5CAA6512706EFFD5FF7617C4FC9CB6E2" box="[129,881,1165,1190]" pageId="34" pageNumber="35" type="nomenclature">
+<paragraph id="140F3699706EFFD5FF7617C4FC9CB6E2" blockId="34.[129,881,1165,1190]" box="[129,881,1165,1190]" pageId="34" pageNumber="35">
+<heading id="4F4781F5706EFFD5FF7617C4FC9CB6E2" box="[129,881,1165,1190]" fontSize="36" level="2" pageId="34" pageNumber="35" reason="2">
+<emphasis id="26C4EA8B706EFFD5FF7617C4FC9CB6E2" bold="true" box="[129,881,1165,1190]" pageId="34" pageNumber="35">
+Key to the species of 
+<taxonomicName id="D3B04D1A706EFFD5FE6417C4FDC9B6E2" ID-CoL="8YRVC" ID-ENA="40473" authority="Heinemann, 1870" authorityName="Heinemann" authorityYear="1870" box="[403,548,1165,1190]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="34" pageNumber="35" phylum="Basidiomycota" rank="genus">
+<emphasis id="26C4EA8B706EFFD5FE6417C4FDC9B6E2" bold="true" box="[403,548,1165,1190]" italics="true" pageId="34" pageNumber="35">Phylloporia</emphasis>
+</taxonomicName>
+reported in tropical Africa
+</emphasis>
+</heading>
+</paragraph>
+</subSubSection>
+<subSubSection id="5CAA6512706EFFD4FF7617F4FAA4B5A3" lastPageId="35" lastPageNumber="36" pageId="34" pageNumber="35" type="key">
+<key id="602161A8706EFFD4FF7617F4FAA8B5A3" lastPageId="35" lastPageNumber="36" pageId="34" pageNumber="35">
+<keyStep id="AF442E3C706EFFD5FF7617F4FA2FB74A" pageId="34" pageNumber="35">
+<paragraph id="140F3699706EFFD5FF7617F4FA2FB690" blockId="34.[129,1474,1213,1294]" box="[129,1474,1213,1236]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF7617F4FA2FB690" box="[129,1474,1213,1236]" pageId="34" pageNumber="35">1 Basidiomes (laterally) stipitate; emerging from underground roots of (small) trees or bushes................................................ 2</keyLead>
+</paragraph>
+<paragraph id="140F3699706EFFD5FF761793FA2FB74A" blockId="34.[129,1474,1213,1294]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF761793FA2FB74A" pageId="34" pageNumber="35">1 Basidiomes sessile, emerging from aboveground organs (surfacing roots, trunks, branches, twigs, petioles, or leaves) of small trees, bushes, or liana ................................................................................................................................................ 4</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706EFFD5FF761679FA2FB793" pageId="34" pageNumber="35">
+<paragraph id="140F3699706EFFD5FF761679FAFFB7DA" blockId="34.[129,1474,1328,1438]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF761679FAFFB7DA" pageId="34" pageNumber="35">
+2 Pileus surface with silvery concentric lines; context with a black line; pores 10–11 / mm; basidiospores ellipsoid 3.4–4.0 × 2.2–2.7 µm..................................................................................................................................... 
+<taxonomicName id="D3B04D1A706EFFD5FAF51604FF02B7C5" ID-CoL="4H9Y2" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="34" pageNumber="35" phylum="Basidiomycota" rank="species" species="afrospathulata">
+<emphasis id="26C4EA8B706EFFD5FAF51604FA2FB720" bold="true" box="[1282,1474,1357,1380]" italics="true" pageId="34" pageNumber="35">P. afrospathulata</emphasis>
+Known
+</taxonomicName>
+from the Guineo-Congolian phytochorion in 
+<collectingCountry id="6CA77609706EFFD5FD301620FCFEB7C4" box="[711,787,1385,1408]" name="Gabon" pageId="34" pageNumber="35">Gabon</collectingCountry>
+. Description in 
+<bibRefCitation id="70214B68706EFFD5FC431623FB41B7C5" author="Yombiyeni P &amp; Balezi A &amp; Amalfi M" box="[948,1196,1386,1409]" pageId="34" pageNumber="35" pagination="996 - 1011" refId="ref42126" refString="Yombiyeni P, Balezi A, Amalfi M, et al. (2015). Hymenochaetaceae from the Guineo-Congolian rainforest: three new species of Phylloporia based on morphological, DNA sequences and ecological data. Mycologia 107: 996-1011. https://doi.org/10.3852/14-298" type="journal article" year="2015">
+Yombiyeni 
+<emphasis id="26C4EA8B706EFFD5FBDF1623FBB0B7C5" box="[1064,1117,1386,1409]" italics="true" pageId="34" pageNumber="35">et al.</emphasis>
+(2015)
+</bibRefCitation>
+. 
+<taxonomicName id="D3B04D1A706EFFD5FF5116CEFE45B7DA" ID-CoL="4H9ZR" authorityName="sensu Ryvarden &amp; Johansen" authorityYear="1980" box="[166,424,1415,1438]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="34" pageNumber="35" phylum="Basidiomycota" rank="species" species="spathulata">
+<emphasis id="26C4EA8B706EFFD5FF5116CEFE45B7DA" bold="true" box="[166,424,1415,1438]" italics="true" pageId="34" pageNumber="35">Phylloporia spathulata</emphasis>
+</taxonomicName>
+, identified in literature from Central Africa (e.g., 
+<collectingCountry id="6CA77609706EFFD5FC5316CFFBFBB7D9" box="[932,1046,1414,1437]" name="Cameroon" pageId="34" pageNumber="35">Cameroon</collectingCountry>
+) as are keyed out here.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706EFFD5FF761689FA2FB793" blockId="34.[129,1474,1472,1495]" box="[129,1474,1472,1495]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF761689FA2FB793" box="[129,1474,1472,1495]" pageId="34" pageNumber="35">2 Pileus surface homogeneously coloured; context with or without black line; pores 6–9 / mm ................................................ 3</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706EFFD5FF7616B3FCB1B4FA" pageId="34" pageNumber="35">
+<paragraph id="140F3699706EFFD5FF7616B3FBC0B423" blockId="34.[129,1474,1529,1726]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF7616B3FBC0B423" pageId="34" pageNumber="35">
+3 Context without black line; stipe thinning toward the pileus, down 
+<quantity id="D3489B7C706EFFD5FCAC16B3FC7AB455" box="[859,919,1530,1553]" metricMagnitude="-3" metricUnit="m" metricValue="1.0" pageId="34" pageNumber="35" unit="mm" value="1.0">1 mm</quantity>
+diam., bulbous at the base; pores 7–9 / mm; basidiospores mostly 2.0–3.0 × 2.5 µm .................................................................................. 
+<taxonomicName id="D3B04D1A706EFFD5FAE9155EFF02B40E" authority="Known" authorityName="Known" class="Magnoliopsida" family="Monimiaceae" genus="Peumus" kingdom="Plantae" order="Laurales" pageId="34" pageNumber="35" phylum="Tracheophyta" rank="species" species="minutispora">
+<emphasis id="26C4EA8B706EFFD5FAE9155EFA2FB46A" bold="true" box="[1310,1474,1559,1582]" italics="true" pageId="34" pageNumber="35">P. minutispora</emphasis>
+Known
+</taxonomicName>
+from the Eastern side of the Guineo-Congolian phytochorion, at medium elevation forest of the Albertine rift, 
+<collectingCountry id="6CA77609706EFFD5FF511519FE01B423" box="[166,492,1616,1639]" name="Democratic Republic of the Congo" pageId="34" pageNumber="35">Democratic Republic of Congo</collectingCountry>
+and 
+<collectingCountry id="6CA77609706EFFD5FDD61519FD94B423" box="[545,633,1616,1639]" name="Uganda" pageId="34" pageNumber="35">Uganda</collectingCountry>
+. Description in 
+<bibRefCitation id="70214B68706EFFD5FCEC1519FBC4B423" author="Ipulet P &amp; Ryvarden L" box="[795,1065,1616,1639]" pageId="34" pageNumber="35" pagination="87 - 99" refId="ref38697" refString="Ipulet P, Ryvarden L (2005). New and interesting polypores from Uganda. Synopsis Fungorum 20: 87-99" type="journal article" year="2005">Ipulet &amp; Ryvarden (2005)</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706EFFD5FF761524FCB1B4FA" blockId="34.[129,1474,1529,1726]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF761524FCB1B4FA" pageId="34" pageNumber="35">
+3 Context with a black line; stipe stout all over, up to 
+<quantity id="D3489B7C706EFFD5FD441524FD0BB4C0" box="[691,742,1645,1668]" metricMagnitude="-2" metricUnit="m" metricValue="1.0" pageId="34" pageNumber="35" unit="cm" value="1.0">1 cm</quantity>
+thick; pores 6–8 / mm; basidiospores mostly 2.7–3.8 × 2.0–2.9 μm, av. 3.2 × 2.4 µm ............................................................................................................................................... 
+<taxonomicName id="D3B04D1A706EFFD5FAC915C3FF02B4FA" authority="Known" authorityName="Known" class="Magnoliopsida" family="Monimiaceae" genus="Peumus" kingdom="Plantae" order="Laurales" pageId="34" pageNumber="35" phylum="Tracheophyta" rank="species" species="mutabilis">
+<emphasis id="26C4EA8B706EFFD5FAC915C3FA2FB4E5" bold="true" box="[1342,1474,1674,1697]" italics="true" pageId="34" pageNumber="35">P. mutabilis</emphasis>
+Known
+</taxonomicName>
+from 
+<collectingCountry id="6CA77609706EFFD5FEDA15EEFE83B4FA" box="[301,366,1703,1726]" name="Benin" pageId="34" pageNumber="35">Benin</collectingCountry>
+, in dry forest. Description in 
+<bibRefCitation id="70214B68706EFFD5FD6D15EFFCBAB4FA" author="Olou BA &amp; Krah FS &amp; Piepenbring M" box="[666,855,1702,1726]" pageId="34" pageNumber="35" pagination="81 - 89" refId="ref39992" refString="Olou BA, Krah FS, Piepenbring M, et al. (2023). Phylloporia mutabilis sp. nov. from Benin, West Africa. Fungal Systematics and Evolution 12: 81-89. https://doi.org/10.3114/fuse.2023.12.06" type="journal article" year="2023">
+Olou 
+<emphasis id="26C4EA8B706EFFD5FD2315EEFCE5B4FA" box="[724,776,1703,1726]" italics="true" pageId="34" pageNumber="35">et al.</emphasis>
+(2023)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706EFFD5FF7615A9FA2FB52E" pageId="34" pageNumber="35">
+<paragraph id="140F3699706EFFD5FF7615A9FC09B50A" blockId="34.[129,1474,1760,1898]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF7615A9FC09B50A" pageId="34" pageNumber="35">
+4 Basidiomes emerging from the abaxial side of living leaves; circular, button-shaped, shortly pendant, centrally attached................................................................................................................................................... 
+<taxonomicName id="D3B04D1A706EFFD5FACF15B4FA2FB550" ID-CoL="4H9ZB" baseAuthorityName="Murrill" baseAuthorityYear="1904" box="[1336,1474,1789,1812]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="34" pageNumber="35" phylum="Basidiomycota" rank="species" species="parasitica">
+<emphasis id="26C4EA8B706EFFD5FACF15B4FA2FB550" bold="true" box="[1336,1474,1789,1812]" italics="true" pageId="34" pageNumber="35">P. parasitica</emphasis>
+</taxonomicName>
+This species in tropical Africa should be considered as sensu auctores. It is reported in tropical East Africa (
+<collectingCountry id="6CA77609706EFFD5FAFB1453FA9CB575" box="[1292,1393,1818,1841]" name="Tanzania" pageId="34" pageNumber="35">Tanzania</collectingCountry>
+) by 
+<bibRefCitation id="70214B68706EFFD5FF31147EFDEFB50A" author="Ryvarden L &amp; Johansen I" box="[198,514,1847,1870]" pageId="34" pageNumber="35" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen (1980)</bibRefCitation>
+. Description in 
+<bibRefCitation id="70214B68706EFFD5FD53147EFC32B50A" author="Ryvarden L &amp; Johansen I" box="[676,991,1847,1870]" pageId="34" pageNumber="35" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen (1980)</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706EFFD5FF76141AFA2FB52E" blockId="34.[129,1474,1760,1898]" box="[129,1474,1875,1898]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF76141AFA2FB52E" box="[129,1474,1875,1898]" pageId="34" pageNumber="35">4 Basidiomes emerging from trunks, branches, twigs, petioles; distinctly pileate ...................................................................... 5</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706EFFD5FF7614C4FA29B585" pageId="34" pageNumber="35">
+<paragraph id="140F3699706EFFD5FF7614C4FA2FB5E0" blockId="34.[129,1476,1933,1985]" box="[129,1474,1933,1956]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF7614C4FA2FB5E0" box="[129,1474,1933,1956]" pageId="34" pageNumber="35">5 Pileus with a tomentum thicker than the underlying context .................................................................................................... 6</keyLead>
+</paragraph>
+<paragraph id="140F3699706EFFD5FF7614E3FA29B585" blockId="34.[129,1476,1933,1985]" box="[129,1476,1962,1985]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF7614E3FA29B585" box="[129,1476,1962,1985]" pageId="34" pageNumber="35">5 Pileus without tomentum, smooth or with a trichoderm much thinner than the underlying context ........................................11</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706EFFD5FF7614AAFA2FBA53" pageId="34" pageNumber="35">
+<paragraph id="140F3699706EFFD5FF7614AAFA2FB5BE" blockId="34.[129,1474,2019,2071]" box="[129,1474,2019,2042]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF7614AAFA2FB5BE" box="[129,1474,2019,2042]" pageId="34" pageNumber="35">6 Black line absent between the context and the tomentum ...................................................................................................... 7</keyLead>
+</paragraph>
+<paragraph id="140F3699706EFFD5FF761B49FA2FBA53" blockId="34.[129,1474,2019,2071]" box="[129,1474,2048,2071]" pageId="34" pageNumber="35">
+<keyLead id="AF4195AC706EFFD5FF761B49FA2FBA53" box="[129,1474,2048,2071]" pageId="34" pageNumber="35">6 Black line present between the context and the tomentum ..................................................................................................... 8</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF8613C9FBF7B363" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF8613C9FDB3B295" blockId="35.[113,1459,128,295]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8613C9FDB3B295" pageId="35" pageNumber="36">
+7 Pileus pale brown, cork-coloured; pores surface cork-coloured; pores 3–5 / mm ................................................... 
+<taxonomicName id="D3B04D1A706FFFD4FACC13C9FF0DB2F0" authority="Known" authorityName="Known" class="Magnoliopsida" family="Monimiaceae" genus="Peumus" kingdom="Plantae" order="Laurales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="littoralis">
+<emphasis id="26C4EA8B706FFFD4FACC13C9FA5EB2D3" bold="true" box="[1339,1459,128,151]" italics="true" pageId="35" pageNumber="36">P. littoralis</emphasis>
+Known
+</taxonomicName>
+from an open, coastal forest in 
+<collectingCountry id="6CA77609706FFFD4FDB113D4FD7FB2F0" box="[582,658,157,180]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+, on 
+<taxonomicName id="D3B04D1A706FFFD4FD3413D4FCBDB2F0" box="[707,848,157,180]" class="Magnoliopsida" family="Rubiaceae" genus="Nichallea" kingdom="Plantae" order="Gentianales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="undetermined">
+<emphasis id="26C4EA8B706FFFD4FD3413D4FCCBB2F0" box="[707,806,157,180]" italics="true" pageId="35" pageNumber="36">Nichallea</emphasis>
+sp.
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FC9613D4FC39B2F0" ID-CoL="6278P" box="[865,980,157,180]" class="Magnoliopsida" family="Rubiaceae" kingdom="Plantae" order="Gentianales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FC9613D4FC39B2F0" box="[865,980,157,180]" italics="true" pageId="35" pageNumber="36">Rubiaceae</emphasis>
+</taxonomicName>
+), and from 
+<collectingCountry id="6CA77609706FFFD4FBAF13D4FB78B2F0" box="[1112,1173,157,180]" name="Benin" pageId="35" pageNumber="36">Benin</collectingCountry>
+(unidentified host). Description in 
+<bibRefCitation id="70214B68706FFFD4FED813F3FDB7B295" author="Yombiyeni P &amp; Decock C" box="[303,602,186,209]" pageId="35" pageNumber="36" pagination="160 - 172" refId="ref42182" refString="Yombiyeni P, Decock C (2017). Hymenochaetaceae (Hymenochaetales) from the Guineo-Congolian phytochorion: Phylloporia littoralis sp. nov. from coastal vegetation in Gabon, with an identification key to the local species. Plant Ecology and Evolution 150: 160-172. https://doi.org/10.5091/plecevo.2017.1289" type="journal article" year="2017">Yombiyeni &amp; Decock (2017)</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF86139EFBF7B363" blockId="35.[113,1459,128,295]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86139EFBF7B363" pageId="35" pageNumber="36">
+7 Pileus golden yellow to rusty brown; pores surface cinnamon to rusty brown; pores 2–4 / mm......... 
+<emphasis id="26C4EA8B706FFFD4FB59139EFA5FB2AA" bold="true" box="[1198,1458,215,238]" italics="true" pageId="35" pageNumber="36">
+<taxonomicName id="D3B04D1A706FFFD4FB59139EFA99B2AA" box="[1198,1396,215,238]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="subSpecies" species="fruticum" subSpecies="sensu">P. fruticum sensu</taxonomicName>
+auct.
+</emphasis>
+Specimens from tropical Africa identified as 
+<taxonomicName id="D3B04D1A706FFFD4FD9213BDFD39B34F" ID-CoL="4H9YL" box="[613,724,244,267]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="fruticum">
+<emphasis id="26C4EA8B706FFFD4FD9213BDFD39B34F" box="[613,724,244,267]" italics="true" pageId="35" pageNumber="36">P. fruticum</emphasis>
+</taxonomicName>
+(
+<bibRefCitation id="70214B68706FFFD4FD1713BDFBE0B34F" author="Ryvarden L &amp; Johansen I" box="[736,1037,244,267]" pageId="35" pageNumber="36" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen 1980</bibRefCitation>
+, 
+<bibRefCitation id="70214B68706FFFD4FBE113BDFB19B34F" author="Ryvarden L &amp; Decock C &amp; Mossebo D" box="[1046,1268,244,267]" pageId="35" pageNumber="36" pagination="1 - 271" refId="ref40768" refString="Ryvarden L, Decock C, Mossebo D, et al. (2022). Poroid Fungi of Africa. Synopsis Fungorum 45: 1-271." type="journal article" year="2022">
+Ryvarden 
+<emphasis id="26C4EA8B706FFFD4FB7413BDFB5AB34F" box="[1155,1207,244,267]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+2022
+</bibRefCitation>
+) should be taken as sensu auctores and not 
+<emphasis id="26C4EA8B706FFFD4FE0E1259FD92B363" box="[505,639,272,295]" italics="true" pageId="35" pageNumber="36">sensu stricto</emphasis>
+. Description in 
+<bibRefCitation id="70214B68706FFFD4FCD21259FBFBB363" author="Ryvarden L &amp; Decock C &amp; Mossebo D" box="[805,1046,272,295]" pageId="35" pageNumber="36" pagination="1 - 271" refId="ref40768" refString="Ryvarden L, Decock C, Mossebo D, et al. (2022). Poroid Fungi of Africa. Synopsis Fungorum 45: 1-271." type="journal article" year="2022">
+Ryvarden 
+<emphasis id="26C4EA8B706FFFD4FC651259FC2AB363" box="[914,967,272,295]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2022)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861203FA5EB3F3" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861203FD5FB3DF" blockId="35.[113,1459,330,439]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861203FD5FB3DF" pageId="35" pageNumber="36">
+8 Pores 5–6 / mm; hyphal system monomitic; basidiomes 
+<quantity id="D3489B7C706FFFD4FD1E1203FCA8B325" box="[745,837,330,353]" metricMagnitude="-2" metricUnit="m" metricValue="6.5" metricValueMax="10.0" metricValueMin="3.0" pageId="35" pageNumber="36" unit="cm" value="6.5" valueMax="10.0" valueMin="3.0">3–10 cm</quantity>
+wide 
+<emphasis id="26C4EA8B706FFFD4FC751203FA5EB325" bold="true" box="[898,1459,330,353]" pageId="35" pageNumber="36">
+<taxonomicName id="D3B04D1A706FFFD4FC751203FA42B325" authority="sensu Ryvarden &amp; Johansen (1980)" authorityName="sensu Ryvarden &amp; Johansen" authorityYear="1980" box="[898,1455,330,353]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="weberiana">
+<emphasis id="26C4EA8B706FFFD4FC751203FBFCB325" bold="true" box="[898,1041,330,353]" italics="true" pageId="35" pageNumber="36">P. weberiana</emphasis>
+sensu 
+<bibRefCitation id="70214B68706FFFD4FB931203FA42B325" author="Ryvarden L &amp; Johansen I" box="[1124,1455,330,353]" pageId="35" pageNumber="36" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen (1980)</bibRefCitation>
+</taxonomicName>
+.
+</emphasis>
+This species is reported in tropical Africa by 
+<bibRefCitation id="70214B68706FFFD4FD9E122EFC49B33A" author="Ryvarden L &amp; Johansen I" box="[617,932,359,382]" pageId="35" pageNumber="36" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen (1980)</bibRefCitation>
+, but it should be considered as sensu auctores. Description in 
+<bibRefCitation id="70214B68706FFFD4FE8512CDFD40B3DF" author="Ryvarden L &amp; Johansen I" box="[370,685,388,411]" pageId="35" pageNumber="36" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen (1980)</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF8612E9FA5EB3F3" blockId="35.[113,1459,330,439]" box="[113,1459,416,439]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8612E9FA5EB3F3" box="[113,1459,416,439]" pageId="35" pageNumber="36">8 Pores 9–11 / mm; hyphal system dimitic ................................................................................................................................. 9</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861293FA5EB06F" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861293FB9EB04A" blockId="35.[113,1459,474,555]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861293FB9EB04A" pageId="35" pageNumber="36">
+9 Basidiomes 
+<quantity id="D3489B7C706FFFD4FEED1293FE84B3B5" box="[282,361,474,497]" metricMagnitude="-2" metricUnit="m" metricValue="5.0" metricValueMax="8.0" metricValueMin="2.0" pageId="35" pageNumber="36" unit="cm" value="5.0" valueMax="8.0" valueMin="2.0">2–8 cm</quantity>
+wide; on trunk and branches of 
+<taxonomicName id="D3B04D1A706FFFD4FD491293FC80B3B5" ID-CoL="4RMZB" box="[702,877,474,497]" class="Magnoliopsida" family="Achariaceae" genus="Rawsonia" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="lucida">
+<emphasis id="26C4EA8B706FFFD4FD491293FC80B3B5" box="[702,877,474,497]" italics="true" pageId="35" pageNumber="36">Rawsonia lucida</emphasis>
+</taxonomicName>
+.................................................... 
+<taxonomicName id="D3B04D1A706FFFD4FB391293FF0DB04A" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="pseudoweberiana">
+<emphasis id="26C4EA8B706FFFD4FB391293FA5EB3B5" bold="true" box="[1230,1459,474,497]" italics="true" pageId="35" pageNumber="36">P. pseudoweberiana</emphasis>
+Known
+</taxonomicName>
+from 
+<collectingRegion id="D674F87B706FFFD4FEE912BEFE7CB04A" box="[286,401,503,526]" country="Kenya" name="Kakamega" pageId="35" pageNumber="36">Kakamega</collectingRegion>
+Forest, on 
+<taxonomicName id="D3B04D1A706FFFD4FDFD12BEFD54B04A" ID-CoL="4RMZB" box="[522,697,503,526]" class="Magnoliopsida" family="Achariaceae" genus="Rawsonia" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="lucida">
+<emphasis id="26C4EA8B706FFFD4FDFD12BEFD54B04A" box="[522,697,503,526]" italics="true" pageId="35" pageNumber="36">Rawsonia lucida</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FD3012BEFCA1B04A" ID-CoL="5WG" box="[711,844,503,526]" class="Magnoliopsida" family="Achariaceae" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FD3012BEFCA1B04A" box="[711,844,503,526]" italics="true" pageId="35" pageNumber="36">Achariaceae</emphasis>
+</taxonomicName>
+), 
+<collectingCountry id="6CA77609706FFFD4FC9512BEFC47B04A" box="[866,938,503,526]" name="Kenya" pageId="35" pageNumber="36">Kenya</collectingCountry>
+. Description above
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF86115DFA5EB06F" blockId="35.[113,1459,474,555]" box="[113,1459,532,555]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86115DFA5EB06F" box="[113,1459,532,555]" pageId="35" pageNumber="36">
+9 Basidiomes up to 
+<quantity id="D3489B7C706FFFD4FEA1115DFE67B06F" box="[342,394,532,555]" metricMagnitude="-2" metricUnit="m" metricValue="2.0" pageId="35" pageNumber="36" unit="cm" value="2.0">2 cm</quantity>
+wide .................................................................................................................................................. 10
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861104FA67B0B0" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861104FBDBB0DA" blockId="35.[113,1459,589,756]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861104FBDBB0DA" pageId="35" pageNumber="36">
+10 Basidiospores 4.0–4.5 × 2.5–3.0 μm, av. = 4.3 × 2.7 μm; pores 9–10 / mm, 85–100 µm wide; on twigs of 
+<taxonomicName id="D3B04D1A706FFFD4FEE61123FE61B0C5" box="[273,396,618,641]" class="Magnoliopsida" family="Violaceae" genus="Rinorea" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="undetermined">
+<emphasis id="26C4EA8B706FFFD4FEE61123FE88B0C5" box="[273,357,618,641]" italics="true" pageId="35" pageNumber="36">Rinorea</emphasis>
+sp.
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FE6D1123FDEEB0C5" ID-CoL="6272Z" box="[410,515,618,641]" class="Magnoliopsida" family="Violaceae" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FE6D1123FDEEB0C5" box="[410,515,618,641]" italics="true" pageId="35" pageNumber="36">Violaceae</emphasis>
+</taxonomicName>
+) ......................................................................................................................... 
+<taxonomicName id="D3B04D1A706FFFD4FACD1123FF0DB0DA" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="rinoreae">
+<emphasis id="26C4EA8B706FFFD4FACD1123FA5EB0C5" bold="true" box="[1338,1459,618,641]" italics="true" pageId="35" pageNumber="36">P. rinoreae</emphasis>
+Known
+</taxonomicName>
+from Lower Guinean rainforest in 
+<collectingCountry id="6CA77609706FFFD4FDBC11CEFD7AB0DA" box="[587,663,647,670]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+. Description in 
+<bibRefCitation id="70214B68706FFFD4FCCE11CEFBDFB0DA" author="Jerusalem M &amp; Yombiyeni P &amp; Castillo G" box="[825,1074,647,670]" pageId="35" pageNumber="36" pagination="531 - 538" refId="ref38766" refString="Jerusalem M, Yombiyeni P, Castillo G, et al. (2019). Hymenochaetaceae (Basidiomycota, Hymenochaetales) from the guineo-congolian phytochorion: Phylloporia rinoreae sp. nov., an additional undescribed species from the forest global earth observatory plot in Gabon. Plant Ecology and Evolution 152: 531-538. https://doi.org/10.5091/plecevo.2019.1567" type="journal article" year="2019">
+Jerusalem 
+<emphasis id="26C4EA8B706FFFD4FC5911CEFC0EB0DA" box="[942,995,647,670]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2019)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF8611EDFA67B0B0" blockId="35.[113,1459,589,756]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8611EDFA67B0B0" pageId="35" pageNumber="36">
+10 Basidiospores 3.6–4.0 × 2.2–2.5 μm, av. = 3.9 × 2.3; 8–9 / mm, 85–124(–130) µm wide; unidentified angiosperm................................................................................................................................... 
+<taxonomicName id="D3B04D1A706FFFD4FAF11189FF0DB0B0" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="cinnamomea">
+<emphasis id="26C4EA8B706FFFD4FAF11189FA5EB093" bold="true" box="[1286,1459,704,727]" italics="true" pageId="35" pageNumber="36">P. cinnamomea</emphasis>
+Known
+</taxonomicName>
+from an unidentified angiosperm tree in 
+<collectingCountry id="6CA77609706FFFD4FD791194FD13B0B0" box="[654,766,733,756]" name="Cameroon" pageId="35" pageNumber="36">Cameroon</collectingCountry>
+and 
+<collectingCountry id="6CA77609706FFFD4FCC31194FC6DB0B0" box="[820,896,733,756]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+, Guineo-Congolian rainforest. Description above.
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF86105EFA5EB10F" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF86105EFA5EB16A" blockId="35.[113,1459,791,843]" box="[113,1459,791,814]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86105EFA5EB16A" box="[113,1459,791,814]" pageId="35" pageNumber="36">11 Pileus with a trichoderm lying over a thin black line; hyphal system dimitic / pseudodimitic ................................................. 12</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF86107DFA5EB10F" blockId="35.[113,1459,791,843]" box="[113,1459,820,843]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86107DFA5EB10F" box="[113,1459,820,843]" pageId="35" pageNumber="36">11 Pileus without trichoderm; context without black line; hyphal system monomitic .................................................................. 17</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861024FA5EB1E5" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861024FA5EB1C0" blockId="35.[113,1459,877,929]" box="[113,1459,877,900]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861024FA5EB1C0" box="[113,1459,877,900]" pageId="35" pageNumber="36">
+12 Basidiomes wider than 
+<quantity id="D3489B7C706FFFD4FE781024FE2AB1C0" box="[399,455,877,900]" metricMagnitude="-2" metricUnit="m" metricValue="2.0" pageId="35" pageNumber="36" unit="cm" value="2.0">2 cm</quantity>
+, solitary to pectinate................................................................................................................. 13
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF8610C3FA5EB1E5" blockId="35.[113,1459,877,929]" box="[113,1459,906,929]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8610C3FA5EB1E5" box="[113,1459,906,929]" pageId="35" pageNumber="36">
+12 Basidiomes smaller, up to 
+<quantity id="D3489B7C706FFFD4FE5810C3FE0EB1E5" box="[431,483,906,929]" metricMagnitude="-2" metricUnit="m" metricValue="2.0" pageId="35" pageNumber="36" unit="cm" value="2.0">2 cm</quantity>
+wide, solitary, but emerging in large numbers..................................................................... 14
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF86108DFCB6B6C3" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF86108DFB1BB675" blockId="35.[113,1459,964,1159]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86108DFB1BB675" pageId="35" pageNumber="36">
+13 Basidiomes medium to large-sized,&gt; 
+<quantity id="D3489B7C706FFFD4FDDE108DFDB0B19F" box="[553,605,964,987]" metricMagnitude="-2" metricUnit="m" metricValue="3.0" pageId="35" pageNumber="36" unit="cm" value="3.0">3 cm</quantity>
+long, up to 
+<quantity id="D3489B7C706FFFD4FD2C108DFCF1B19F" box="[731,796,964,987]" metricMagnitude="-1" metricUnit="m" metricValue="2.5" pageId="35" pageNumber="36" unit="cm" value="25.0">25 cm</quantity>
+wide; basidiospores 3.8–4.3 (–4.5) × 3.0–3.5 μm, av. = 4.0 × 3.2 µm, on 
+<taxonomicName id="D3B04D1A706FFFD4FEBB10A9FDEFB1B3" ID-CoL="59Q94" box="[332,514,992,1015]" class="Magnoliopsida" family="Meliaceae" genus="Turraea" isUncertain="true" kingdom="Plantae" order="Sapindales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="holstii">
+<emphasis id="26C4EA8B706FFFD4FEBB10A9FE73B1B3" box="[332,414,992,1015]" italics="true" pageId="35" pageNumber="36">Turraea</emphasis>
+cf. 
+<emphasis id="26C4EA8B706FFFD4FE3210A9FDEFB1B3" box="[453,514,992,1015]" italics="true" pageId="35" pageNumber="36">holstii</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FDE610A9FD93B1B3" ID-CoL="CKB" box="[529,638,992,1015]" class="Magnoliopsida" family="Meliaceae" kingdom="Plantae" order="Sapindales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FDE610A9FD93B1B3" box="[529,638,992,1015]" italics="true" pageId="35" pageNumber="36">Meliaceae</emphasis>
+</taxonomicName>
+................................................................................................ 
+<taxonomicName id="D3B04D1A706FFFD4FAF510A9FF0DB650" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="afropectinata">
+<emphasis id="26C4EA8B706FFFD4FAF510A9FA5EB1B3" bold="true" box="[1282,1459,992,1015]" italics="true" pageId="35" pageNumber="36">P. afropectinata</emphasis>
+Known
+</taxonomicName>
+from Elgon Mountain, from roots, trunk or branches. Description above. 
+<taxonomicName id="D3B04D1A706FFFD4FF601753FCE2B675" ID-CoL="4H9ZC" authority="sensu Ryvarden &amp; Johansen (1980)" authorityName="sensu Ryvarden &amp; Johansen" authorityYear="1980" box="[151,783,1050,1073]" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="pectinata">
+<emphasis id="26C4EA8B706FFFD4FF601753FE67B675" bold="true" box="[151,394,1050,1073]" italics="true" pageId="35" pageNumber="36">Phylloporia pectinata</emphasis>
+sensu 
+<bibRefCitation id="70214B68706FFFD4FE201753FCE2B675" author="Ryvarden L &amp; Johansen I" box="[471,783,1050,1073]" pageId="35" pageNumber="36" refId="ref40797" refString="Ryvarden L, Johansen I (1980). A preliminary Polypore flora of East Africa. Fungiflora, Oslo, Norway." type="book" year="1980">Ryvarden &amp; Johansen (1980)</bibRefCitation>
+</taxonomicName>
+or 
+<bibRefCitation id="70214B68706FFFD4FCC51753FBCDB675" author="Ryvarden L &amp; Decock C &amp; Mossebo D" box="[818,1056,1050,1073]" pageId="35" pageNumber="36" pagination="1 - 271" refId="ref40768" refString="Ryvarden L, Decock C, Mossebo D, et al. (2022). Poroid Fungi of Africa. Synopsis Fungorum 45: 1-271." type="journal article" year="2022">
+Ryvarden 
+<emphasis id="26C4EA8B706FFFD4FC571753FC39B675" box="[928,980,1050,1073]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2022)
+</bibRefCitation>
+are keyed out here.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF86177EFCB6B6C3" blockId="35.[113,1459,964,1159]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86177EFCB6B6C3" pageId="35" pageNumber="36">
+13 Basidiomes up to 
+<quantity id="D3489B7C706FFFD4FEA1177EFE67B60A" box="[342,394,1079,1102]" metricMagnitude="-2" metricUnit="m" metricValue="3.0" pageId="35" pageNumber="36" unit="cm" value="3.0">3 cm</quantity>
+long, 
+<quantity id="D3489B7C706FFFD4FE3C177EFE12B60A" box="[459,511,1079,1102]" metricMagnitude="-2" metricUnit="m" metricValue="5.0" pageId="35" pageNumber="36" unit="cm" value="5.0">5 cm</quantity>
+wide, 
+<quantity id="D3489B7C706FFFD4FDB2177EFD94B60A" box="[581,633,1079,1102]" metricMagnitude="-2" metricUnit="m" metricValue="1.0" pageId="35" pageNumber="36" unit="cm" value="1.0">1 cm</quantity>
+thick; basidiospores 3.3–4.3 × 2.4–3.3 μm, av. 3.8 × 2.8 μm; on 
+<taxonomicName id="D3B04D1A706FFFD4FF4E171DFE89B62F" ID-CoL="588Q2" box="[185,356,1108,1131]" class="Magnoliopsida" family="Meliaceae" genus="Trichilia" kingdom="Plantae" order="Sapindales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="emetica">
+<emphasis id="26C4EA8B706FFFD4FF4E171DFE89B62F" box="[185,356,1108,1131]" italics="true" pageId="35" pageNumber="36">Trichilia emetica</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FE84171DFE0DB62F" ID-CoL="CKB" box="[371,480,1108,1131]" class="Magnoliopsida" family="Meliaceae" kingdom="Plantae" order="Sapindales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FE84171DFE0DB62F" box="[371,480,1108,1131]" italics="true" pageId="35" pageNumber="36">Meliaceae</emphasis>
+</taxonomicName>
+) .......................................................................................................................... 
+<taxonomicName id="D3B04D1A706FFFD4FAEC171DFF0DB6C3" ID-CoL="9ZDHM" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="beninensis">
+<emphasis id="26C4EA8B706FFFD4FAEC171DFA5EB62F" bold="true" box="[1307,1459,1108,1131]" italics="true" pageId="35" pageNumber="36">P. beninensis</emphasis>
+Known
+</taxonomicName>
+from 
+<collectingCountry id="6CA77609706FFFD4FEE91739FEB6B6C3" box="[286,347,1136,1159]" name="Benin" pageId="35" pageNumber="36">Benin</collectingCountry>
+in West Africa. Description in 
+<bibRefCitation id="70214B68706FFFD4FD6D1739FCBAB6C3" author="Olou BA &amp; Yorou NS &amp; Langer E" box="[666,855,1136,1159]" pageId="35" pageNumber="36" pagination="1 - 15" refId="ref39944" refString="Olou BA, Yorou NS, Langer E (2021). New species and a new record of Phylloporia from Benin. Scientific Reports 11: 1-15. https://doi.org/10.1038/s41598-021-88323-3" type="journal article" year="2021">
+Olou 
+<emphasis id="26C4EA8B706FFFD4FD241739FCE5B6C3" box="[723,776,1136,1159]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2021)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF8617E3FA5EB770" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF8617E3FC78B6BF" blockId="35.[113,1459,1194,1332]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8617E3FC78B6BF" pageId="35" pageNumber="36">
+14 Pileus black, finely, densely sulcate; basidiomes emerging from small branches of bushy tree; Zambezian phytochorion (Miombo); basidiospores ellipsoid, oblong ellipsoid .................................................................. 
+<taxonomicName id="D3B04D1A706FFFD4FB09178EFF0DB6BF" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="miomboensis">
+<emphasis id="26C4EA8B706FFFD4FB09178EFA5EB69A" bold="true" box="[1278,1459,1223,1246]" italics="true" pageId="35" pageNumber="36">P. miomboensis</emphasis>
+Known
+</taxonomicName>
+from an unidentified bushy tree in 
+<collectingCountry id="6CA77609706FFFD4FDA617ADFD29B6BF" box="[593,708,1252,1275]" name="Zimbabwe" pageId="35" pageNumber="36">Zimbabwe</collectingCountry>
+. Description above.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF861649FA5EB770" blockId="35.[113,1459,1194,1332]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861649FA5EB770" pageId="35" pageNumber="36">14 Pileus greyish orange, light to dark brown, blackish; basidiomes emerging mostly from trunk; understorey of the Guineo-Congolian rainforest; basidiospores ellipsoid to broadly ellipsoid............................................................................. 15</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF86161EFA5EB7E3" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF86161EFA70B7CF" blockId="35.[113,1459,1367,1447]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86161EFA70B7CF" pageId="35" pageNumber="36">
+15 Pileus greyish orange, light brown; basidiomes pendant, flabelliform, conical, thin ...................................................... 
+<taxonomicName id="D3B04D1A706FFFD4FA96161EFF0DB7CF" ID-CoL="4H9YM" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="fulva">
+<emphasis id="26C4EA8B706FFFD4FA96161EFA5EB72A" bold="true" box="[1377,1459,1367,1390]" italics="true" pageId="35" pageNumber="36">P. fulva</emphasis>
+Known
+</taxonomicName>
+from the very humid rainforest at Mont de Crystal, in 
+<collectingCountry id="6CA77609706FFFD4FCE1163AFC8FB7CE" box="[790,866,1395,1418]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+; host unknown; description in 
+<bibRefCitation id="70214B68706FFFD4FB56163DFA74B7CF" author="Yombiyeni P &amp; Balezi A &amp; Amalfi M" box="[1185,1433,1396,1419]" pageId="35" pageNumber="36" pagination="996 - 1011" refId="ref42126" refString="Yombiyeni P, Balezi A, Amalfi M, et al. (2015). Hymenochaetaceae from the Guineo-Congolian rainforest: three new species of Phylloporia based on morphological, DNA sequences and ecological data. Mycologia 107: 996-1011. https://doi.org/10.3852/14-298" type="journal article" year="2015">
+Yombiyeni 
+<emphasis id="26C4EA8B706FFFD4FAE2163DFAA7B7CF" box="[1301,1354,1396,1419]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2015)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF8616D9FA5EB7E3" blockId="35.[113,1459,1367,1447]" box="[113,1459,1424,1447]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8616D9FA5EB7E3" box="[113,1459,1424,1447]" pageId="35" pageNumber="36">15 Pileus darker, brown to black; basidiomes semi-circular, applanate...................................................................................... 16</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861683FC7CB473" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861683FC7CB7BA" blockId="35.[113,1459,1482,1591]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861683FC7CB7BA" pageId="35" pageNumber="36">
+16 Pore surface with greenish tint; pores 11–13/ mm; on 
+<taxonomicName id="D3B04D1A706FFFD4FD381683FC55B7A5" ID-CoL="7FTV8" box="[719,952,1482,1505]" class="Magnoliopsida" family="Melastomataceae" genus="Warneckea" kingdom="Plantae" order="Myrtales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="floribunda">
+<emphasis id="26C4EA8B706FFFD4FD381683FC55B7A5" box="[719,952,1482,1505]" italics="true" pageId="35" pageNumber="36">Warneckea floribunda</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FC301683FB69B7A5" ID-CoL="CK9" box="[967,1156,1482,1505]" class="Magnoliopsida" family="Melastomataceae" kingdom="Plantae" order="Myrtales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FC301683FB69B7A5" box="[967,1156,1482,1505]" italics="true" pageId="35" pageNumber="36">Melastomataceae</emphasis>
+</taxonomicName>
+) ............... 
+<taxonomicName id="D3B04D1A706FFFD4FB021683FF0DB7BA" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="warneckeicola">
+<emphasis id="26C4EA8B706FFFD4FB021683FA5EB7A5" bold="true" box="[1269,1459,1482,1505]" italics="true" pageId="35" pageNumber="36">P. warneckeicola</emphasis>
+Known
+</taxonomicName>
+from the Lower Guinean rainforest in 
+<collectingCountry id="6CA77609706FFFD4FD8416AEFD52B7BA" box="[627,703,1511,1534]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+. Description above.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF86154DFC7CB473" blockId="35.[113,1459,1482,1591]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF86154DFC7CB473" pageId="35" pageNumber="36">
+16 Pore surface dark brown; pores 10–11/ mm; on 
+<taxonomicName id="D3B04D1A706FFFD4FD65154DFC81B45F" ID-CoL="3ZP7J" box="[658,876,1540,1563]" class="Magnoliopsida" family="Melastomataceae" genus="Memecylon" isUncertain="true" kingdom="Plantae" order="Myrtales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="viride">
+<emphasis id="26C4EA8B706FFFD4FD65154DFCE0B45F" box="[658,781,1540,1563]" italics="true" pageId="35" pageNumber="36">Memecylon</emphasis>
+cf. 
+<emphasis id="26C4EA8B706FFFD4FCC4154DFC81B45F" box="[819,876,1540,1563]" italics="true" pageId="35" pageNumber="36">viride</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FC8C154DFBD5B45F" ID-CoL="CK9" box="[891,1080,1540,1563]" class="Magnoliopsida" family="Melastomataceae" kingdom="Plantae" order="Myrtales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FC8C154DFBD5B45F" box="[891,1080,1540,1563]" italics="true" pageId="35" pageNumber="36">Melastomataceae</emphasis>
+</taxonomicName>
+.................................... 
+<taxonomicName id="D3B04D1A706FFFD4FADC154DFF0DB473" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="memecyli">
+<emphasis id="26C4EA8B706FFFD4FADC154DFA5FB45F" bold="true" box="[1323,1458,1540,1563]" italics="true" pageId="35" pageNumber="36">P. memecyli</emphasis>
+Known
+</taxonomicName>
+from the Lower Guinean rainforest in 
+<collectingCountry id="6CA77609706FFFD4FD841569FD52B473" box="[627,703,1568,1591]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+. Description above.
+</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861513FA5EB483" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861513FE7EB4EF" blockId="35.[113,1459,1626,1735]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861513FE7EB4EF" pageId="35" pageNumber="36">
+17 Basidiomes solitary; pores 2–3 / mm; basidiospores oblong ellipsoid, 4.5–5.5 × 2.0–2.5 μm .......................... 
+<taxonomicName id="D3B04D1A706FFFD4FAE61513FF0DB4CA" authority="Known" authorityName="Known" class="Magnoliopsida" family="Monimiaceae" genus="Peumus" kingdom="Plantae" order="Laurales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="inonotoides">
+<emphasis id="26C4EA8B706FFFD4FAE61513FA5EB435" bold="true" box="[1297,1459,1626,1649]" italics="true" pageId="35" pageNumber="36">P. inonotoides</emphasis>
+Known
+</taxonomicName>
+from Lower Guinean rainforest in 
+<collectingCountry id="6CA77609706FFFD4FDBF153EFD7DB4CA" box="[584,656,1655,1678]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+on trunks of 
+<taxonomicName id="D3B04D1A706FFFD4FCEE153EFBFFB4CA" ID-CoL="ZRJM" box="[793,1042,1655,1678]" class="Magnoliopsida" family="Euphorbiaceae" genus="Crotonogyne" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="manniana">
+<emphasis id="26C4EA8B706FFFD4FCEE153EFBFFB4CA" box="[793,1042,1655,1678]" italics="true" pageId="35" pageNumber="36">Crotonogyne manniana</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FBD7153EFB2CB4CA" ID-CoL="9Y7" box="[1056,1217,1655,1678]" class="Magnoliopsida" family="Euphorbiaceae" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FBD7153EFB2CB4CA" box="[1056,1217,1655,1678]" italics="true" pageId="35" pageNumber="36">Euphorbiaceae</emphasis>
+</taxonomicName>
+). Description in 
+<bibRefCitation id="70214B68706FFFD4FF6015DDFE62B4EF" author="Yombiyeni P &amp; Balezi A &amp; Amalfi M" box="[151,399,1684,1707]" pageId="35" pageNumber="36" pagination="996 - 1011" refId="ref42126" refString="Yombiyeni P, Balezi A, Amalfi M, et al. (2015). Hymenochaetaceae from the Guineo-Congolian rainforest: three new species of Phylloporia based on morphological, DNA sequences and ecological data. Mycologia 107: 996-1011. https://doi.org/10.3852/14-298" type="journal article" year="2015">
+Yombiyeni 
+<emphasis id="26C4EA8B706FFFD4FEFB15DDFEADB4EF" box="[268,320,1684,1707]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2015)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF8615F9FA5EB483" blockId="35.[113,1459,1626,1735]" box="[113,1459,1712,1735]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8615F9FA5EB483" box="[113,1459,1712,1735]" pageId="35" pageNumber="36">17 Basidiomes gregarious (10–100); pores 5–6 / mm; basidiospores on average &lt;4 μm long................................................. 18</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF8615A3FA5EB513" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF8615A3FB41B57F" blockId="35.[113,1459,1770,1879]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8615A3FB41B57F" pageId="35" pageNumber="36">
+18 Basidiomes emerging from a common base; basidiospores narrowly ellipsoid to oblong; open (Zambezian) woodland ............................................................................................................................................................ 
+<taxonomicName id="D3B04D1A706FFFD4FAE1144EFF0DB57F" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="microspora">
+<emphasis id="26C4EA8B706FFFD4FAE1144EFA5EB55A" bold="true" box="[1302,1459,1799,1822]" italics="true" pageId="35" pageNumber="36">P. microspora</emphasis>
+Known
+</taxonomicName>
+from 
+<collectingCountry id="6CA77609706FFFD4FEE9146DFE7CB57F" box="[286,401,1828,1851]" name="Zimbabwe" pageId="35" pageNumber="36">Zimbabwe</collectingCountry>
+, on the trunk of 
+<taxonomicName id="D3B04D1A706FFFD4FDCD146AFCB8B57F" ID-CoL="X84N" box="[570,853,1827,1851]" class="Magnoliopsida" family="Fabaceae" genus="Colophospermum" kingdom="Plantae" order="Fabales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="species" species="mopane">
+<emphasis id="26C4EA8B706FFFD4FDCD146AFCB8B57F" box="[570,853,1827,1851]" italics="true" pageId="35" pageNumber="36">Colophospermum mopane</emphasis>
+</taxonomicName>
+(
+<taxonomicName id="D3B04D1A706FFFD4FC93146DFC22B57F" ID-CoL="623QT" box="[868,975,1828,1851]" class="Magnoliopsida" family="Fabaceae" kingdom="Plantae" order="Fabales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FC93146DFC22B57F" box="[868,975,1828,1851]" italics="true" pageId="35" pageNumber="36">Fabaceae</emphasis>
+</taxonomicName>
+). Description above.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF861409FA5EB513" blockId="35.[113,1459,1770,1879]" box="[113,1459,1856,1879]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861409FA5EB513" box="[113,1459,1856,1879]" pageId="35" pageNumber="36">18 Basidiomes emerging individually; basidiospores broadly ellipsoid; Lower Guinean rainforest ............................................ 19</keyLead>
+</paragraph>
+</keyStep>
+<keyStep id="AF442E3C706FFFD4FF861433FAA4B5A3" pageId="35" pageNumber="36">
+<paragraph id="140F3699706FFFD4FF861433FAA4B5EA" blockId="35.[113,1459,1914,2023]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF861433FAA4B5EA" pageId="35" pageNumber="36">
+19 Basidiomes&gt; 1.5 thick; pileus dull; margin irregular, incised 
+<emphasis id="26C4EA8B706FFFD4FCFB1433FAE3B5D5" box="[780,1294,1914,1937]" italics="true" pageId="35" pageNumber="36">.............................................................................</emphasis>
+<taxonomicName id="D3B04D1A706FFFD4FAE41433FF0DB5EA" ID-CoL="4H9YN" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="gabonensis">
+<emphasis id="26C4EA8B706FFFD4FAE41433FA5EB5D5" bold="true" box="[1299,1459,1914,1937]" italics="true" pageId="35" pageNumber="36">P. gabonensis</emphasis>
+Known
+</taxonomicName>
+from 
+<taxonomicName id="D3B04D1A706FFFD4FEE914DEFE52B5EA" ID-CoL="9Y7" box="[286,447,1943,1966]" class="Magnoliopsida" family="Euphorbiaceae" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FEE914DEFE52B5EA" box="[286,447,1943,1966]" italics="true" pageId="35" pageNumber="36">Euphorbiaceae</emphasis>
+</taxonomicName>
+in the humid Lower Guinean rainforest in 
+<collectingCountry id="6CA77609706FFFD4FC8A14DEFC24B5EA" box="[893,969,1943,1966]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+. Description in 
+<bibRefCitation id="70214B68706FFFD4FB9D14DEFAA8B5EA" author="Decock C &amp; Yombiyeni P &amp; Memiaghe H" box="[1130,1349,1943,1966]" pageId="35" pageNumber="36" pagination="449 - 467" refId="ref38233" refString="Decock C, Yombiyeni P, Memiaghe H (2015). Hymenochaetaceae from the Guineo-Congolian rainforest: Phylloporia flabelliforma sp. nov. and Phylloporia gabonensis sp. nov., two undescribed species from Gabon. Cryptogamie, Mycologie 36: 449-467. https://doi.org/10.7872/crym/v36.iss4.2015.449" type="journal article" year="2015">
+Decock 
+<emphasis id="26C4EA8B706FFFD4FB3614DEFB1BB5EA" box="[1217,1270,1943,1966]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2015)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+<paragraph id="140F3699706FFFD4FF8614FDFAA4B5A3" blockId="35.[113,1459,1914,2023]" pageId="35" pageNumber="36">
+<keyLead id="AF4195AC706FFFD4FF8614FDFAA4B5A3" pageId="35" pageNumber="36">
+19 Basidiomes ≤ 
+<quantity id="D3489B7C706FFFD4FEC714FDFE6DB58F" box="[304,384,1972,1995]" metricMagnitude="-3" metricUnit="m" metricValue="1.5" pageId="35" pageNumber="36" unit="mm" value="1.5">1.5 mm</quantity>
+thick; pileus shining; margin regular, entire.................................................................. 
+<taxonomicName id="D3B04D1A706FFFD4FAF414FDFF0DB5A3" ID-CoL="4H9YH" authority="Known" authorityName="Known" class="Agaricomycetes" family="Hymenochaetaceae" genus="Phylloporia" kingdom="Fungi" order="Hymenochaetales" pageId="35" pageNumber="36" phylum="Basidiomycota" rank="species" species="flabelliformis">
+<emphasis id="26C4EA8B706FFFD4FAF414FDFA5EB58F" bold="true" box="[1283,1459,1972,1995]" italics="true" pageId="35" pageNumber="36">P. flabelliformis</emphasis>
+Known
+</taxonomicName>
+from 
+<taxonomicName id="D3B04D1A706FFFD4FEE91499FE52B5A3" ID-CoL="9Y7" box="[286,447,2000,2023]" class="Magnoliopsida" family="Euphorbiaceae" kingdom="Plantae" order="Malpighiales" pageId="35" pageNumber="36" phylum="Tracheophyta" rank="family">
+<emphasis id="26C4EA8B706FFFD4FEE91499FE52B5A3" box="[286,447,2000,2023]" italics="true" pageId="35" pageNumber="36">Euphorbiaceae</emphasis>
+</taxonomicName>
+in the humid Lower Guinean rainforest in 
+<collectingCountry id="6CA77609706FFFD4FC8A1499FC24B5A3" box="[893,969,2000,2023]" name="Gabon" pageId="35" pageNumber="36">Gabon</collectingCountry>
+. Description in 
+<bibRefCitation id="70214B68706FFFD4FB9D1499FAA8B5A3" author="Decock C &amp; Yombiyeni P &amp; Memiaghe H" box="[1130,1349,2000,2023]" pageId="35" pageNumber="36" pagination="449 - 467" refId="ref38233" refString="Decock C, Yombiyeni P, Memiaghe H (2015). Hymenochaetaceae from the Guineo-Congolian rainforest: Phylloporia flabelliforma sp. nov. and Phylloporia gabonensis sp. nov., two undescribed species from Gabon. Cryptogamie, Mycologie 36: 449-467. https://doi.org/10.7872/crym/v36.iss4.2015.449" type="journal article" year="2015">
+Decock 
+<emphasis id="26C4EA8B706FFFD4FB361499FB1BB5A3" box="[1217,1270,2000,2023]" italics="true" pageId="35" pageNumber="36">et al.</emphasis>
+(2015)
+</bibRefCitation>
+.
+</keyLead>
+</paragraph>
+</keyStep>
+</key>
+</subSubSection>
+</treatment>
+</document>
