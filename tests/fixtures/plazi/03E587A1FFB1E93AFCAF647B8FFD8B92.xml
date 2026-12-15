@@ -1,0 +1,404 @@
+<document id="D3A43F3EEF8D6AC5D08929F579C88607" ID-CLB-Dataset="311947" ID-DOI="10.3114/persoonia.2025.54.07" ID-GBIF-Dataset="43b15d75-ee50-401e-b057-72596169fccd" ID-ISSN="1878-9080" ID-PMC="PMC12308292" ID-PubMed="40746704" ID-Zenodo-Dep="16877574" IM.bibliography_approvedBy="julia" IM.illustrations_approvedBy="julia" IM.materialsCitations_approvedBy="julia" IM.tables_approvedBy="julia" IM.taxonomicNames_approvedBy="julia" IM.treatmentCitations_approvedBy="julia" IM.treatments_approvedBy="julia" checkinTime="1755193700532" checkinUser="felipe" docAuthor="Xie, M. L., Dima, B., Wang, K., Phukhamsakda, C., Li, Y., Qi, L. L., Li, G. J., Liu, T. Z., Jia, P. S., Wang, Q., Song, L. R., Wei, T. Z. &amp; Li, Y." docDate="2025" docId="03E587A1FFB1E93AFCAF647B8FFD8B92" docLanguage="en" docName="Persoonia.54.225-263.pdf" docOrigin="Persoonia 54 (1)" docSource="https://doi.org/10.3114/persoonia.2025.54.07" docStyle="DocumentStyle:9F767FD04021790DDB23B84AB6E1E634.1:Persoonia.2025-.journal_article" docStyleId="9F767FD04021790DDB23B84AB6E1E634" docStyleName="Persoonia.2025-.journal_article" docStyleVersion="1" docTitle="Cortinarius tabularis Fr., Epicr. Syst. Mycol." docType="treatment" docVersion="7" lastPageNumber="256" masterDocId="FFDCFFD9FFACE925FF9F63558F378D74" masterDocTitle="Taxonomy and phylogeny of Cortinarius sect. Anomali in China" masterLastPageNumber="263" masterPageNumber="225" pageNumber="254" updateTime="1756155012152" updateUser="ExternalLinkService" zenodo-license-document="CC-BY-NC-ND-4.0">
+<mods:mods id="75CDC46A61ED1B25E64D445FD1AA315F" xmlns:mods="http://www.loc.gov/mods/v3">
+<mods:titleInfo id="B495B10286CF2FCE1BA899A405C80FAE">
+<mods:title id="B87A91FB53DD60B427470C75030FD44A">Taxonomy and phylogeny of Cortinarius sect. Anomali in China</mods:title>
+</mods:titleInfo>
+<mods:name id="A69C8274871FD183B1883ACACE55E1DF" type="personal">
+<mods:role id="0D246595458CF5AA19B643031DE9A117">
+<mods:roleTerm id="078005BB77E2909F70EB92E322C8C6A3">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="8991F66FCEA46D6FA9CCBB8AC78C8A45">Xie, M. L.</mods:namePart>
+<mods:affiliation id="43408BDFC26DFFE3E2AECECD9B6B9BCA">Engineering Research Center of Chinese Ministry of Education for Edible and Medicinal Fungi, Jilin Agricultural University, Changchun 130118, Jilin, China &amp; Life Science College, Northeast Normal University, Changchun 130024, Jilin, China &amp; School of Food Science and Engineering, Yangzhou University, Yangzhou 225127, Jiangsu, China</mods:affiliation>
+</mods:name>
+<mods:name id="97FC17CE9A1C60BB1DDC3B7757D19622" type="personal">
+<mods:role id="3828E1467C77FDD5B20277596F6FCBF8">
+<mods:roleTerm id="047BF96CD745E6463B0507405DCD8C77">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="05C72549F20DD1A8D9C19E267EAE6A2D">Dima, B.</mods:namePart>
+<mods:affiliation id="6DC5917456E5E1331F781E450CDBA125">Department of Plant Anatomy, Institute of Biology, Eötvös Loránd University, Pázmány Péter sétány 1 / C, H- 1117, Budapest, Hungary</mods:affiliation>
+</mods:name>
+<mods:name id="C7C6E9D8D810A06217EC3FD4882C74B9" type="personal">
+<mods:role id="BA66BD155D52FA2F836982942AD740B2">
+<mods:roleTerm id="FDAFC832502FAF337848D88A465E04AA">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="7348E49F728F583A519E297358AD63D6">Wang, K.</mods:namePart>
+<mods:affiliation id="A08AD7B6276927FE072667D66A356EA7">Fungarium, Institute of Microbiology, Chinese Academy of Sciences, Beijing 100101, China</mods:affiliation>
+</mods:name>
+<mods:name id="24AE3044B9756E33C8A771CBCE210EEB" type="personal">
+<mods:role id="2765B3C4F8135514FD4A60D5ADEB9A49">
+<mods:roleTerm id="26899A5A96D5720B95B93D5CE1E5E262">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="FBC1FDB01862892FF5F343B8789614DD">Phukhamsakda, C.</mods:namePart>
+<mods:affiliation id="6D3B6C44B1A652B59A2909CCF6E7E122">Engineering Research Center of Chinese Ministry of Education for Edible and Medicinal Fungi, Jilin Agricultural University, Changchun 130118, Jilin, China</mods:affiliation>
+</mods:name>
+<mods:name id="1EE187D17E78288E0013DDA0CB82A4A3" type="personal">
+<mods:role id="43AEF2DD953541C34C92A688A7EFD1DC">
+<mods:roleTerm id="00F9969802F588579B996BBF7246617B">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="0FE477897E5725BDE69864794A7AE054">Li, Y.</mods:namePart>
+<mods:affiliation id="CB4BE4CBAB0F9922F3F41EE0AEA6980A">Engineering Research Center of Chinese Ministry of Education for Edible and Medicinal Fungi, Jilin Agricultural University, Changchun 130118, Jilin, China</mods:affiliation>
+<mods:nameIdentifier id="82D9CAC91CA58A27D051DC8A21D763A0" type="email">yuli966@126.com</mods:nameIdentifier>
+</mods:name>
+<mods:name id="9E1E57C0E32891BCE8A5BC36D935FC4F" type="personal">
+<mods:role id="D4D3ED6E50AFE240FA5AAA08DB93EE59">
+<mods:roleTerm id="839E90BFD2EE0F1CB5075880AFBDF0B3">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="EF11A55E3044336F177FB5D42E190DC2">Qi, L. L.</mods:namePart>
+<mods:affiliation id="18A0C86E33FD5E90482D6A8A4A65E683">Microbiology Research Institute, Guangxi Academy of Agriculture Sciences, Nanning 530007, Guangxi, China</mods:affiliation>
+</mods:name>
+<mods:name id="A3E20AE9D9B27C6CE718EF62B2A65CDB" type="personal">
+<mods:role id="2C48A1515402E7199DF0B1F6F0A41CE5">
+<mods:roleTerm id="561E5BB9DF0D6E13010390995374D077">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="D794DE5F2B67E6FFAA13AF6346F24342">Li, G. J.</mods:namePart>
+<mods:affiliation id="B103A04B527B4AF3D43F4978E7326137">Key Laboratory of Vegetable Germplasm Innovation and Utilization of Hebei, Collaborative Innovation Center of Vegetable, College of Horticulture, Hebei Agricultural University, Baoding 071001, Hebei, China</mods:affiliation>
+</mods:name>
+<mods:name id="CDCC2AB0B17FFA95A69DAAE18E3FC41D" type="personal">
+<mods:role id="5173F10BBC850290C92FF09ED2BB7880">
+<mods:roleTerm id="E6D45F38D7392136D64485BEEE2DBD65">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="819D67F68568DD52B880959CCA15C568">Liu, T. Z.</mods:namePart>
+<mods:affiliation id="2465F398D15435710C0CD4A2030FEB38">College of Life Science, Chifeng University, Chifeng 024000, Inner Mmongolia, China</mods:affiliation>
+</mods:name>
+<mods:name id="68060BD79A704E3427B5121D09AB5E90" type="personal">
+<mods:role id="B32487059B1A0D6E88FDFF0728AB0A1B">
+<mods:roleTerm id="4AF342185851BF1CFC5476E2A0DB55F5">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="A8A7AE43DA9CB880010A60F83AC175A3">Jia, P. S.</mods:namePart>
+<mods:affiliation id="C93B942503876CEB96B5F197A6B823BA">Institute of Plant Protection, Xinjiang Academy of Agricultural Sciences, Urumqi 830091, Xinjiang, China</mods:affiliation>
+</mods:name>
+<mods:name id="7F5373B28F758EF6D80DAC33C4550897" type="personal">
+<mods:role id="297FD56657B8A845857D087372168CD9">
+<mods:roleTerm id="9124366D35100911E7F50595D6BE8380">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="20BFF6C5F71F100542B548B42DE0EADA">Wang, Q.</mods:namePart>
+<mods:affiliation id="125BD585416E923D61129BDB017AFEB4">Engineering Research Center of Chinese Ministry of Education for Edible and Medicinal Fungi, Jilin Agricultural University, Changchun 130118, Jilin, China</mods:affiliation>
+</mods:name>
+<mods:name id="B15B14D5C2F79A6CAB89C4EA62A8F96B" type="personal">
+<mods:role id="4D0954452979CD759582B4BC23C22CCF">
+<mods:roleTerm id="03708D8165E8820023A900194E808EFE">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="1E85649753D0FFDCC0C46D5410E672A4">Song, L. R.</mods:namePart>
+<mods:affiliation id="57A02A55997C6B24955222AE241AE54B">Gansu Engineering Laboratory of Applied Mycology, Hexi University, Zhangye 734000, Gansu, China</mods:affiliation>
+</mods:name>
+<mods:name id="F7C3846DA323968E1C77AADD406B199E" type="personal">
+<mods:role id="753BAC5BEF955758BEF596458A2356D2">
+<mods:roleTerm id="E18D9B4F8105FCA0D32FF8C902EE2199">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="34C8468A28EE3B3E7F84654AF3EEB64A">Wei, T. Z.</mods:namePart>
+<mods:affiliation id="45A244F0924F3657A2775127F4CB772C">Fungarium, Institute of Microbiology, Chinese Academy of Sciences, Beijing 100101, China</mods:affiliation>
+<mods:nameIdentifier id="07FED3C861944C46126AFB68AC56A507" type="email">yuli966@126.com</mods:nameIdentifier>
+</mods:name>
+<mods:name id="7DBE35DE7DFFF6943CF70C5AA786936B" type="personal">
+<mods:role id="A00FD5869C6B5B146C1B23CBABF08D54">
+<mods:roleTerm id="697A67406FA2236EBDBB752CBAFCCA18">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="136C87E776BBCF96284F623F937825C0">Li, Y.</mods:namePart>
+</mods:name>
+<mods:typeOfResource id="8C1BF6B33E35FF0ABD9EBE2EDF51CB49">text</mods:typeOfResource>
+<mods:relatedItem id="23D898830CB31BD3BAE404166387A25E" type="host">
+<mods:titleInfo id="7342E72C609B699DDBDA557278AD1D88">
+<mods:title id="85EF4CBB57FFBA69D45D85EECA8CF8FA">Persoonia</mods:title>
+</mods:titleInfo>
+<mods:part id="677B2FFB188AF1A8CABFD392DDB3955D">
+<mods:date id="4B0B249F915A0DC42B062B442209DD48">2025</mods:date>
+<mods:detail id="A7BAC6DC7D03A7663188031469BC0F55" type="pubDate">
+<mods:number id="CE8947695E24B50219C3E4DB740F59F8">2025-05-16</mods:number>
+</mods:detail>
+<mods:detail id="B0B0921A4D49E86EF458BD15DBE3F179" type="volume">
+<mods:number id="C77B4692D2FF2B95C57CE2FC220B2BCF">54</mods:number>
+</mods:detail>
+<mods:detail id="510D6FCCB560988BB35A9857BBC13935" type="issue">
+<mods:number id="5FB4046E946EC88FBA2C708405C543A9">1</mods:number>
+</mods:detail>
+<mods:extent id="8BA4BF216D0E7CC39205A79ABCFF1ABE" unit="page">
+<mods:start id="7144CB6C9E7872A7309BF3CB25B51472">225</mods:start>
+<mods:end id="887018C4DA63AD999785C4495AA276E2">263</mods:end>
+</mods:extent>
+</mods:part>
+</mods:relatedItem>
+<mods:location id="4B49E2DA7C539DF36DB8325C558D9217">
+<mods:url id="1580234E20C0557D3946227C231DAC4D">https://doi.org/10.3114/persoonia.2025.54.07</mods:url>
+</mods:location>
+<mods:classification id="9F322E4DF9096853EC9534825C130660">journal article</mods:classification>
+<mods:identifier id="78C6B0D345623073E0A42B546E288948" type="CLB-Dataset">311947</mods:identifier>
+<mods:identifier id="775EA48B922EE992440965A6773420CE" type="DOI">10.3114/persoonia.2025.54.07</mods:identifier>
+<mods:identifier id="93CA9280D27C81EE7CBFDAA0755B62E7" type="GBIF-Dataset">43b15d75-ee50-401e-b057-72596169fccd</mods:identifier>
+<mods:identifier id="581FAB1E35910C39F8F7CE8B5765E65D" type="ISSN">1878-9080</mods:identifier>
+<mods:identifier id="9A42CF49A1C275DB71751CE0088B96AC" type="PMC">PMC12308292</mods:identifier>
+<mods:identifier id="EC27A36712F38418AE3A864EEB446647" type="PubMed">40746704</mods:identifier>
+<mods:identifier id="DC8A2AB4B78C21E9747CEA9456F1FB9F" type="Zenodo-Dep">16877574</mods:identifier>
+</mods:mods>
+<treatment id="03E587A1FFB1E93AFCAF647B8FFD8B92" ID-DOI="http://doi.org/10.5281/zenodo.16944753" ID-GBIF-Taxon="292994143" ID-Zenodo-Dep="16944753" LSID="urn:lsid:plazi:treatment:03E587A1FFB1E93AFCAF647B8FFD8B92" httpUri="http://treatment.plazi.org/id/03E587A1FFB1E93AFCAF647B8FFD8B92" lastPageId="31" lastPageNumber="256" pageId="29" pageNumber="254" scope_family="Cortinariaceae" scope_order="Agaricales">
+<subSubSection id="C356653CFFB1E938FCAF647B8B4E8A12" pageId="29" pageNumber="254" type="nomenclature">
+<paragraph id="8BF336B7FFB1E938FCAF647B8B4E8A12" blockId="29.[816,1459,1838,1894]" pageId="29" pageNumber="254">
+<heading id="D0BB81DBFFB1E938FCAF647B8B4E8A12" centered="true" fontSize="9" level="2" pageId="29" pageNumber="254" reason="3">
+<treatmentCitation id="0AED10A6FFB1E938FCAF647B8CA88A12" author="Fr." page="284" pageId="29" pageNumber="254" score="2.1377744064649438" volumeTitle="Syst. Mycol. (Upsaliae)" year="1838">
+<taxonomicName id="4C4C4D34FFB1E938FCAF647B8A0E8A32" ID-CoL="6B5Q4" authority="(Fr.) Fr., Epicr. Syst. Mycol." baseAuthorityName="Fr." box="[816,1337,1838,1862]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="29" pageNumber="254" phylum="Basidiomycota" rank="species" species="tabularis">
+<emphasis id="B938EAA5FFB1E938FCAF647B8B2D8A32" bold="true" box="[816,1050,1838,1862]" italics="true" pageId="29" pageNumber="254">Cortinarius tabularis</emphasis>
+(Fr.) Fr., 
+<emphasis id="B938EAA5FFB1E938FBE8647A8A0E8A32" box="[1143,1337,1838,1862]" italics="true" pageId="29" pageNumber="254">Epicr. Syst. Mycol.</emphasis>
+</taxonomicName>
+<emphasis id="B938EAA5FFB1E938FAA2647B8A9C8A32" box="[1341,1451,1838,1862]" italics="true" pageId="29" pageNumber="254">(Upsaliae)</emphasis>
+: 284. 1838
+</treatmentCitation>
+. 
+<figureCitation id="13772A32FFB1E938FC37641A8B2B8A12" box="[936,1052,1870,1894]" captionStart="Fig" captionStartId="30.[129,163,1956,1976]" captionTargetBox="[128,1473,130,1918]" captionTargetId="figure-13@30.[94,1508,118,1945]" captionTargetPageId="30" captionText="Fig. 5. Basidiomata. A. C. subclackamasensis HMJAU 48642. B. C. subclackamasensis HMJAU 48718. C. C. tabularis HMJAU 44269. D. C. tabularis HMAS 287406. E. C. vernalianomalus HMJAU 48770 (holotype). F. C. vernalianomalus HMAS 287405. G, H. C. xizangensis HMAS 274227 (holotype). Photos by: A–C. M.L. Xie; D. Q.Q. Huang; E. L.L. Qi; F. Q. Yang; G, H. T.Z. Wei. Scale bars = 20 mm." figureDoi="http://doi.org/10.5281/zenodo.16877590" httpUri="https://zenodo.org/record/16877590/files/figure.png" pageId="29" pageNumber="254">Figs 5C, D</figureCitation>
+, 
+<figureCitation id="13772A32FFB1E938FBB8641A8B7E8A12" box="[1063,1097,1871,1894]" captionStart="Fig" captionStartId="32.[129,163,1947,1967]" captionTargetBox="[130,1473,399,1924]" captionTargetId="figure-141@32.[117,1486,388,1938]" captionTargetPageId="32" captionText="Fig. 6. Transmitted light microscopy imaging of basidiospores. A. Cortinarius albocyaneoides HMJAU 48664 (holotype). B. C. albocyaneus HMJAU 44499. C. C. azureovelatus HMJAU 48736. D. C. campanianomalus HMJAU 48748 (holotype). E. C. caninus HMJAU 44372. F. C. epsomiensis HMJAU 44505.G. C. kranabetteri HMJAU 48644.H. C. lepidopus HMJAU 48715.I. C. microalbocyaneus HMJAU 48706 (holotype). J. C. neocaninus HMJAU 48691 (holotype). K. C. perrotensis HMJAU 48662. L. C. qilianensis HMJAU 44508 (holotype). M. C. robustianomalus HMAS 254763 (holotype). N. Cortinarius rufolilacinus HMJAU 48739 (holotype). O. Cortinarius subalbocyaneus HMJAU 48659 (holotype). P. C. subanomalus HMJAU 48752 (holotype). Q. C. subclackamasensis HMJAU 48642. R. C. tabularis HMJAU 44269. S. C. vernalianomalus HMJAU 48770 (holotype). T. C. xizangensis HMAS 274227 (holotype). Photos by M.L. Xie. Scale bars = 10 µm." figureDoi="http://doi.org/10.5281/zenodo.16877594" httpUri="https://zenodo.org/record/16877594/files/figure.png" pageId="29" pageNumber="254">6R</figureCitation>
+, 
+<figureCitation id="13772A32FFB1E938FBCC641A8B428A12" box="[1107,1141,1871,1894]" captionStart="Fig" captionStartId="33.[113,147,1826,1846]" captionTargetBox="[113,1459,38,1805]" captionTargetId="figure-133@33.[109,1465,127,1809]" captionTargetPageId="33" captionText="Fig. 7. Scanning electron microscopy imaging of basidiospores. A. Cortinarius albocyaneoides HMJAU 48664 (holotype). B. C. albocyaneus HMJAU 44499. C. C. azureovelatus HMJAU 48736. D. C. campanianomalus HMJAU 48748 (holotype). E. C. caninus HMJAU 44372. F. C. epsomiensis HMJAU 44505.G. C. kranabetteri HMJAU 48644.H. C. lepidopus HMJAU 48715.I. C. microalbocyaneus HMJAU 48706 (holotype). J. C. neocaninus HMJAU 48691 (holotype). K. C. perrotensis HMJAU 48662. L. C. qilianensis HMJAU 44508 (holotype). M. C. robustianomalus HMAS 254763 (holotype). N. Cortinarius rufolilacinus HMJAU 48739 (holotype). O. Cortinarius subalbocyaneus HMJAU 48659 (holotype). P. C. subanomalus HMJAU 48752 (holotype). Q. C. subclackamasensis HMJAU 48642. R. C. tabularis HMJAU 44269. S. C. vernalianomalus HMJAU 48770 (holotype). T. C. xizangensis HMAS 274227 (holotype). Photos by M.L. Xie." figureDoi="http://doi.org/10.5281/zenodo.16877597" httpUri="https://zenodo.org/record/16877597/files/figure.png" pageId="29" pageNumber="254">7R</figureCitation>
+.
+</heading>
+</paragraph>
+</subSubSection>
+<subSubSection id="C356653CFFB1E93AFCAF64DA8D5F8FF2" lastPageId="31" lastPageNumber="256" pageId="29" pageNumber="254" type="description">
+<paragraph id="8BF336B7FFB1E93AFCAF64DA8D5F8FF2" blockId="29.[814,1460,1935,2118]" lastBlockId="31.[112,757,142,646]" lastPageId="31" lastPageNumber="256" pageId="29" pageNumber="254">
+<emphasis id="B938EAA5FFB1E938FCAF64DA8C468AD2" box="[816,881,1935,1958]" italics="true" pageId="29" pageNumber="254">Pileus</emphasis>
+<quantity id="4CB49B52FFB1E938FCE264DA8CC38AD2" box="[893,1012,1935,1958]" metricMagnitude="-2" metricUnit="m" metricValue="5.4" metricValueMax="8.5" metricValueMin="2.3" pageId="29" pageNumber="254" unit="mm" value="54.0" valueMax="85.0" valueMin="23.0">23–85 mm</quantity>
+diam., hemispherical when young, later plano-convex to plane, sometimes with a broad umbo, surface somewhat viscid when young, non hygrophanous, somewhat shiny to distinctly glittery when dry, slight clay greyish yellow to greyish brown. 
+<taxonomicName id="4C4C4D34FFB1E938FC766B5A8B7D8552" box="[1001,1098,2063,2086]" class="Polychaeta" family="Polynoidae" genus="Lamellae" higherTaxonomySource="CoL" kingdom="Animalia" order="Phyllodocida" pageId="29" pageNumber="254" phylum="Annelida" rank="genus">
+<emphasis id="B938EAA5FFB1E938FC766B5A8B7D8552" box="[1001,1098,2063,2086]" italics="true" pageId="29" pageNumber="254">Lamellae</emphasis>
+</taxonomicName>
+emarginate, moderately crowded, slightly greyish blue when young, then greyish brown, edges even. 
+<emphasis id="B938EAA5FFB3E93AFF2D63DB8FDE8DD1" box="[178,233,142,165]" italics="true" pageId="31" pageNumber="256">Stipe</emphasis>
+<quantity id="4CB49B52FFB3E93AFF7163DA8E5B8DD2" box="[238,364,143,166]" metricMagnitude="-2" metricUnit="m" metricValue="7.6" metricValueMax="10.2" metricValueMin="5.0" pageId="31" pageNumber="256" unit="mm" value="76.0" valueMax="102.0" valueMin="50.0">50–102 mm</quantity>
+long, 
+<quantity id="4CB49B52FFB3E93AFE3463DA8D378DD2" box="[427,512,143,166]" metricMagnitude="-3" metricUnit="m" metricValue="6.0" metricValueMax="9.0" metricValueMin="3.0" pageId="31" pageNumber="256" unit="mm" value="6.0" valueMax="9.0" valueMin="3.0">3–9 mm</quantity>
+thick above, cylindrical to somewhat clavate at the base, surface somewhat shiny, white, with bluish tinges at apex, later greyish yellow, basal mycelium whitish. 
+<emphasis id="B938EAA5FFB3E93AFEAC63BA8EF68C72" box="[307,449,239,262]" italics="true" pageId="31" pageNumber="256">Universal veil</emphasis>
+usually sparse, thin, white to yellowish. 
+<emphasis id="B938EAA5FFB3E93AFF7D625B8E028C51" box="[226,309,270,293]" italics="true" pageId="31" pageNumber="256">Context</emphasis>
+in pileus rather thick, solid, fragile, white at first, bluish in stipe apex, later yellowish. 
+<emphasis id="B938EAA5FFB3E93AFDC1627B8D968C31" box="[606,673,302,325]" italics="true" pageId="31" pageNumber="256">Odour</emphasis>
+radish. 
+<taxonomicName id="4C4C4D34FFB3E93AFFEE621A8F9C8C12" box="[113,171,335,358]" class="Clitellata" family="Ocnerodrilidae" genus="Taste" higherTaxonomySource="CoL" kingdom="Animalia" order="Crassiclitellata" pageId="31" pageNumber="256" phylum="Annelida" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFFEE621A8F9C8C12" box="[113,171,335,358]" italics="true" pageId="31" pageNumber="256">Taste</emphasis>
+</taxonomicName>
+mild. 
+<emphasis id="B938EAA5FFB3E93AFF6F621A8EB08C12" box="[240,391,335,358]" italics="true" pageId="31" pageNumber="256">Basidiospores</emphasis>
+6.8–8.7(–9.2) × 5.6–6.9 μm, Q = 1.09–1.44, Xav. = 7.4–8.2 × 6.0–6.4 μm, Qav. = 1.21–1.27, broadly ellipsoid, rarely subgloboid, weakly to moderately verrucose. 
+<emphasis id="B938EAA5FFB3E93AFF7562FA8E0E8CB2" box="[234,313,431,454]" italics="true" pageId="31" pageNumber="256">Basidia</emphasis>
+clavate, 4-spored, hyaline to subhyaline, rarely yellowish to yellowish brown. 
+<emphasis id="B938EAA5FFB3E93AFD96629A8D918C92" box="[521,678,463,486]" italics="true" pageId="31" pageNumber="256">Lamellar edge</emphasis>
+fertile. 
+<emphasis id="B938EAA5FFB3E93AFFEE62BA8FE28F72" box="[113,213,495,518]" italics="true" pageId="31" pageNumber="256">Pileipellis</emphasis>
+duplex: epicutis well developed, hyphae entangled to interwoven, radially arranged, hyaline to yellowish brown, 3–8 μm wide, smooth to somewhat encrusted; hypocutis well developed, hyphae 12–30 μm wide, hyaline to yellowish, somewhat cellular. 
+<emphasis id="B938EAA5FFB3E93AFEA2613B8D3E8FF2" box="[317,521,622,646]" italics="true" pageId="31" pageNumber="256">Clamp connections</emphasis>
+present.
+</paragraph>
+</subSubSection>
+<caption id="DF33663FFFB2E93BFF1E64F18BC28A98" ID-DOI="http://doi.org/10.5281/zenodo.16877590" ID-Zenodo-Dep="16877590" httpUri="https://zenodo.org/record/16877590/files/figure.png" pageId="30" pageNumber="255" startId="30.[129,163,1956,1976]" targetBox="[128,1473,130,1918]" targetPageId="30" targetType="figure">
+<paragraph id="8BF336B7FFB2E93BFF1E64F18BC28A98" blockId="30.[129,1475,1956,2028]" pageId="30" pageNumber="255">
+<emphasis id="B938EAA5FFB2E93BFF1E64F18F888ACC" bold="true" box="[129,191,1956,1976]" pageId="30" pageNumber="255">Fig. 5.</emphasis>
+Basidiomata. 
+<emphasis id="B938EAA5FFB2E93BFED764F18E6A8ACC" bold="true" box="[328,349,1956,1976]" pageId="30" pageNumber="255">A.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFEFB64F18DBD8ACC" authority="HMJAU" authorityName="HMJAU" box="[356,650,1956,1976]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="subclackamasensis">
+<emphasis id="B938EAA5FFB2E93BFEFB64F18D0E8ACC" box="[356,569,1956,1976]" italics="true" pageId="30" pageNumber="255">C. subclackamasensis</emphasis>
+HMJAU
+</taxonomicName>
+48642. 
+<emphasis id="B938EAA5FFB2E93BFD4664F18DD98ACC" bold="true" box="[729,750,1956,1976]" pageId="30" pageNumber="255">B.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFD6B64F18B2E8ACC" authority="HMJAU" authorityName="HMJAU" box="[756,1049,1956,1976]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="subclackamasensis">
+<emphasis id="B938EAA5FFB2E93BFD6B64F18CFE8ACC" box="[756,969,1956,1976]" italics="true" pageId="30" pageNumber="255">C. subclackamasensis</emphasis>
+HMJAU
+</taxonomicName>
+48718. 
+<emphasis id="B938EAA5FFB2E93BFBF664F18B488ACC" bold="true" box="[1129,1151,1956,1976]" pageId="30" pageNumber="255">C.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFB1A64F18A768ACC" authority="HMJAU" authorityName="HMJAU" box="[1157,1345,1956,1976]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="tabularis">
+<emphasis id="B938EAA5FFB2E93BFB1A64F18BC58ACC" box="[1157,1266,1956,1976]" italics="true" pageId="30" pageNumber="255">C. tabularis</emphasis>
+HMJAU
+</taxonomicName>
+44269. 
+<emphasis id="B938EAA5FFB2E93BFA0E64F18A908ACC" bold="true" box="[1425,1447,1956,1976]" pageId="30" pageNumber="255">D.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFA3264F18E218AA6" authority="HMAS" authorityName="HMAS" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="tabularis">
+<emphasis id="B938EAA5FFB2E93BFA3264F18FE58AA6" italics="true" pageId="30" pageNumber="255">C. tabularis</emphasis>
+HMAS
+</taxonomicName>
+287406. 
+<emphasis id="B938EAA5FFB2E93BFEED64EB8EB18AA6" bold="true" box="[370,390,1982,2002]" pageId="30" pageNumber="255">E.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFE1364EB8DA38AA6" authority="HMJAU" authorityName="HMJAU" box="[396,660,1982,2002]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="vernalianomalus">
+<emphasis id="B938EAA5FFB2E93BFE1364EB8D748AA6" box="[396,579,1982,2002]" italics="true" pageId="30" pageNumber="255">C. vernalianomalus</emphasis>
+HMJAU
+</taxonomicName>
+48770 (holotype). 
+<emphasis id="B938EAA5FFB2E93BFCD564EB8C6C8AA6" bold="true" box="[842,859,1982,2002]" pageId="30" pageNumber="255">F.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFCFE64EB8B6A8AA6" authority="HMAS" authorityName="HMAS" box="[865,1117,1982,2002]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="vernalianomalus">
+<emphasis id="B938EAA5FFB2E93BFCFE64EB8B2F8AA6" box="[865,1048,1982,2002]" italics="true" pageId="30" pageNumber="255">C. vernalianomalus</emphasis>
+HMAS
+</taxonomicName>
+287405. 
+<emphasis id="B938EAA5FFB2E93BFB2664EB8BDC8AA6" bold="true" box="[1209,1259,1982,2003]" pageId="30" pageNumber="255">G, H.</emphasis>
+<taxonomicName id="4C4C4D34FFB2E93BFB6D64EB8AF58AA6" authority="HMAS" authorityName="HMAS" box="[1266,1474,1982,2002]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="30" pageNumber="255" phylum="Basidiomycota" rank="species" species="xizangensis">
+<emphasis id="B938EAA5FFB2E93BFB6D64EB8A4A8AA6" box="[1266,1405,1982,2002]" italics="true" pageId="30" pageNumber="255">C. xizangensis</emphasis>
+HMAS
+</taxonomicName>
+274227 (holotype). Photos by: A–C. M.L. Xie; D. Q.Q. Huang; E. L.L. Qi; F. Q. Yang; G, H. T.Z. Wei. Scale bars = 20 mm.
+</paragraph>
+</caption>
+<subSubSection id="C356653CFFB3E93AFFEE61FA8EEA8E12" pageId="31" pageNumber="256" type="biology_ecology">
+<paragraph id="8BF336B7FFB3E93AFFEE61FA8EEA8E12" blockId="31.[113,756,686,870]" pageId="31" pageNumber="256">
+<emphasis id="B938EAA5FFB3E93AFFEE61FA8E4A8FB2" box="[113,381,687,710]" italics="true" pageId="31" pageNumber="256">Ecology and distribution</emphasis>
+: Known from northeast 
+<collectingCountry id="F35B7627FFB3E93AFD0A61FB8DE38FB1" box="[661,724,686,709]" name="China" pageId="31" pageNumber="256">China</collectingCountry>
+in 
+<taxonomicName id="4C4C4D34FFB3E93AFFEE619A8E068F92" box="[113,305,719,742]" class="Magnoliopsida" family="Betulaceae" genus="Betula" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="platyphylla">
+<emphasis id="B938EAA5FFB3E93AFFEE619A8E068F92" box="[113,305,719,742]" italics="true" pageId="31" pageNumber="256">Betula platyphylla</emphasis>
+</taxonomicName>
+forests or mixed with 
+<taxonomicName id="4C4C4D34FFB3E93AFDB3619A8D8C8F92" box="[556,699,719,742]" class="Pinopsida" family="Pinaceae" genus="Larix" kingdom="Plantae" order="Pinales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="gmelinii">
+<emphasis id="B938EAA5FFB3E93AFDB3619A8D8C8F92" box="[556,699,719,742]" italics="true" pageId="31" pageNumber="256">Larix gmelinii</emphasis>
+</taxonomicName>
+, and from east 
+<collectingCountry id="F35B7627FFB3E93AFF4361BB8E2C8E71" box="[220,283,750,773]" name="China" pageId="31" pageNumber="256">China</collectingCountry>
+under broadleaf. Also widespread in Europe and in North America from northern Quebec and Alaska under broadleaf and mixed forests including 
+<taxonomicName id="4C4C4D34FFB3E93AFDC2607A8DAE8E32" box="[605,665,815,838]" class="Pinopsida" family="Pinaceae" genus="Picea" kingdom="Plantae" order="Pinales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFDC2607A8DAE8E32" box="[605,665,815,838]" italics="true" pageId="31" pageNumber="256">Picea</emphasis>
+</taxonomicName>
+, 
+<taxonomicName id="4C4C4D34FFB3E93AFD36607A8DDA8E32" box="[681,749,815,838]" class="Magnoliopsida" family="Betulaceae" genus="Betula" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFD36607A8DDA8E32" box="[681,749,815,838]" italics="true" pageId="31" pageNumber="256">Betula</emphasis>
+</taxonomicName>
+, 
+<taxonomicName id="4C4C4D34FFB3E93AFFEE601A8F9A8E12" box="[113,173,847,870]" class="Magnoliopsida" family="Betulaceae" genus="Alnus" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFFEE601A8F9A8E12" box="[113,173,847,870]" italics="true" pageId="31" pageNumber="256">Alnus</emphasis>
+</taxonomicName>
+, 
+<taxonomicName id="4C4C4D34FFB3E93AFF24601B8FD88E11" box="[187,239,846,869]" class="Magnoliopsida" family="Salicaceae" genus="Salix" kingdom="Plantae" order="Malpighiales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFF24601B8FD88E11" box="[187,239,846,869]" italics="true" pageId="31" pageNumber="256">Salix</emphasis>
+</taxonomicName>
+, 
+<taxonomicName id="4C4C4D34FFB3E93AFF63601B8E608E11" box="[252,343,846,869]" class="Magnoliopsida" family="Fagaceae" genus="Quercus" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFF63601B8E608E11" box="[252,343,846,869]" italics="true" pageId="31" pageNumber="256">Quercus</emphasis>
+</taxonomicName>
+, and 
+<taxonomicName id="4C4C4D34FFB3E93AFE0C601A8EE18E12" box="[403,470,847,870]" class="Magnoliopsida" family="Fagaceae" genus="Fagus" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="genus">
+<emphasis id="B938EAA5FFB3E93AFE0C601A8EE18E12" box="[403,470,847,870]" italics="true" pageId="31" pageNumber="256">Fagus</emphasis>
+</taxonomicName>
+.
+</paragraph>
+</subSubSection>
+<subSubSection id="C356653CFFB3E93AFFEE60DB8E228832" pageId="31" pageNumber="256" type="materials_examined">
+<paragraph id="8BF336B7FFB3E93AFFEE60DB8E228832" blockId="31.[113,759,910,1350]" pageId="31" pageNumber="256">
+<emphasis id="B938EAA5FFB3E93AFFEE60DB8E6D8ED2" box="[113,346,910,934]" italics="true" pageId="31" pageNumber="256">Specimens examined</emphasis>
+: 
+<materialsCitation id="3B243CEAFFB3E93AFEF560DB8F8B8972" ID-GBIF-Occurrence="5285795425" pageId="31" pageNumber="256">
+<emphasis id="B938EAA5FFB3E93AFEF560DB8E9A8ED1" bold="true" box="[362,429,910,933]" pageId="31" pageNumber="256">
+<collectingCountry id="F35B7627FFB3E93AFEF560DB8E9A8ED1" box="[362,429,910,933]" name="China" pageId="31" pageNumber="256">China</collectingCountry>
+</emphasis>
+, 
+<collectingRegion id="4988F855FFB3E93AFE2260DA8D9C8ED2" box="[445,683,911,934]" country="China" name="Heilongjiang" pageId="31" pageNumber="256">Heilongjiang Province</collectingRegion>
+, Mohe County, Gulian Forest Farm, in 
+<taxonomicName id="4C4C4D34FFB3E93AFE5A60FA8DB58EB2" box="[453,642,943,966]" class="Magnoliopsida" family="Betulaceae" genus="Betula" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="platyphylla">
+<emphasis id="B938EAA5FFB3E93AFE5A60FA8DB58EB2" box="[453,642,943,966]" italics="true" pageId="31" pageNumber="256">Betula platyphylla</emphasis>
+</taxonomicName>
+forest, alt. 
+<quantity id="4CB49B52FFB3E93AFFEC609A8F8B8E92" box="[115,188,975,998]" metricMagnitude="2" metricUnit="m" metricValue="5.5" pageId="31" pageNumber="256" unit="m" value="550.0">550 m</quantity>
+, 
+<date id="FFF21077FFB3E93AFF55609A8E548E92" box="[202,355,975,998]" pageId="31" pageNumber="256" value="2016-08-25">25 Aug. 2016</date>
+, 
+<emphasis id="B938EAA5FFB3E93AFEF0609A8DA68E92" box="[367,657,975,998]" italics="true" pageId="31" pageNumber="256">M.L. Xie, A. Ma &amp; J.J. Hu</emphasis>
+, HMJAU 44248,
+</materialsCitation>
+<materialsCitation id="3B243CEAFFB3E93AFF5660BA8E438972" ID-GBIF-Occurrence="5285795474" box="[201,372,1007,1030]" pageId="31" pageNumber="256">HMJAU 44249;</materialsCitation>
+<materialsCitation id="3B243CEAFFB3E93AFE1F60BB8D818932" ID-GBIF-Occurrence="5285795352" pageId="31" pageNumber="256">
+Qianshao Forest Farm, in mixed forest of 
+<taxonomicName id="4C4C4D34FFB3E93AFF4E675A8EB98952" box="[209,398,1039,1062]" class="Magnoliopsida" family="Betulaceae" genus="Betula" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="platyphylla">
+<emphasis id="B938EAA5FFB3E93AFF4E675A8EB98952" box="[209,398,1039,1062]" italics="true" pageId="31" pageNumber="256">Betula platyphylla</emphasis>
+</taxonomicName>
+and 
+<taxonomicName id="4C4C4D34FFB3E93AFE5A675A8D668952" box="[453,593,1039,1062]" class="Pinopsida" family="Pinaceae" genus="Larix" kingdom="Plantae" order="Pinales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="gmelinii">
+<emphasis id="B938EAA5FFB3E93AFE5A675A8D668952" box="[453,593,1039,1062]" italics="true" pageId="31" pageNumber="256">Larix gmelinii</emphasis>
+</taxonomicName>
+, alt. 
+<quantity id="4CB49B52FFB3E93AFD18675A8DF98952" box="[647,718,1039,1062]" metricMagnitude="2" metricUnit="m" metricValue="4.9" pageId="31" pageNumber="256" unit="m" value="490.0">490 m</quantity>
+, 
+<date id="FFF21077FFB3E93AFD46675A8FD28932" pageId="31" pageNumber="256" value="2016-08-26">26 Aug. 2016</date>
+, 
+<emphasis id="B938EAA5FFB3E93AFF70677A8D348932" box="[239,515,1071,1094]" italics="true" pageId="31" pageNumber="256">M.L. Xie, A. Ma &amp; J.J. Hu</emphasis>
+, HMJAU 44269;
+</materialsCitation>
+<materialsCitation id="3B243CEAFFB3E93AFD22677A8E2189B2" ID-GBIF-Occurrence="5285795327" pageId="31" pageNumber="256">
+<collectingRegion id="4988F855FFB3E93AFD22677A8FE38912" country="China" name="Nei Mongol" pageId="31" pageNumber="256">Inner Mongolia</collectingRegion>
+Autonomous Region, Genhe County, Mangui Town, Ningcuishan Park, in mixed forest of 
+<taxonomicName id="4C4C4D34FFB3E93AFE6E673A8D4C89F2" box="[497,635,1135,1158]" class="Pinopsida" family="Pinaceae" genus="Larix" kingdom="Plantae" order="Pinales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="gmelinii">
+<emphasis id="B938EAA5FFB3E93AFE6E673A8D4C89F2" box="[497,635,1135,1158]" italics="true" pageId="31" pageNumber="256">Larix gmelinii</emphasis>
+</taxonomicName>
+and 
+<taxonomicName id="4C4C4D34FFB3E93AFD2F673A8FD589D2" class="Magnoliopsida" family="Betulaceae" genus="Betula" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="platyphylla">
+<emphasis id="B938EAA5FFB3E93AFD2F673A8FD589D2" italics="true" pageId="31" pageNumber="256">Betula platyphylla</emphasis>
+</taxonomicName>
+, alt. 
+<quantity id="4CB49B52FFB3E93AFE8367DA8E5289D2" box="[284,357,1167,1190]" metricMagnitude="2" metricUnit="m" metricValue="8.2" pageId="31" pageNumber="256" unit="m" value="820.0">820 m</quantity>
+, 
+<date id="FFF21077FFB3E93AFEEE67DA8D3F89D2" box="[369,520,1167,1190]" pageId="31" pageNumber="256" value="2017-08-25">25 Aug. 2017</date>
+, 
+<emphasis id="B938EAA5FFB3E93AFD8B67DA8DDA89D2" box="[532,749,1167,1190]" italics="true" pageId="31" pageNumber="256">M.L. Xie &amp; Y. Wang</emphasis>
+, HMJAU 44484;
+</materialsCitation>
+<materialsCitation id="3B243CEAFFB3E93AFE8267FA8E2F8872" ID-GBIF-Occurrence="5285795360" pageId="31" pageNumber="256">
+Jinhe Town, in mixed forest of 
+<taxonomicName id="4C4C4D34FFB3E93AFDF767FA8DC289B2" box="[616,757,1199,1222]" class="Pinopsida" family="Pinaceae" genus="Larix" kingdom="Plantae" order="Pinales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="gmelinii">
+<emphasis id="B938EAA5FFB3E93AFDF767FA8DC289B2" box="[616,757,1199,1222]" italics="true" pageId="31" pageNumber="256">Larix gmelinii</emphasis>
+</taxonomicName>
+and 
+<taxonomicName id="4C4C4D34FFB3E93AFF3C679A8E568992" box="[163,353,1231,1254]" class="Magnoliopsida" family="Betulaceae" genus="Betula" kingdom="Plantae" order="Fagales" pageId="31" pageNumber="256" phylum="Tracheophyta" rank="species" species="platyphylla">
+<emphasis id="B938EAA5FFB3E93AFF3C679A8E568992" box="[163,353,1231,1254]" italics="true" pageId="31" pageNumber="256">Betula platyphylla</emphasis>
+</taxonomicName>
+, alt. 
+<quantity id="4CB49B52FFB3E93AFE04679A8ED48992" box="[411,483,1231,1254]" metricMagnitude="2" metricUnit="m" metricValue="8.2" pageId="31" pageNumber="256" unit="m" value="820.0">820 m</quantity>
+, 
+<date id="FFF21077FFB3E93AFE6F679A8DB18992" box="[496,646,1231,1254]" pageId="31" pageNumber="256" value="2018-08-25">25 Aug. 2018</date>
+, 
+<emphasis id="B938EAA5FFB3E93AFD0C679A8DD98992" box="[659,750,1231,1254]" italics="true" pageId="31" pageNumber="256">M.L. Xie</emphasis>
+, HMJAU 44506;
+</materialsCitation>
+<materialsCitation id="3B243CEAFFB3E93AFEBF67BA8E228832" ID-GBIF-Occurrence="5285795402" pageId="31" pageNumber="256">
+<collectingRegion id="4988F855FFB3E93AFEBF67BA8ED08872" box="[288,487,1263,1286]" country="China" name="Zhejiang" pageId="31" pageNumber="256">Zhejiang Province</collectingRegion>
+, Xihu District, Hangzhou Botanical Garden, in broadleaf, 
+<date id="FFF21077FFB3E93AFE4A665A8D6C8852" box="[469,603,1295,1318]" pageId="31" pageNumber="256" value="2023-04-07">7 Apr. 2023</date>
+, 
+<emphasis id="B938EAA5FFB3E93AFDF6665B8DD98852" box="[617,750,1294,1318]" italics="true" pageId="31" pageNumber="256">Q.Q. Huang</emphasis>
+, HMAS 287406.
+</materialsCitation>
+</paragraph>
+</subSubSection>
+<subSubSection id="C356653CFFB3E93AFFEE663A8FFD8B92" pageId="31" pageNumber="256" type="discussion">
+<paragraph id="8BF336B7FFB3E93AFFEE663A8FFD8B92" blockId="31.[112,757,1390,1766]" pageId="31" pageNumber="256">
+<emphasis id="B938EAA5FFB3E93AFFEE663A8F8788F2" box="[113,176,1391,1414]" italics="true" pageId="31" pageNumber="256">Notes</emphasis>
+: 
+<taxonomicName id="4C4C4D34FFB3E93AFF59663B8E9388F2" box="[198,420,1390,1414]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="31" pageNumber="256" phylum="Basidiomycota" rank="species" species="tabularis">
+<emphasis id="B938EAA5FFB3E93AFF59663B8E9388F2" box="[198,420,1390,1414]" italics="true" pageId="31" pageNumber="256">Cortinarius tabularis</emphasis>
+</taxonomicName>
+is a greyish brown species, without bluish tinges except at the lamellae and stipe apex. The whitish stipe is often with sparse universal veil. The basidiospores are broadly ellipsoid. It is reported as a common and widespread species in 
+<collectingCountry id="F35B7627FFB3E93AFE6166BB8D0A8B71" box="[510,573,1518,1541]" name="China" pageId="31" pageNumber="256">China</collectingCountry>
+(
+<bibRefCitation id="EFDD4B46FFB3E93AFDD466BA8DF28B72" author="Zang M" box="[587,709,1519,1542]" pageId="31" pageNumber="256" refId="ref29416" refString="Zang M (1996). Fungi of Hengduan Mountains. Science Press, China." type="book" year="1996">Zang 1996</bibRefCitation>
+, 
+<bibRefCitation id="EFDD4B46FFB3E93AFD4F66BA8FD38B52" author="Wu XL &amp; Dai YC &amp; Li TH" pageId="31" pageNumber="256" refId="ref29181" refString="Wu XL, Dai YC, Li TH, et al. (2011). Fungi of tropical China. Science Press, China." type="book" year="2011">
+Wu 
+<emphasis id="B938EAA5FFB3E93AFFEC655A8F908B52" box="[115,167,1551,1574]" italics="true" pageId="31" pageNumber="256">et al.</emphasis>
+2011
+</bibRefCitation>
+), but our studies show that it is a rare species, and only occurs in 
+<collectingRegion id="4988F855FFB3E93AFE87657A8E978B32" box="[280,416,1583,1606]" country="China" name="Heilongjiang" pageId="31" pageNumber="256">Heilongjiang</collectingRegion>
+, 
+<collectingRegion id="4988F855FFB3E93AFE31657A8D668B32" box="[430,593,1583,1606]" country="China" name="Nei Mongol" pageId="31" pageNumber="256">Inner Mongolia</collectingRegion>
+and 
+<collectingRegion id="4988F855FFB3E93AFD0F657A8DC78B32" box="[656,752,1583,1606]" country="China" name="Zhejiang" pageId="31" pageNumber="256">Zhejiang</collectingRegion>
+. The distribution of this species in 
+<collectingCountry id="F35B7627FFB3E93AFE61651B8D0A8B11" box="[510,573,1614,1637]" name="China" pageId="31" pageNumber="256">China</collectingCountry>
+requires further confirmation. The most closely related species of 
+<taxonomicName id="4C4C4D34FFB3E93AFDE4653B8DC38BF2" box="[635,756,1646,1670]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="31" pageNumber="256" phylum="Basidiomycota" rank="species" species="tabularis">
+<emphasis id="B938EAA5FFB3E93AFDE4653B8DC38BF2" box="[635,756,1646,1670]" italics="true" pageId="31" pageNumber="256">C. tabularis</emphasis>
+</taxonomicName>
+is 
+<taxonomicName id="4C4C4D34FFB3E93AFF1765DB8E298BD2" box="[136,286,1678,1702]" class="Agaricomycetes" family="Cortinariaceae" genus="Cortinarius" kingdom="Fungi" order="Agaricales" pageId="31" pageNumber="256" phylum="Basidiomycota" rank="species" species="undetermined">
+<emphasis id="B938EAA5FFB3E93AFF1765DB8FCB8BD1" box="[136,252,1678,1701]" italics="true" pageId="31" pageNumber="256">Cortinarius</emphasis>
+sp
+</taxonomicName>
+11 from which it differs by seven substitutions and indel positions in the nrITS region, with a similarity of 98.8 %.
+</paragraph>
+</subSubSection>
+</treatment>
+</document>

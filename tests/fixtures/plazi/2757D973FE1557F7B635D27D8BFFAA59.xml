@@ -1,0 +1,368 @@
+<document id="42A7C52E815C7CE01AB4A94AB1958A37" ID-CLB-Dataset="314063" ID-DOI="10.3897/mycokeys.127.174823" ID-GBIF-Dataset="475aa700-bf6f-4c63-8c17-38bf8f848439" ID-publisher-id="174823" URI-arpha="42EA5E4F-8A91-5019-A124-93C7A68F8ADF" XM.bibliography_approvedBy="admin" XM.materialsCitations_approvedBy="admin" XM.taxonomicNames_approvedBy="admin" XM.treatmentCitations_approvedBy="admin" article-type="research-article" checkinTime="1769699906688" checkinUser="pensoft" docAuthor="Harries, David J., Blencowe, Clare M., Leal-Dutra, Caio A., Lodge, D. Jean, Harrington, Alison H., Bye, Ruby, Pearse, Zach, Russell, Stephen D., Williams, Jessica, Ré, Lauren A. &amp; Griffith, Gareth W." docDate="2026" docId="2757D973FE1557F7B635D27D8BFFAA59" docLanguage="en" docName="MycoKeys 127: 307-341" docOrigin="MycoKeys 127" docSource="https://mycokeys.pensoft.net/article/174823/download/xml/" docStyle="DocumentStyle:PensoftTaxPub.0000.journal_article.mycokeys" docStyleName="PensoftTaxPub.0000.journal_article.mycokeys" docTitle="Gliophorus parafumosus D. J. Lodge, S. D. Russell &amp; G. W. Griff. 2026, sp. nov." docType="treatment" docVersion="6" lastPageNumber="341" masterDocId="42EA5E4F8A915019A12493C7A68F8ADF" masterDocTitle="Revisions to the Gliophorus irrigatus complex (Agaricales, Hygrophoraceae, Gliophorus, section Unguinosae) including four new species, one new combination and comparisons of basidiome vs. eDNA distributions" masterLastPageNumber="341" masterPageNumber="307" pageNumber="307" updateTime="1769740003552" updateUser="ExternalLinkService">
+<mods:mods id="BA7932B73070A5F19B1CCC6505F075AC" xmlns:mods="http://www.loc.gov/mods/v3">
+<mods:titleInfo id="1233C0B550AE6466B5879E4E67190532">
+<mods:title id="5A2EA0C478ED07F195AAA105D2C198F3">Revisions to the Gliophorus irrigatus complex (Agaricales, Hygrophoraceae, Gliophorus, section Unguinosae) including four new species, one new combination and comparisons of basidiome vs. eDNA distributions</mods:title>
+</mods:titleInfo>
+<mods:name id="A8BB51141CBCB04898B3202316469D19" type="personal">
+<mods:role id="5AF65C897E7F82B7009673157B6BE41E">
+<mods:roleTerm id="97E28C0DA3E96685B5695717137B7FE5">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="2004058EA66A21D331AD3F84B16A9F8A">Harries, David J.</mods:namePart>
+<mods:nameIdentifier id="03DB206885C1062E3806E5F6AA530BC2" type="ORCID">0000-0002-5477-0938</mods:nameIdentifier>
+<mods:affiliation id="05DD3431771F3B6D7F1774B24BD46F00">Pembrokeshire Fungus Recording Network, Somerton Farm, Hundleton, Pembroke, Wales, SA 71 5 RX, UK</mods:affiliation>
+</mods:name>
+<mods:name id="9EDE8C26C79C3E9896979F4F982D51C2" type="personal">
+<mods:role id="D5FCF6B2CCDA59EAE6CBDEAA401F96BF">
+<mods:roleTerm id="5F6E1DBD0B1DB235D1FACE7B02F34DC3">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="BFEBF1D8AC3E0535AD995C359528E788">Blencowe, Clare M.</mods:namePart>
+<mods:nameIdentifier id="8474F7619F2E5B9A7F210FF9EEA52FD2" type="ORCID">https://orcid.org/0009-0004-9588-2866</mods:nameIdentifier>
+<mods:affiliation id="F8B4322B3BFCC0CA26E939C16981F695">Royal Botanic Gardens, Kew, Richmond, Surrey, TW 9 3 AE, UK</mods:affiliation>
+</mods:name>
+<mods:name id="284CC169148D89C0E978361B6AA7FBFC" type="personal">
+<mods:role id="61BAFABCAE7BD369160F4F1165FF8685">
+<mods:roleTerm id="E3ADF8C53ECEA876DF76F70BEFD30597">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="D7F81E88247EAD845A4A3CD63594463F">Leal-Dutra, Caio A.</mods:namePart>
+<mods:nameIdentifier id="41790687CAEE4A06FA4A611FA84F0AFC" type="ORCID">0000-0003-2059-5382</mods:nameIdentifier>
+<mods:affiliation id="0CA0B169D1DA0361D6696704DB5F4AC7">Section for Ecology and Evolution, Department of Biology, University of Copenhagen, Universitetsparken 15, 2100 Copenhagen, Denmark &amp; Laboratory of Molecular and Computational Biology of Fungi, Institute of Biological Sciences, Federal University of Minas Gerais, Belo Horizonte, Brazil</mods:affiliation>
+</mods:name>
+<mods:name id="04708D80D463271271AD52889A2CF6B9" type="personal">
+<mods:role id="08221D9FED28EFEBC50D89110012E907">
+<mods:roleTerm id="7FC89AF421AF099FCCE0714BEDBE8B2F">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="B894EAEF3378B53DEA9700F78F8CD48C">Lodge, D. Jean</mods:namePart>
+<mods:nameIdentifier id="83A6A75EF17FD85801C3609AC8C47DB0" type="ORCID">0000-0003-4807-348X</mods:nameIdentifier>
+<mods:affiliation id="2C7FC44C0914EFE055B12E123FBFA839">Department of Plant Pathology, University of Georgia, 2105 Miller Plant Sciences Bldg., Athens, GA, 30606, USA</mods:affiliation>
+</mods:name>
+<mods:name id="9E7F944981433708D3153075774BC604" type="personal">
+<mods:role id="5B0F8922803851B49F8680D3D9DB3DEA">
+<mods:roleTerm id="B4591440B653713F7EDB44ABDB5B276D">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="9AAC7728CEDC399EDC9518445EB77A0D">Harrington, Alison H.</mods:namePart>
+<mods:nameIdentifier id="2CF629D09293A4350DE930235C653818" type="ORCID">0000-0002-1484-7400</mods:nameIdentifier>
+<mods:affiliation id="26EFB9D1FC79BCD8AF290A5F5F857034">University of Michigan Herbarium (MICH), Research Museums Center, 3600 Varsity Drive # 1042, Ann Arbor, MI 48108 - 2228, USA</mods:affiliation>
+</mods:name>
+<mods:name id="39DAAA9C5D9E5CD7D5884183CF726C04" type="personal">
+<mods:role id="56FFEC46D0D1F7032C7CB43E23C30590">
+<mods:roleTerm id="F53DF387AB711F14FC4CBE231121E85F">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="65565B004CC6B5E38576AF1A7577766B">Bye, Ruby</mods:namePart>
+<mods:affiliation id="5ADE3AF2A9A08B511305085C4A5A2455">Department of Life Sciences, Prifysgol Aberystwyth, Aberystwyth, Ceredigion, Wales, SY 23 3 DD, UK</mods:affiliation>
+</mods:name>
+<mods:name id="E9E211EA3626D5D7A410471D2CAA638E" type="personal">
+<mods:role id="5BB92E105C09171B12DA2E2418D19C52">
+<mods:roleTerm id="679104227F8AE4002E679110D3264CA3">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="8DA4C649B20E8E0A51809D0114481CB9">Pearse, Zach</mods:namePart>
+<mods:affiliation id="8E3ADA459529DB1BA0617BD7F9819C7F">Department of Life Sciences, Prifysgol Aberystwyth, Aberystwyth, Ceredigion, Wales, SY 23 3 DD, UK</mods:affiliation>
+</mods:name>
+<mods:name id="37CB83B39D53CFD23CA0F85269936913" type="personal">
+<mods:role id="11F53455D7BF10166D037ABC1660AC70">
+<mods:roleTerm id="BD1779A693008096ED554EE6846644AA">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="38C76C2ECE6FA34F5868A59C0903636D">Russell, Stephen D.</mods:namePart>
+<mods:nameIdentifier id="A56FDA542086A05BE4DB2CEE00E2219E" type="ORCID">0000-0001-7191-2451</mods:nameIdentifier>
+<mods:affiliation id="7FC32598D8A50B917B596BDA981B564D">Mycota, 46701 Commerce Center Dr, Plymouth, MI 48170, USA</mods:affiliation>
+</mods:name>
+<mods:name id="C6EBEE897CE83EC78354473F5DE6FB6C" type="personal">
+<mods:role id="F88438DD690A8FBEA18A372E85DB8DE0">
+<mods:roleTerm id="4FDDA66D3F88BFFD09BEBCEA292A21EB">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="400DC508126DC42EF3829B46124F5809">Williams, Jessica</mods:namePart>
+<mods:affiliation id="B2C63066A57D67BC38022C229E15F9B9">Summit Metro Parks, 975 Treaty Line Rd, Akron, OH 44313, USA &amp; Ohio Mushroom DNA Lab, 2855 Alternate State Route 49, Arcanum, OH 45304, USA &amp; Fungal Diversity Survey, 424 Woodward Ave., Kalamazoo, MI 49007, USA</mods:affiliation>
+</mods:name>
+<mods:name id="300E76A3EFBA60C61D1AEF3904FDC8C7" type="personal">
+<mods:role id="B52F43090E631FADD8311782F05CF71F">
+<mods:roleTerm id="AB91501A2FF104C161AA6DD496C0D030">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="225E071F99B7ADE5C7DB5899BB68586A">Ré, Lauren A.</mods:namePart>
+<mods:nameIdentifier id="280280A7CF1FBD274ED939B1D4F20A65" type="ORCID">https://orcid.org/0009-0008-7338-8348</mods:nameIdentifier>
+<mods:affiliation id="E2FECEBF0DB4D09B50939CD64F7A64B3">Biology Department, University of Wisconsin-La Crosse, 1725 State Street, La Crosse, WI 54601, USA</mods:affiliation>
+</mods:name>
+<mods:name id="D3A316D5C5626303FF0AE22C56D3AE74" type="personal">
+<mods:role id="7A9A067D70B5F411E09329C0D5963421">
+<mods:roleTerm id="7A609B9C34EA26451C7A46275E314136">Author</mods:roleTerm>
+</mods:role>
+<mods:namePart id="2C090DAAFE1D77B8747F65848330469D">Griffith, Gareth W.</mods:namePart>
+<mods:nameIdentifier id="8A08E3095FFFDA5B15F0F1A1BC60F117" type="ORCID">0000-0001-6914-3745</mods:nameIdentifier>
+<mods:affiliation id="45B8E2AB5FBBB7784359E0DD56A16DF5">Department of Life Sciences, Prifysgol Aberystwyth, Aberystwyth, Ceredigion, Wales, SY 23 3 DD, UK</mods:affiliation>
+</mods:name>
+<mods:typeOfResource id="D6EC9F807010D97A362353261469BFDD">text</mods:typeOfResource>
+<mods:relatedItem id="56D5D06454BC4E437D8ADF43155ED07C" type="host">
+<mods:titleInfo id="01DD848E56C093A58EBB660D5386DF57">
+<mods:title id="4E6989B12F1B46C3301A9A7C84F00918">MycoKeys</mods:title>
+</mods:titleInfo>
+<mods:part id="A094065251FC1E5BE7F2AE8F78DAE60D">
+<mods:date id="C54C5FFFD0962F529D07BE7917B3A9C2">2026</mods:date>
+<mods:detail id="89770278DC0E5A0125E3A4AC0578C0D6" type="pubDate">
+<mods:number id="F3FC81EB102A461699C1DA89865BA583">2026-01-29</mods:number>
+</mods:detail>
+<mods:detail id="E3CCDFCC10C08202D478EAEDADA38672" type="volume">
+<mods:number id="15636F01B10E325BC4CBC4DC0F3866DB">127</mods:number>
+</mods:detail>
+<mods:extent id="DD45F159D0733C9ACAF8EDF124559205" unit="page">
+<mods:start id="37760D875435001CA37B2D66544197A2">307</mods:start>
+<mods:end id="25F62A222A497F5D1843C9D51A13899C">341</mods:end>
+</mods:extent>
+</mods:part>
+</mods:relatedItem>
+<mods:classification id="BABB0F5D0D5452C1F8E9DD0610E5DF5B">journal article</mods:classification>
+<mods:identifier id="93B16E71D64ADD6FA8A49268C7F5358E" type="CLB-Dataset">314063</mods:identifier>
+<mods:identifier id="01BA92FA846C0411E6F65E0C20991CFB" type="DOI">10.3897/mycokeys.127.174823</mods:identifier>
+<mods:identifier id="8DC00FB5C88F1471565A5B3EA0014DE8" type="GBIF-Dataset">475aa700-bf6f-4c63-8c17-38bf8f848439</mods:identifier>
+</mods:mods>
+<treatment id="2757D973FE1557F7B635D27D8BFFAA59" ID-DOI="http://doi.org/10.5281/zenodo.18417385" ID-GBIF-Taxon="312701380" ID-IndexFungorum="IF904176" ID-Zenodo-Dep="18417385" ID-arpha="2757D973-FE15-57F7-B635-D27D8BFFAA59" LSID="urn:lsid:plazi:treatment:2757D973FE1557F7B635D27D8BFFAA59" httpUri="http://treatment.plazi.org/id/2757D973FE1557F7B635D27D8BFFAA59" scope_family="Hygrophoraceae" scope_order="Agaricales">
+<subSubSection id="68A216DF0954C8E73CD91CBCFEB06344" type="nomenclature">
+<paragraph id="4A1459651C1E90EA88A4AA8CD34D86B1">
+<taxonomicName id="7A0CAD56AC2214CDEA8255167E255389" authority="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityName="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="parafumosus" status="sp. nov.">
+<emphasis id="97DBF11B63A9B7470087C12A629DAD03" italics="true">Gliophorus parafumosus</emphasis>
+D. J. Lodge, S. D. Russell &amp; G. W. Griff.
+</taxonomicName>
+<taxonomicNameLabel id="FF2265EDF3A8BD9CE2791F9C2D739368" rank="species">sp. nov.</taxonomicNameLabel>
+</paragraph>
+</subSubSection>
+<subSubSection id="F114F9894DC6BF65C911E736501714C6" type="description">
+<paragraph id="817DDA85FA88CEA085F59F6FC12622D8">
+<figureCitation id="24502761E989E9C5C26F1DD1034239B7" captionStart="Figure 8" captionStartId="F8" captionText="Figure 8. Macromorphology of Gliophorus parafumosus basidiomes. A. G. parafumosus NC- 91 (ITS: PX 093718). USA: North Carolina, Swaine County, Great Smoky Mountain National Park, Mingas Mill, near Graveyard, (Lat / long: 35.5219, - 83.3096; 360 m a. s. l.), 15 Aug 2005, D. J. Lodge; B. G. parafumosus holotype NAMA 2017-248 (ITS: MH 979262). USA: Wisconsin, Bayfield, Big Bay State Park (Lat / long: 46.7976, - 90.6697), 8 Sep 2017, S. Wunderle, Mycportal: C 0348314 F." figureDoi="10.3897/mycokeys.127.174823.figure8" httpUri="https://binary.pensoft.net/fig/1523196">Fig. 8</figureCitation>
+</paragraph>
+</subSubSection>
+<subSubSection id="CEBB55E2EE145E6E3E973C8B2D6D20CD" type="Etymology">
+<paragraph id="8ECE3207357968402E00F4FD13E5BC12">
+<heading id="364947CE1F85980279A4CA8E9AE5DA8E" reason="title">Etymology.</heading>
+</paragraph>
+<paragraph id="6C3E413F59AF6C3ACD69DD2243A26069">
+Parafumosus; para = close by and fumosus = smoke, referring to its phylogenetic proximity, as well as its similarity in both morphology and distribution to 
+<emphasis id="A838293973FE4E9EB4F597FCE93FEC73" italics="true">G. fumosus</emphasis>
+.
+</paragraph>
+</subSubSection>
+<subSubSection id="77720245DFB1BFD5C4B653C2A71E2B38" type="Holotypus">
+<paragraph id="71CD970AA2B419A0385B4EE9B6AF2A02">
+<heading id="07F5D4863EE8822B1027DC3B42984E05" reason="title">
+<typeStatus id="D566A2D138CAF7853EB8017F472B525F" type="holotype">Holotypus</typeStatus>
+.
+</heading>
+</paragraph>
+<paragraph id="7727D274FB9D1F72628FBE2C62BF40F3">
+<materialsCitation id="5BDE2E19C3FB9B5047129DDFFD76CB41" ID-GBIF-Occurrence="6115352311" accessionNumber="MH 979262" collectingDate="2017-09-08" collectionCode="F, NAMA" collectorName="S. Wunderle" country="United States of America" county="Bayfield" latitude="46.7976" location="Big Bay State Park" longLatPrecision="6" longitude="-90.6697" municipality="Bayfield" specimenCode="F: C 0348314, NAMA 2017-248" specimenCount="1" stateProvince="Wisconsin" typeStatus="holotype">
+<collectingCountry id="BAABD621F05C4C7E400C0621A32CD926" name="United States of America">USA</collectingCountry>
+• 
+<collectingRegion id="95CA05DDDBFB7ECA4F28541707A99487" country="United States of America" name="Wisconsin">Wisconsin</collectingRegion>
+, 
+<collectingMunicipality id="A94C9FF5882359571A2CEA40C44698F6">Bayfield</collectingMunicipality>
+, 
+<location id="9DA96E5A9F27902C3CAAA0DCFB430F34" LSID="urn:lsid:plazi:treatment:2757D973FE1557F7B635D27D8BFFAA59:9DA96E5A9F27902C3CAAA0DCFB430F34" country="United States of America" county="Bayfield" latitude="46.7976" longLatPrecision="6" longitude="-90.6697" municipality="Bayfield" name="Big Bay State Park" stateProvince="Wisconsin">Big Bay State Park</location>
+, 
+<named-content id="4EDD9510364CE2BA1634AC639140CC68" content-type="dwc:verbatimCoordinates">
+<geoCoordinate id="ABC5487AAD0DF53B12BA16140C8C7320" degrees="46.7976" direction="north" orientation="latitude" precision="5" value="46.7976">46.7976</geoCoordinate>
+, 
+<geoCoordinate id="388D4C9A7975BEA0BC7800CD0C768318" degrees="90.6697" direction="west" orientation="longitude" precision="5" value="-90.6697">-90.6697</geoCoordinate>
+</named-content>
+, 
+<date id="3473A7EA7299495E18E8971BBDFA60B3" value="2017-09-08">
+<collectingDate id="37A2C542AD1FBA11109E7DC154796441" value="2017-09-08">8 Sep 2017</collectingDate>
+</date>
+, 
+<collectorName id="C920FB854B6DD0ADBAF180E68CFF7702">S. Wunderle</collectorName>
+, (voucher 
+<specimenCode id="1FBD15D65D042562227743D7C78CD684">F: C 0348314</specimenCode>
+F [
+<specimenCode id="9C42843C26FAC8B05FFD5370111D34CD">NAMA 2017-248</specimenCode>
+] [F = Field Museum of Natural History biorepository]) (GenBank ITS: 
+<ext-link id="CF83800B264BF4DBF858D293C5980E0F" ext-link-type="gen" xlink_href="MH979262">
+<accessionNumber id="E55E8CC8404451B8BFB164F125D4A6F7" httpUri="https://www.ebi.ac.uk/ena/browser/api/embl/MH979262">MH 979262</accessionNumber>
+</ext-link>
+). UNITE / PlutoF: SH 0910870.10 FU (1.5 % threshold)
+</materialsCitation>
+.
+</paragraph>
+</subSubSection>
+<subSubSection id="4298BE884D54486E4B8F3DAB2B93EBE8" type="Diagnosis">
+<paragraph id="6B6FFF162E2C0FFAEA9D8E1323A82FA7">
+<heading id="FB93AEE914EEB91FBD523A178A2BAB87" reason="title">Diagnosis.</heading>
+</paragraph>
+<paragraph id="10DAD30E0C3CEEB777FB5E02F49F9150">
+Basidiomata similar macro- and microscopically to 
+<taxonomicName id="2595AEDFB14FF193FE66CB2AD328DD9E" authorityName="D. J. Lodge, S. D. Russell &amp; Leal-Dutra" authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="fumosus">
+<emphasis id="3C91774F371F99E00C52CB31C8050E35" italics="true">Gliophorus fumosus</emphasis>
+</taxonomicName>
+and having the same geographic range, but differing in ITS sequence and by having a darker pileus umbo (Burnt Umber to Fuscous vs. Warm Sepia to Dark Drab) and an inrolled rather than straight pileus margin.
+</paragraph>
+<caption id="F09450FBA501892809D962C62615A472" ID-DOI="10.3897/mycokeys.127.174823.figure8" ID-arpha="F85A32A1-72B2-552A-835F-FC6678E3D690" httpUri="https://binary.pensoft.net/fig/1523196" startId="F8">
+<paragraph id="07F517D41576D2A97E4FE43CEE8B8DB5">
+<label id="C278BD232448EF68866F49323B3E0CE5">Figure 8.</label>
+</paragraph>
+<paragraph id="0FEC61575BA077BBF3E1AF0E79149B27">
+Macromorphology of 
+<taxonomicName id="BF63C7D71815087AF762001B3FEBC591" authorityName="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="parafumosus">
+<emphasis id="2E84230FCF965ACFFAE3BACE189C6D1F" italics="true">Gliophorus parafumosus</emphasis>
+</taxonomicName>
+basidiomes. 
+<emphasis id="4E68073B9FD87722FD892A37464EB933" bold="true">A</emphasis>
+. 
+<taxonomicName id="62CF4550C16814840378FFD91B1D3FB4" authorityName="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="parafumosus">
+<emphasis id="1F3227107BEC107A5699E422D57D6188" italics="true">G. parafumosus</emphasis>
+</taxonomicName>
+NC-91 (ITS: PX 093718). USA: North Carolina, Swaine County, Great Smoky Mountain National Park, Mingas Mill, near Graveyard, (Lat / long: 
+<named-content id="8440750095619CF46BCF94E0A93E5643" content-type="dwc:verbatimCoordinates">35.5219, -83.3096</named-content>
+; 360 m a. s. l.), 15 Aug 2005, D. J. Lodge; 
+<emphasis id="2C40DA560676485A5B4022E091CFF59C" bold="true">B</emphasis>
+. 
+<taxonomicName id="F98187A37A62B95AC8977C6BFFAE2EAE" authorityName="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="parafumosus">
+<emphasis id="65F5DDD323ACC4D7043B56CB34772393" italics="true">G. parafumosus</emphasis>
+</taxonomicName>
+holotype NAMA 2017-248 (ITS: 
+<accessionNumber id="5C7506F52CE349F6DA67B483937783CC" httpUri="https://www.ebi.ac.uk/ena/browser/api/embl/MH979262">MH 979262</accessionNumber>
+). USA: Wisconsin, Bayfield, Big Bay State Park (Lat / long: 
+<named-content id="A8FB05846703DB1F9684850CF8AC97E5" content-type="dwc:verbatimCoordinates">46.7976, -90.6697</named-content>
+), 8 Sep 2017, S. Wunderle, Mycportal: C 0348314 F.
+</paragraph>
+</caption>
+</subSubSection>
+<subSubSection id="A0A25A7538F4E265891CF13626B0973F" type="Description">
+<paragraph id="F9A49407197916C687E7C6D750CBAA7E">
+<heading id="1470A35B8A9A9AC55ED4CF2B86885852" reason="title">Description.</heading>
+</paragraph>
+<paragraph id="4EE74FD529FC03C5630D2617B416BFE1">
+<emphasis id="6B96E3C446AA027E732E30621A5C3D1E" bold="true" italics="true">Pileus</emphasis>
+<quantity id="89DD9E708C63CBCF5373C537F97A35F1" metricMagnitude="-2" metricUnit="m" metricValue="2.35" metricValueMax="3.5" metricValueMin="1.2" unit="mm" value="23.5" valueMax="35.0" valueMin="12.0">12–35 mm</quantity>
+diam., parabolic when young, becoming broadly parabolic with age, margin inrolled and slightly sulcate when young and less so with age, surface strongly viscid, colour Burnt Umber in centre when young, Fuscous with age, Drab on margin when young and overall with age. 
+<emphasis id="8C3ADE49EC8346FEF4C3D8A917D20E56" bold="true" italics="true">Stipe</emphasis>
+25–75 × 
+<quantity id="EA0142D524CC6EBB8D9616F8EDFAD6F2" metricMagnitude="-3" metricUnit="m" metricValue="5.5" metricValueMax="8.0" metricValueMin="3.0" unit="mm" value="5.5" valueMax="8.0" valueMin="3.0">3–8 mm</quantity>
+, broader in lower 1 / 3, some compressed, hollow, surface strongly viscid, Smoke Grey (2.5 Y 6.0 / 2.4 to 5.0 Y 7.0 / 2.0) or tinted drab grey. 
+<emphasis id="AC2C81517855A846192E35EDA35D22F2" bold="true" italics="true">Lamellae</emphasis>
+White or pale Cream Colour, sinuate or adnate with a decurrent tooth, 
+<quantity id="F5286ED928288FE8F0689CD4D400E174" metricMagnitude="-3" metricUnit="m" metricValue="6.0" metricValueMax="8.0" metricValueMin="4.0" unit="mm" value="6.0" valueMax="8.0" valueMin="4.0">4–8 mm</quantity>
+broad, margin wavy, one length of lamellulae inserted. 
+<emphasis id="31F0900346DCCB9B38D0BD766E05B309" bold="true" italics="true">Taste and odour</emphasis>
+indistinct. 
+<emphasis id="1C2425982ED09605B32BFB16010143EE" bold="true" italics="true">Basidiospores</emphasis>
+ovoid, hyaline, (5.2 –) 5.6–6.4 (– 8) × 4–5.2 µm, mean 6.4 + / - 0.76 × 4.6 + / - 0.39 µm, with or without guttulate contents, inamyloid. 
+<emphasis id="E142031E5448FEBCACECABD9BA258859" bold="true" italics="true">Basidia</emphasis>
+4 - sterigmate, 28–37 × 4.8–8 µm, with a small basal clamp. 
+<emphasis id="DFDE42F61E0C8130D9B7BEF446174A76" bold="true" italics="true">Subhymenium</emphasis>
+10–12 µm deep, of interwoven hyphae 2.4–4.8 µm wide. Lamellar context subregular, comprised of swollen elements 30–80 × 8.8–18.5 µm rarely with small clamp connections; lamellar edge not gelatinised. Cystidia absent on lamellae. 
+<emphasis id="81A9A061F10332DDD66596EFD07EE34C" bold="true" italics="true">Pileus context</emphasis>
+of swollen hyphae 80–120 × 8–20 µm, with pale brown contents in potassium hydroxide (KOH) and small, rare clamp connections. 
+<emphasis id="54BAA1F031216DA1AAEE7FA9B44883D1" bold="true" italics="true">Pileipellis</emphasis>
+an ixocutis, hyphae embedded in gelatinous matrix 1.2–2.4 µm, rarely with small clamps. Stipe context hyphae parallel, 5.6–16 µm diam. with pale brown contents, slightly constricted at septa, lacking clamp connections. 
+<emphasis id="FBC1D221C77566FCBCDEEF6D170C45CB" bold="true" italics="true">Stipitipellis and ixotrichoderm</emphasis>
+, hyphae embedded in gelatinous matrix 1.2–3 µm diam. with few small clamps.
+</paragraph>
+</subSubSection>
+<subSubSection id="963835E38DB75B0929602E3486FAFA4A" type="Habitat and distribution">
+<paragraph id="76302F101E89548A912872171516CF17">
+<heading id="2FF96DB81FFC4062F7C96250346E018C" reason="title">Habitat and distribution.</heading>
+</paragraph>
+<paragraph id="56834C90C583A5FEDE458AD270B1E0AF">
+Hitherto recorded only in North America. Growing in moss in moist, mixed deciduous forests of eastern North America (Fig. 
+<figureCitation id="804B36361C09C8B56ED0C892D27750DD" captionStart="Figure 5" captionStartId="F5" captionText="Figure 5. Distributions of species in Gliophorus sect. Unguinosae. A. Sequenced specimens of Gliophorus calunus; B. Sequenced specimens of Gliophorus subaromaticus; C. Sequenced specimens of Gliophorus parafumosus and two eDNA records from GlobalFungi Database (Větrovský et al. 2020); D. Sequenced specimens of Gliophorus fumosus and matching eDNA sequences at &gt; 97 % identity to soil sequences from USA NEON-LTER sites (PRJNA 1327291) and soil eDNA sequence records from the GlobalFungi Database. G. calunus and G. subaromaticus were not detected in GlobalFungi database searches." figureDoi="10.3897/mycokeys.127.174823.figure5" httpUri="https://binary.pensoft.net/fig/1523193">5 C</figureCitation>
+).
+</paragraph>
+</subSubSection>
+<subSubSection id="6248D8AEA7DF76A84365523C6B4C57D5" type="Other specimens examined">
+<paragraph id="7A039FA8BE1B1AFB3CEAC23CDB679218">
+<heading id="145E753CB33E7685648C9479083D5705" reason="title">Other specimens examined.</heading>
+</paragraph>
+<paragraph id="550FAFE2602BC97D419A0C35C3C95B59">
+<materialsCitation id="AA8A39DD56E8CFC041337A5F5782F975" ID-GBIF-Occurrence="6115352319" collectingDate="2005-08-15" collectorName="D. J. Lodge" country="United States of America" county="Swaine County" elevation="360" latitude="35.521942" location="Mingas Mill, near Graveyard" longLatPrecision="1" longitude="-83.30962" municipality="Great Smoky Mountain National Park" specimenCode="PX 093718" specimenCount="1" stateProvince="North Carolina">
+<collectingCountry id="2E8782C45864B2EB62277A2C09DBB224" name="United States of America">USA</collectingCountry>
+• (1) 
+<collectingRegion id="36C4D2E66EF04BEA4EB111499CB11EDD" country="United States of America" name="North Carolina">North Carolina</collectingRegion>
+, 
+<collectingCounty id="FFA60811F6BBF76F69F426C365A71BB6">Swaine County</collectingCounty>
+, 
+<collectingMunicipality id="06F1B0D53F6048DF69A9F136A009C452">Great Smoky Mountain National Park</collectingMunicipality>
+, 
+<location id="74C62C63E25868D85CF290C17E0B1A20" LSID="urn:lsid:plazi:treatment:2757D973FE1557F7B635D27D8BFFAA59:74C62C63E25868D85CF290C17E0B1A20" country="United States of America" county="Swaine County" latitude="35.521942" longLatPrecision="1" longitude="-83.30962" municipality="Great Smoky Mountain National Park" name="Mingas Mill, near Graveyard" stateProvince="North Carolina">Mingas Mill, near Graveyard</location>
+, (
+<named-content id="A92A1CD1810B928778A3830990B69206" content-type="dwc:verbatimCoordinates">
+<geoCoordinate id="F81DC9A8E94F780EFCF65D1922DE3FC1" degrees="35.5219404" direction="north" orientation="latitude" precision="1" value="35.521942">35.5219404</geoCoordinate>
+, 
+<geoCoordinate id="F419394255AE439D258AE6E80B22DCE8" degrees="83.3096265" direction="west" orientation="longitude" precision="1" value="-83.30962">-83.3096265</geoCoordinate>
+</named-content>
+) 
+<elevation id="296EC062E159484CA58607EDB481480B" metricMagnitude="2" metricUnit="m" metricValue="3.6" unit="m" value="360.0">
+<quantity id="209B5FA6970EED87869220C0747B5F4B" metricMagnitude="2" metricUnit="m" metricValue="3.6" unit="m" value="360.0">360 m</quantity>
+a. s. l.
+</elevation>
+, 
+<date id="0B5F78E804F016CD97596EBE8876A9B1" value="2005-08-15">
+<collectingDate id="9EC9F57636A738E42F4F1BE31B6ECF45" value="2005-08-15">15 Aug. 2005</collectingDate>
+</date>
+, 
+<collectorName id="B815C654174929369990649FAF01C643">D. J. Lodge</collectorName>
+, NC-91, (ITS: 
+<ext-link id="C1BA1AA5DD0A0DCD223C2E0E397EE464" ext-link-type="gen" xlink_href="PX093718">
+<accessionNumber id="110086DA4566B69C8348607EC7DA0391">PX 093718</accessionNumber>
+</ext-link>
+)
+</materialsCitation>
+.
+</paragraph>
+</subSubSection>
+<subSubSection id="EC7003CAC0A71728183E798BBD3A4595" type="Additional environmental sequence">
+<paragraph id="A335E032313A4185A87871E73CBC4480">
+<heading id="80BCB9BA07D02763C9F5EC277B5BC70A" reason="title">Additional environmental sequence.</heading>
+</paragraph>
+<paragraph id="3CD1DF7A02E34737E76C773C06D44A81">
+<materialsCitation id="29ECF4C6630BBB3FD1A8DF64C9133E6F" ID-GBIF-Occurrence="6115352321" collectedFrom="UNITE soil sample" collectingDate="2019-11-08" collectionCode="TUE, UDB" country="Canada" location="Halifax" municipality="Halifax" specimenCode="TUE 002679, UDB 03115324" specimenCount="1">
+<collectingCountry id="DA154838860B16C68F5CBF943F182E8C" name="Canada">Canada</collectingCountry>
+• 
+<collectingMunicipality id="5484324C8B5F62C25C66C6023DED6C20">Halifax</collectingMunicipality>
+, 
+<collectedFrom id="70EB731C0990406B6BC2856D1F935AF7">UNITE soil sample</collectedFrom>
+<specimenCode id="053D1A350DCA32828E673ABE855E377D">TUE 002679</specimenCode>
+, 
+<specimenCode id="EBB2667AEDA6BBEA89D24D60EEE6B854">UDB 03115324</specimenCode>
+, 
+<date id="5ACADB765881CF0900E59CC170DD3FA4" value="2019-11-08">
+<collectingDate id="6C24F1C0871E43E4813FB306190B3026" value="2019-11-08">8 Nov 2019</collectingDate>
+</date>
+(
+<bibRefCitation id="C1258A8D7E625650CD461384340771A4" DOI="10.1126/science.1256688" refId="B55" refString="Tedersoo L, Bahram M, Põlme S, Kõljalg U, Yorou NS, Wijesundera R, Ruiz LV, Vasco-Palacios AM, Thu PQ, Suija A (2014) Global diversity and geography of soil fungi. Science 346: е 1256688. https://doi.org/10.1126/science.1256688">Tedersoo et al. 2014</bibRefCitation>
+)
+</materialsCitation>
+.
+</paragraph>
+</subSubSection>
+<subSubSection id="D271DF2390099A498D62BA7AA4B6D2AC" type="Notes">
+<paragraph id="DB7D2F968A60F6A8BB83A86F506D86EE">
+<heading id="07DF96913C7A30683811141CB40AF02F" reason="title">Notes.</heading>
+</paragraph>
+<paragraph id="E44A411234CC1EF6131CB274BE076CD0">
+Differs from 
+<taxonomicName id="478622C1274A17C44AC0AEC0DA6435E2" authorityName="D. J. Lodge, S. D. Russell &amp; Leal-Dutra" authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="fumosus">
+<emphasis id="81F5D926D94D92E4013BEF8DC221E54E" italics="true">G. fumosus</emphasis>
+</taxonomicName>
+in having a pileus margin that is distinctly inrolled and sulcate-striate, in contrast to 
+<taxonomicName id="E31EE9C053AEC09BB0CBA4C64078FA7D" authorityName="D. J. Lodge, S. D. Russell &amp; Leal-Dutra" authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="fumosus">
+<emphasis id="94BA8984EFB2ADED87C1D64892592D14" italics="true">G. fumosus</emphasis>
+</taxonomicName>
+(and 
+<taxonomicName id="84E7F3462BF9C26A5B58245C5FDFB254" authorityName="A. M. Ainsw. &amp; P. M. Kirk" authorityYear="2013" baseAuthorityName="Pers." class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="irrigatus">
+<emphasis id="F1488CC041DD21CF5CB4C77D3D7E9DB4" italics="true">G. irrigatus</emphasis>
+</taxonomicName>
+) has / have a straight or rarely slightly in-rolled gluten on the margin and is either not striate or only translucent-striate – not sulcate. Mean basidiospore length of 
+<taxonomicName id="59BC230995B2C807A64B4178059BD8C1" authorityName="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="parafumosus">
+<emphasis id="8AF3EE9DA931212C8D6CBE4D77D377F9" italics="true">G. parafumosus</emphasis>
+</taxonomicName>
+is slightly smaller than in 
+<taxonomicName id="378A415DF52A8B52D0A69922574A7C25" authorityName="D. J. Lodge, S. D. Russell &amp; Leal-Dutra" authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="fumosus">
+<emphasis id="83F97DB0ABBEAC3CDF9BB32D0937CE6F" italics="true">G. fumosus</emphasis>
+</taxonomicName>
+(6.4 vs. 6.7 µm). Based on numbers of sequence-confirmed vouchers, 
+<taxonomicName id="7BF54212C0C921D144C40A7216B8F80F" authorityName="D. J. Lodge, S. D. Russell &amp; G. W. Griff." authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="parafumosus">
+<emphasis id="B0BC5E15D51CA156FA37EDA97B151EFB" italics="true">G. parafumosus</emphasis>
+</taxonomicName>
+appears to be less common that 
+<taxonomicName id="2369E3B95AB8B983E03DF1009A6A356D" authorityName="D. J. Lodge, S. D. Russell &amp; Leal-Dutra" authorityYear="2026" class="Agaricomycetes" family="Hygrophoraceae" genus="Gliophorus" kingdom="Fungi" order="Agaricales" phylum="Basidiomycota" rank="species" species="fumosus">
+<emphasis id="AAAB91EC36D5DAA633FD851F4E44CFBB" italics="true">G. fumosus</emphasis>
+</taxonomicName>
+. The microscopic observations were from the type collection deposited at F. The collection NC-91 was not annotated because it was immature and the remaining piece was not deposited at TENN after removing part for sequencing. We suggest False Smoky Waxcap as the common English name for this new species.
+</paragraph>
+</subSubSection>
+</treatment>
+</document>
