@@ -180,9 +180,12 @@ are current.
   relies on Plazi's due diligence that the treatment material it
   serves is not copyrightable.  The harvest takes only what Plazi
   serves (treatments and their article metadata), not the publisher's
-  full article.  It takes no figures, because Plazi's copies of
-  figures carry their own licences.  Each harvested document's
-  provenance records this decision.
+  full article.  Figures are decided separately, because Plazi's
+  copies of figures carry their own licences.  A figure that lists a
+  licence goes through SKOL's licence process
+  (`docs/approved-licenses.md`).  What to do with a figure that lists
+  none is still open; see §9.  Each harvested document's provenance
+  records this decision.
 
 **What this means:**
 
@@ -419,3 +422,7 @@ widget and the React panels on 2026-12-14.
 4. On the curated route, does Plazi's GG-XML override SKOL's
    extraction, or is it one more origin that SKOL's resolution weighs?
    §4 proposes "authority layer, still checked".
+5. In GG-7's harvest, what does SKOL do with a figure that lists no
+   licence of its own?  Treatment text relies on Plazi's due
+   diligence; figures do not.  This matters because a figure cited in
+   a nomenclatural act can be part of a taxon's definition.
