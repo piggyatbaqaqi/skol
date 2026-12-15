@@ -16,10 +16,6 @@ from plazi_coverage_report import (  # noqa: E402
     ALL_JOURNALS, OTHER_ROUTE, TAXPUB_ROUTE, decade, doc_state, main,
     report)
 
-pytestmark = pytest.mark.xfail(
-    strict=True, raises=NotImplementedError,
-    reason='GG-0 coverage report: tests first, not implemented yet')
-
 SOURCE = 'plazi:GgServer:srsStats:v1'
 DOI = '10.3897/mycokeys.1.1'
 
@@ -128,7 +124,7 @@ def test_report_breaks_down_by_journal_decade_and_route() -> None:
 def test_report_counts_treatments_of_hits_only() -> None:
     db = _ingest()
     # Stale uuids on a failed lookup are not counted.
-    db.save({'_id': 'g', 'doi': '10.1/q', 'journal': 'MycoKeys',
+    db.save({'_id': 'g', 'doi': '10.1234/q', 'journal': 'MycoKeys',
              'plazi': {'uuids': ['u9'], 'failed_at': '2026-12-01'}})
     result = report(db)
     assert result['plazi_uuids'] == {'MycoKeys': 3, 'Persoonia': 1,
@@ -170,7 +166,7 @@ class _PagingDatabase(FakeDatabase):
 def test_report_pages_through_all_documents_once() -> None:
     db = _PagingDatabase('skol_dev')
     for i in range(7):
-        db.save({'_id': f'doc{i}', 'doi': f'10.1/{i}', 'plazi': _none()})
+        db.save({'_id': f'doc{i}', 'doi': f'10.1234/{i}', 'plazi': _none()})
     result = report(db, page_size=3)
     assert result['documents'] == 7
     assert result['total'] == {'none': 7}
