@@ -100,7 +100,8 @@ DOI.  Two kinds of copy escape it:
   documents without a DOI whose exact title matches a document with
   one.  All 921 go to training; their twins are 105 test, 98
   development and 638 training, so about 1.6% of test also appeared in
-  training.  Most are the 913 Persoonia documents without a DOI.
+  training.  By journal: Mycotaxon 542, Persoonia 251 (under both
+  journal names), Fungal Systematics and Evolution 65, no journal 21.
 * **One work with two DOIs**: a preprint and its published version, or
   a Zenodo deposit and the article.
 
