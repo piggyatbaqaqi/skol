@@ -35,8 +35,6 @@ OTHER_DOI = '10.3897/mycokeys.127.174823'
 KEY_ID = '9C19878F706EFFD4FF7617C4FAA4B5A3'
 KEY_DOI = '10.3114/persoonia.2025.54.01'
 
-# GG-1 rerun, 2026-12-15: 17 keys refused as not_treatment.
-_KEYS = pytest.mark.xfail(strict=True, reason='docType="key" not accepted yet')
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 
@@ -129,7 +127,6 @@ def test_parse_a_curated_treatment() -> None:
         'taxonomicNames', 'treatmentCitations', 'treatments')
 
 
-@_KEYS
 def test_parse_an_identification_key() -> None:
     key = parse_treatment(_xml(KEY_ID))
     assert key.doc_type == 'key'
@@ -140,7 +137,6 @@ def test_parse_an_identification_key() -> None:
     assert key.route == CURATED
 
 
-@_KEYS
 @pytest.mark.parametrize('uuid', [PENSOFT_ID, CURATED_ID, OTHER_ID])
 def test_parse_reports_a_treatment_as_a_treatment(uuid: str) -> None:
     assert parse_treatment(_xml(uuid)).doc_type == 'treatment'
@@ -230,7 +226,6 @@ def test_needs_fetch() -> None:
 
 # --- fetch_one -------------------------------------------------------------
 
-@_KEYS
 def test_fetch_one_stores_the_record_and_the_xml() -> None:
     store = FakeDatabase('skol_plazi_treatments_inbound')
     http = _Http()
@@ -265,7 +260,6 @@ def test_fetch_one_stores_the_record_and_the_xml() -> None:
         'application/xml'
 
 
-@_KEYS
 def test_fetch_one_stores_a_key() -> None:
     store = FakeDatabase('skol_plazi_treatments_inbound')
     assert fetch_one(KEY_ID, Wanted(KEY_DOI, ['crossref-9']),
@@ -277,7 +271,6 @@ def test_fetch_one_stores_a_key() -> None:
     assert _attachment(store, KEY_ID) == _xml(KEY_ID)
 
 
-@_KEYS
 def test_fetch_one_replaces_an_old_not_treatment_error_on_a_key() -> None:
     store = FakeDatabase('skol_plazi_treatments_inbound')
     store.save({'_id': KEY_ID, 'uuid': KEY_ID, 'doi': KEY_DOI,

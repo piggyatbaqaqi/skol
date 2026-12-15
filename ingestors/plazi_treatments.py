@@ -46,6 +46,9 @@ TREATMENT_ID = re.compile(r'^[0-9A-Fa-f]{32}$')
 # Routes into Plazi (gg-xml-target.md §2.2).
 CURATED = 'curated'
 PENSOFT = 'pensoft'
+# The document types GG-1 keeps.  Plazi serves identification keys
+# under treatment IDs; the 2026-12-15 run met 17 of them.
+DOC_TYPES = ('treatment', 'key')
 
 # A facet a curator approved: IM.<facet>_approvedBy="<user>".
 _APPROVED = re.compile(r'^IM\.(\w+)_approvedBy$')
@@ -65,6 +68,7 @@ class Treatment:
     doi: Optional[str]
     route: str
     approved_facets: Tuple[str, ...]
+    doc_type: str = 'treatment'
 
 
 @dataclass
@@ -93,7 +97,9 @@ def _update_time(millis: Optional[str]) -> Optional[str]:
 
 def parse_treatment(xml: bytes) -> Treatment:
     """Read a treatment's GG-XML; ValueError if it is not well-formed,
-    not a ``<document docType="treatment">``, or has no ``docId``."""
+    not a ``<document>`` of a type in ``DOC_TYPES``, or has no
+    ``docId``.  Plazi serves identification keys (``docType="key"``)
+    under treatment IDs, so a key is read as well."""
     parser = etree.XMLParser(resolve_entities=False, no_network=True,
                              load_dtd=False, remove_comments=True)
     try:
@@ -103,9 +109,11 @@ def parse_treatment(xml: bytes) -> Treatment:
     if etree.QName(root).localname != 'document':
         raise ValueError(f'root is <{etree.QName(root).localname}>, '
                          'not <document>')
-    if root.get('docType') != 'treatment':
-        raise ValueError(f'docType is {root.get("docType")!r}, '
-                         'not a treatment')
+    doc_type = root.get('docType')
+    if doc_type not in DOC_TYPES:
+        raise ValueError(f'docType is {doc_type!r}, '
+                         'not a treatment or key')
+    assert doc_type is not None
     uuid = root.get('docId')
     if not uuid:
         raise ValueError('treatment has no docId')
@@ -123,7 +131,8 @@ def parse_treatment(xml: bytes) -> Treatment:
         checkin_user=root.get('checkinUser'),
         doi=normalize_doi(root.get('ID-DOI')),
         route=CURATED if facets else PENSOFT,
-        approved_facets=facets)
+        approved_facets=facets,
+        doc_type=doc_type)
 
 
 def _documents(ingest: Any) -> Iterator[Dict[str, Any]]:
@@ -238,6 +247,7 @@ def fetch_one(uuid: str, wanted: Wanted, *, http_client: Any,
         'xml_doi': treatment.doi,
         'route': treatment.route,
         'approved_facets': list(treatment.approved_facets),
+        'doc_type': treatment.doc_type,
         'xml_digest': 'sha256:' + hashlib.sha256(xml).hexdigest(),
         'url': url,
         'source': RECORD_SOURCE,
