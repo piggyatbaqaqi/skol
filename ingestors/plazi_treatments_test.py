@@ -18,10 +18,6 @@ from ingestors.plazi_treatments import (  # noqa: E402
     Treatment, Wanted, fetch_one, needs_fetch, parse_treatment, run,
     treatment_url, wanted_treatments)
 
-pytestmark = pytest.mark.xfail(
-    strict=True, raises=NotImplementedError,
-    reason='GG-1: tests first, not implemented yet')
-
 FIXTURES = Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' \
     / 'plazi'
 

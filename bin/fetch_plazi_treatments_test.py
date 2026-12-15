@@ -19,10 +19,6 @@ from fetch_plazi_treatments import (  # noqa: E402
 from ingestors.fake_couchdb import FakeServer  # noqa: E402
 from ingestors.plazi_treatments import TREATMENTS_DB  # noqa: E402
 
-pytestmark = pytest.mark.xfail(
-    strict=True, raises=NotImplementedError,
-    reason='GG-1: tests first, not implemented yet')
-
 FIXTURES = Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' \
     / 'plazi'
 CURATED_ID = '03E587A1FFB1E93AFCAF647B8FFD8B92'

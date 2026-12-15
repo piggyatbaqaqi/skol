@@ -16,7 +16,10 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -27,9 +30,10 @@ if __name__ == '__main__' and __package__ is None:
         if str(_path) not in sys.path:
             sys.path.insert(0, str(_path))
 
-from env_config import common_parser  # noqa: E402,F401
-from ingestors.plazi_treatments import TREATMENTS_DB, run  # noqa: E402,F401
-from ingestors.rate_limited_client import (  # noqa: E402,F401
+from env_config import common_parser, get_env_config  # noqa: E402
+from ingestors.plazi_treatments import (  # noqa: E402
+    DEFAULT_PLAZI_URL, TREATMENTS_DB, run)
+from ingestors.rate_limited_client import (  # noqa: E402
     RateLimitedHttpClient)
 
 USER_AGENT = 'skol-research/0.1'
@@ -42,14 +46,65 @@ TREATMENTS_DB_ENV = 'PLAZI_TREATMENTS_INBOUND_DB'
 
 def build_parser() -> argparse.ArgumentParser:
     """The strict command-line parser."""
-    raise NotImplementedError
+    parser = argparse.ArgumentParser(
+        parents=[common_parser()],
+        description="Fetch Plazi's GG-XML treatments of the ingest "
+                    'articles (docs/plans/gg-xml-target.md §2.5).')
+    parser.add_argument(
+        '--treatments-db', default=None,
+        help=f'Database to write (default: ${TREATMENTS_DB_ENV}, '
+             f'else {TREATMENTS_DB}).')
+    parser.add_argument(
+        '--plazi-url', default=DEFAULT_PLAZI_URL,
+        help=f'Plazi GgServer root (default: {DEFAULT_PLAZI_URL}).')
+    parser.add_argument(
+        '--refetch-after-days', type=int, default=None,
+        help='Also re-fetch treatments fetched more than N days ago '
+             '(default: never).')
+    parser.add_argument(
+        '--rate-limit-min-ms', type=int, default=DEFAULT_RATE_LIMIT_MIN_MS,
+        help=f'Minimum delay between requests '
+             f'(default: {DEFAULT_RATE_LIMIT_MIN_MS}).')
+    parser.add_argument(
+        '--rate-limit-max-ms', type=int, default=DEFAULT_RATE_LIMIT_MAX_MS,
+        help=f'Maximum delay between requests '
+             f'(default: {DEFAULT_RATE_LIMIT_MAX_MS}).')
+    return parser
 
 
 def main(argv: Optional[List[str]] = None, server: Any = None,
          http_client: Any = None) -> int:
     """Fetch and print the counts.  ``server`` (a couchdb.Server) and
     ``http_client`` are replaced in tests."""
-    raise NotImplementedError
+    args = build_parser().parse_args(argv)
+    config = get_env_config(cli_args=args)
+    dry_run = bool(config.get('dry_run'))
+    if server is None:
+        import couchdb
+
+        server = couchdb.Server(config['couchdb_url'])
+        server.resource.credentials = (config['couchdb_username'],
+                                       config['couchdb_password'])
+    ingest = server[config['ingest_db_name']]
+    name = (args.treatments_db or os.environ.get(TREATMENTS_DB_ENV)
+            or TREATMENTS_DB)
+    if name in server:
+        store = server[name]
+    else:
+        store = None if dry_run else server.create(name)
+    if http_client is None:
+        http_client = RateLimitedHttpClient(
+            user_agent=USER_AGENT,
+            rate_limit_min_ms=args.rate_limit_min_ms,
+            rate_limit_max_ms=args.rate_limit_max_ms,
+            verbosity=int(config.get('verbosity', 1) or 0))
+    counts = run(ingest, store, http_client,
+                 now=datetime.now(timezone.utc),
+                 refetch_after_days=args.refetch_after_days,
+                 limit=config.get('limit'), dry_run=dry_run,
+                 plazi_url=args.plazi_url)
+    print(json.dumps({'treatments_db': name, **counts}, indent=2))
+    return 0
 
 
 if __name__ == '__main__':
