@@ -1,0 +1,409 @@
+{
+  "database": "production skol_dev",
+  "total": {
+    "none": 40684,
+    "no_doi": 6595,
+    "hit": 2180,
+    "failed": 104,
+    "not_checked": 95
+  },
+  "documents": 49658,
+  "stamp_sources": {
+    "plazi:GgServer:srsStats:v1": 42968
+  },
+  "by_proxy_route": {
+    "other": {
+      "none": 40452,
+      "no_doi": 6595,
+      "hit": 1143,
+      "failed": 99,
+      "not_checked": 95
+    },
+    "pensoft (TaxPub)": {
+      "hit": 1037,
+      "none": 232,
+      "failed": 5
+    }
+  },
+  "by_decade": {
+    "1800s": {
+      "none": 1
+    },
+    "1810s": {
+      "none": 2,
+      "not_checked": 1
+    },
+    "1820s": {
+      "none": 3,
+      "no_doi": 10
+    },
+    "1830s": {
+      "no_doi": 3,
+      "not_checked": 1
+    },
+    "1840s": {
+      "not_checked": 2
+    },
+    "1850s": {
+      "not_checked": 1
+    },
+    "1860s": {
+      "not_checked": 1,
+      "no_doi": 1
+    },
+    "1870s": {
+      "no_doi": 13
+    },
+    "1880s": {
+      "no_doi": 382
+    },
+    "1890s": {
+      "no_doi": 145,
+      "none": 5
+    },
+    "1900s": {
+      "no_doi": 429,
+      "none": 37,
+      "not_checked": 2
+    },
+    "1910s": {
+      "none": 422,
+      "no_doi": 100,
+      "failed": 2,
+      "not_checked": 1
+    },
+    "1920s": {
+      "none": 375,
+      "no_doi": 60,
+      "failed": 2
+    },
+    "1930s": {
+      "none": 601,
+      "no_doi": 103,
+      "failed": 3
+    },
+    "1940s": {
+      "none": 766,
+      "no_doi": 53,
+      "failed": 2
+    },
+    "1950s": {
+      "none": 1008,
+      "no_doi": 71,
+      "failed": 1
+    },
+    "1960s": {
+      "none": 1473,
+      "no_doi": 155,
+      "failed": 2
+    },
+    "1970s": {
+      "none": 2133,
+      "no_doi": 225
+    },
+    "1980s": {
+      "none": 2506,
+      "no_doi": 211,
+      "failed": 2
+    },
+    "1990s": {
+      "none": 2842,
+      "no_doi": 203,
+      "failed": 7
+    },
+    "2000s": {
+      "none": 2142,
+      "no_doi": 413,
+      "failed": 4
+    },
+    "2010s": {
+      "no_doi": 2314,
+      "none": 3217,
+      "hit": 235,
+      "failed": 6,
+      "not_checked": 18
+    },
+    "2020s": {
+      "none": 8119,
+      "no_doi": 689,
+      "hit": 871,
+      "failed": 29,
+      "not_checked": 67
+    },
+    "?": {
+      "none": 15032,
+      "hit": 1074,
+      "no_doi": 1015,
+      "failed": 44,
+      "not_checked": 1
+    }
+  },
+  "by_journal": {
+    "Medical Mycology Case Reports": {
+      "none": 741,
+      "failed": 1
+    },
+    "Mycotaxon": {
+      "no_doi": 2202,
+      "none": 2091,
+      "failed": 5
+    },
+    "Journal of Fungi": {
+      "none": 13977,
+      "failed": 37,
+      "not_checked": 52
+    },
+    "Mycosphere": {
+      "no_doi": 873
+    },
+    "Frontiers in Fungal Biology": {
+      "none": 376,
+      "failed": 1
+    },
+    "Annals of botany": {
+      "no_doi": 5
+    },
+    "Mycobiology": {
+      "none": 1222,
+      "failed": 1
+    },
+    "Mycologia": {
+      "none": 14140,
+      "no_doi": 20,
+      "failed": 22
+    },
+    "Mycology: An International Journal on Fungal Biology": {
+      "none": 929,
+      "failed": 4
+    },
+    "IMA Fungus": {
+      "none": 1068,
+      "hit": 116,
+      "failed": 2
+    },
+    "Persoonia - Molecular Phylogeny and Evolution of Fungi": {
+      "no_doi": 913,
+      "none": 128,
+      "failed": 2,
+      "not_checked": 29,
+      "hit": 1
+    },
+    "Mycoscience": {
+      "none": 2248,
+      "failed": 8,
+      "not_checked": 3
+    },
+    "?": {
+      "hit": 154,
+      "none": 60,
+      "no_doi": 124,
+      "failed": 1
+    },
+    "MycoKeys": {
+      "hit": 1802,
+      "none": 238,
+      "failed": 7
+    },
+    "Persoonia": {
+      "none": 773,
+      "no_doi": 186,
+      "hit": 44,
+      "failed": 4
+    },
+    "The Journal of Mycology": {
+      "no_doi": 814
+    },
+    "Funga Nordica": {
+      "no_doi": 35
+    },
+    "Cryptogamie, Mycologie": {
+      "hit": 61,
+      "none": 901,
+      "no_doi": 74,
+      "failed": 4
+    },
+    "Mycology": {
+      "none": 59,
+      "not_checked": 1
+    },
+    "Studies in Mycology": {
+      "no_doi": 63,
+      "none": 675,
+      "failed": 2
+    },
+    "Current Medical Mycology": {
+      "none": 370,
+      "failed": 1,
+      "no_doi": 1
+    },
+    "Fungal Systematics and Evolution": {
+      "none": 300,
+      "no_doi": 154,
+      "failed": 2,
+      "hit": 2
+    },
+    "Ann. Rep. NY State Mus.": {
+      "no_doi": 27
+    },
+    "California Fungi": {
+      "no_doi": 493
+    },
+    "Sydowia": {
+      "no_doi": 262
+    },
+    "Fungal Biology and Biotechnology": {
+      "none": 223
+    },
+    "Revue de Mycologie": {
+      "no_doi": 155
+    },
+    "Omphalina": {
+      "no_doi": 84
+    },
+    "Bull. Torrey bot. Club": {
+      "no_doi": 18
+    },
+    "Annals of the Missouri Botanical Garden": {
+      "no_doi": 25
+    },
+    "N. Y. State Mus. Bull.": {
+      "no_doi": 14
+    },
+    "Cryptogamie Mycologie": {
+      "none": 29
+    },
+    "Revue mycologique": {
+      "no_doi": 26
+    },
+    "Open Access Journal of Mycology & Mycological Sciences": {
+      "none": 113
+    },
+    "Bulletin of the New York State Museum": {
+      "no_doi": 2
+    },
+    "American journal of botany": {
+      "none": 2
+    },
+    "The Agaricaceae of Michigan": {
+      "none": 2
+    },
+    "Researches on fungi": {
+      "none": 5
+    },
+    "Mycological writings of C. G. Lloyd": {
+      "none": 6
+    },
+    "Universtiy of California Publications in Botany": {
+      "no_doi": 1
+    },
+    "Systema mycologicum": {
+      "none": 3
+    },
+    "Phaeocollybia of Pacific Northwest North America": {
+      "none": 1
+    },
+    "Fungorum Nieskiensium Icones Pars I": {
+      "none": 1
+    },
+    "Observationes mycologicae": {
+      "none": 2
+    },
+    "Report of the State Botanist": {
+      "no_doi": 1
+    },
+    "Beih. Nova Hedw.": {
+      "no_doi": 1
+    },
+    "Proc. Calif. Acad. Sci., ser 3": {
+      "no_doi": 1
+    },
+    "Toadstools, mushrooms, fungi, edible and poisonous": {
+      "not_checked": 1
+    },
+    "Bull. N. Y. Bot. Gard.": {
+      "no_doi": 3
+    },
+    "Toadstools, mushrooms, Fungi, edible and poisonous": {
+      "not_checked": 1
+    },
+    "Toadstools, mushrooms. Fungi, edible and poisonous": {
+      "no_doi": 1
+    },
+    "Am. Mid. Nat.": {
+      "no_doi": 1
+    },
+    "Lichenographia europaea reformata": {
+      "not_checked": 1
+    },
+    "Farlowia": {
+      "no_doi": 3
+    },
+    "The genus cortinarius": {
+      "not_checked": 1
+    },
+    "Pap. Mich. Acad. Sci.": {
+      "no_doi": 1
+    },
+    "Scleromycetes Sueciae": {
+      "not_checked": 1
+    },
+    "Journal of mycology": {
+      "no_doi": 1
+    },
+    "Lloydia": {
+      "no_doi": 1
+    },
+    "Eliae Fries Summa vegetabilium Scandinaviae, seu Enumeratio systematica et critica plantarum quum cotyledonearum, tum nemearum inter Mare Occidentale et Album, inter Eidoram et Nordkap, hactenus lectarum, indicata simul distributione geographica ... Acced": {
+      "not_checked": 2
+    },
+    "Bull. Buffalo Soc. Nat. Sci.": {
+      "no_doi": 1
+    },
+    "Contr. Univ. Mich. Herb.": {
+      "no_doi": 1
+    },
+    "Journal of the Elisha Mitchell Scientific Society": {
+      "no_doi": 1
+    },
+    "North American flora": {
+      "no_doi": 2
+    },
+    "Sveriges a\u0308tliga och giftiga svampar tecknade efter naturen under ledning": {
+      "not_checked": 1
+    },
+    "Brittonia": {
+      "no_doi": 1
+    },
+    "Bulletin of the Torrey Botanical Club": {
+      "no_doi": 1
+    },
+    "Bulletin of the Lloyd Library": {
+      "no_doi": 1
+    },
+    "N. Amer. Fl. Ser. II": {
+      "no_doi": 1
+    },
+    "Novae symbolae mycologicae": {
+      "not_checked": 1
+    },
+    "Memoir of the New York State Museum": {
+      "no_doi": 1
+    },
+    "Russula, Gomphidius, Lepiota and fungous flora of Mt. Hood and higher Rockies": {
+      "not_checked": 1
+    },
+    "Cryptogamie. Mycologie": {
+      "none": 1
+    }
+  },
+  "plazi_uuids": {
+    "?": 874,
+    "__all__": 12175,
+    "MycoKeys": 8406,
+    "Cryptogamie, Mycologie": 329,
+    "IMA Fungus": 1644,
+    "Persoonia": 902,
+    "Fungal Systematics and Evolution": 10,
+    "Persoonia - Molecular Phylogeny and Evolution of Fungi": 10
+  }
+}
