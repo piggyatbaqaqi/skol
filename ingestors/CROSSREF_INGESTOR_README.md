@@ -139,7 +139,18 @@ This can be used to retrieve BibTeX records for citations.
 
 ## PDF Download
 
-PDFs are downloaded using pypaperretriever, which:
+Four sources are tried in order: the Crossref TDM link, the landing
+page's `citation_pdf_url`, pypaperretriever, and paperscraper.
+
+- Only content starting `%PDF` is stored as `article.pdf`, and it ends
+  the search.
+- The first XML document found (JATS, Elsevier full text, …) is stored
+  as `article.xml`, and the search for a PDF goes on.
+- HTML (bot checks, "Preparing to download" pages, landing pages),
+  empty and unrecognised content count as a failed download, and the
+  next source is tried.
+
+pypaperretriever:
 
 1. Tries official publisher links first
 2. Falls back to open access repositories

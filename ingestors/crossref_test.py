@@ -11,7 +11,6 @@ from typing import Dict, List, Optional
 from unittest.mock import MagicMock, patch, PropertyMock
 from uuid import uuid5, NAMESPACE_URL
 
-import pytest
 
 from .crossref import CrossrefIngestor
 
@@ -87,12 +86,10 @@ class TestContentTypeDetection(unittest.TestCase):
     # Y4Anwky7: only %PDF is a PDF.  Anything unrecognised used to be
     # stored as article.pdf; now it is not a document at all (None).
 
-    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 not implemented')
     def test_unknown_is_not_a_document(self):
         content = b'\x89PNG\r\n\x1a\n some image data'
         self.assertIsNone(self.ing._detect_content_type(content))
 
-    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 not implemented')
     def test_empty_content_is_not_a_document(self):
         self.assertIsNone(self.ing._detect_content_type(b''))
 
@@ -1054,8 +1051,6 @@ PDF_ATTACHMENT = (PDF, 'article.pdf', 'application/pdf')
 ELSEVIER_ATTACHMENT = (ELSEVIER_XML, 'article.xml', 'application/xml')
 JATS_ATTACHMENT = (JATS_XML, 'article.xml', 'application/xml')
 
-NOT_IMPLEMENTED = 'Y4Anwky7 not implemented'
-
 
 class TestDetectContentTypeY4Anwky7(unittest.TestCase):
     """_detect_content_type returns (filename, content_type) for a PDF or
@@ -1072,12 +1067,10 @@ class TestDetectContentTypeY4Anwky7(unittest.TestCase):
         self.assertEqual(self.ing._detect_content_type(JATS_XML),
                          ('article.xml', 'application/xml'))
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_elsevier_full_text_is_xml(self):
         self.assertEqual(self.ing._detect_content_type(ELSEVIER_XML),
                          ('article.xml', 'application/xml'))
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_xml_with_byte_order_mark(self):
         content = b'\xef\xbb\xbf' + JATS_XML
         self.assertEqual(self.ing._detect_content_type(content),
@@ -1089,7 +1082,6 @@ class TestDetectContentTypeY4Anwky7(unittest.TestCase):
         self.assertEqual(self.ing._detect_content_type(content),
                          ('article.xml', 'application/xml'))
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_html_samples_are_not_documents(self):
         for name, content in HTML_SAMPLES.items():
             with self.subTest(name):
@@ -1132,7 +1124,6 @@ class TestPdfSearchY4Anwky7(unittest.TestCase):
         self.assertEqual(_search(ing), [])
         ing._try_paperscraper.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_xml_kept_and_search_goes_on_to_a_pdf(self):
         ing = _searching_ingestor(tdm=ELSEVIER_XML, retriever=PDF,
                                   scraper=PDF)
@@ -1141,18 +1132,15 @@ class TestPdfSearchY4Anwky7(unittest.TestCase):
         ing._try_pypaperretriever.assert_called_once()
         ing._try_paperscraper.assert_not_called()
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_xml_only(self):
         ing = _searching_ingestor(tdm=ELSEVIER_XML)
         self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT])
         ing._try_paperscraper.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_first_xml_wins(self):
         ing = _searching_ingestor(tdm=ELSEVIER_XML, citation=JATS_XML)
         self.assertEqual(_search(ing), [ELSEVIER_ATTACHMENT])
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_html_is_a_failed_download(self):
         for name, html in HTML_SAMPLES.items():
             with self.subTest(name):
@@ -1160,14 +1148,12 @@ class TestPdfSearchY4Anwky7(unittest.TestCase):
                 self.assertEqual(_search(ing), [PDF_ATTACHMENT])
                 ing._try_citation_pdf_url.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_html_everywhere_stores_nothing(self):
         html = HTML_SAMPLES['bot_check']
         ing = _searching_ingestor(tdm=html, citation=html, retriever=html,
                                   scraper=html)
         self.assertEqual(_search(ing), [])
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_empty_download_is_a_failed_download(self):
         ing = _searching_ingestor(tdm=b'', retriever=PDF)
         self.assertEqual(_search(ing), [PDF_ATTACHMENT])
@@ -1203,7 +1189,6 @@ class TestIngestWorkAttachmentsY4Anwky7(unittest.TestCase):
         ing, _db = self._ingest(existing=existing)
         ing._download_attachments.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason=NOT_IMPLEMENTED)
     def test_html_never_stored(self):
         """End to end through the real search: a source that serves HTML
         leaves no attachment."""

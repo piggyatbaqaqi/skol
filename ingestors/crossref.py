@@ -6,11 +6,12 @@ by querying with an ISSN/eISSN. It uses habanero to fetch DOIs and metadata,
 then pypaperretriever to download PDFs.
 """
 
+import re
 import time
 import tempfile
 import shutil
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from io import BytesIO
 
 try:
@@ -37,6 +38,30 @@ except ImportError:
 
 from .ingestor import Ingestor
 from .timestamps import set_timestamps
+
+
+_BOM = b'\xef\xbb\xbf'
+# Leading XML declaration, processing instructions, comments and DOCTYPE.
+_PROLOG = re.compile(
+    rb'\s*(?:<\?.*?\?>|<!--.*?-->|<!DOCTYPE[^>\[]*(?:\[.*?\])?\s*>)',
+    re.DOTALL | re.IGNORECASE)
+_ROOT = re.compile(rb'\s*<([A-Za-z_][\w.:-]*)')
+
+
+def _root_element(content: bytes) -> Optional[str]:
+    """The name of the first element in markup content, or None if the
+    content doesn't start with markup."""
+    head = content[:65536]
+    if head.startswith(_BOM):
+        head = head[len(_BOM):]
+    pos = 0
+    while True:
+        m = _PROLOG.match(head, pos)
+        if m is None or m.end() == pos:
+            break
+        pos = m.end()
+    m = _ROOT.match(head, pos)
+    return m.group(1).decode('ascii') if m else None
 
 
 class CrossrefIngestor(Ingestor):
@@ -334,52 +359,37 @@ class CrossrefIngestor(Ingestor):
             ``article.xml`` first if one was found, then ``article.pdf`` if
             one was found.  Empty if neither was.
         """
-        # Skeleton: the old single-result search, until Y4Anwky7 lands.
-        found = self._download_pdf_with_pypaperretriever(doi, work)
-        return [found] if found else []
-
-    def _download_pdf_with_pypaperretriever(
-            self, doi: str, work: Dict[str, Any]) -> Optional[tuple]:
-        """
-        Download PDF using TDM links, pypaperretriever, or paperscraper fallback.
-
-        Args:
-            doi: DOI of the article
-            work: Crossref work dictionary
-
-        Returns:
-            Tuple of (content_bytes, filename, content_type) or None if all methods fail
-        """
-        # Construct DOI URL
         doi_url = f"https://doi.org/{doi}"
-
-        # Try TDM link first (text-mining or tdm intended application)
-        content = self._try_tdm_link(work)
-
-        # If TDM failed, try citation_pdf_url from article landing page
-        if content is None:
-            content = self._try_citation_pdf_url(work, doi_url)
-
-        # If citation_pdf_url failed, try pypaperretriever
-        if content is None:
-            content = self._try_pypaperretriever(doi)
-
-        # If pypaperretriever failed, try paperscraper fallback
-        if content is None:
-            if self.verbosity >= 2:
-                print("  Trying paperscraper fallback...")
-            content = self._try_paperscraper(doi)
-
-        if content is None:
-            return None
-
-        # Detect content type based on magic bytes
-        filename, content_type = self._detect_content_type(content)
-
-        if self.verbosity >= 3:
-            print(f"  Detected content type: {content_type}")
-
-        return (content, filename, content_type)
+        sources: List[Tuple[str, Callable[[], Optional[bytes]]]] = [
+            ('TDM link', lambda: self._try_tdm_link(work)),
+            ('citation_pdf_url',
+             lambda: self._try_citation_pdf_url(work, doi_url)),
+            ('pypaperretriever', lambda: self._try_pypaperretriever(doi)),
+            ('paperscraper', lambda: self._try_paperscraper(doi)),
+        ]
+        xml: Optional[Tuple[bytes, str, str]] = None
+        for name, fetch in sources:
+            if self.verbosity >= 3:
+                print(f"  Trying {name}...")
+            content = fetch()
+            if not content:
+                continue
+            kind = self._detect_content_type(content)
+            if kind is None:
+                if self.verbosity >= 2:
+                    print(f"  {name} returned neither PDF nor XML "
+                          f"({content[:40]!r}); trying the next source")
+                continue
+            filename, content_type = kind
+            if filename == 'article.pdf':
+                found = [xml] if xml is not None else []
+                return found + [(content, filename, content_type)]
+            if xml is None:
+                if self.verbosity >= 2:
+                    print(f"  {name} returned XML; keeping it and "
+                          "looking on for a PDF")
+                xml = (content, filename, content_type)
+        return [xml] if xml is not None else []
 
     def _try_tdm_link(self, work: Dict[str, Any]) -> Optional[bytes]:
         """
@@ -632,32 +642,23 @@ class CrossrefIngestor(Ingestor):
         )
         return result
 
-    def _detect_content_type(self, content: bytes) -> tuple:
+    def _detect_content_type(
+            self, content: bytes) -> Optional[Tuple[str, str]]:
         """
-        Detect if content is PDF or XML based on magic bytes.
-
-        Args:
-            content: File content as bytes
+        Classify downloaded content (Trello Y4Anwky7).
 
         Returns:
-            Tuple of (filename, content_type)
+            ('article.pdf', 'application/pdf') for content starting %PDF;
+            ('article.xml', 'application/xml') for an XML document whose
+            root element is not html; None for anything else (HTML, empty
+            or unrecognised content), which counts as a failed download.
         """
-        # Check for PDF magic bytes (%PDF)
         if content.startswith(b'%PDF'):
             return ('article.pdf', 'application/pdf')
-
-        # Check for XML declaration or common XML start tags
-        if (content.startswith(b'<?xml') or
-                content.startswith(b'<article') or
-                content.startswith(b'<xml') or
-                content.lstrip().startswith(b'<?xml') or
-                content.lstrip().startswith(b'<article')):
-            return ('article.xml', 'application/xml')
-
-        # Default to PDF if uncertain
-        if self.verbosity >= 2:
-            print("  Warning: Could not detect content type, defaulting to PDF")
-        return ('article.pdf', 'application/pdf')
+        root = _root_element(content)
+        if root is None or root.split(':')[-1].lower() == 'html':
+            return None
+        return ('article.xml', 'application/xml')
 
     def _format_authors(self, authors: list) -> str:
         """
