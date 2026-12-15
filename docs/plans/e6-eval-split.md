@@ -91,7 +91,32 @@ so the split stays fair, but headline numbers overrepresent those
 journals.  Report per journal, and report what share of each journal's
 test DOIs reached a usable pair.
 
-## 6. Open questions
+## 6. Duplicates across splits (accepted 2026-12-14)
+
+The DOI keeps together every copy of an article that carries the same
+DOI.  Two kinds of copy escape it:
+
+* **A copy without a DOI.**  The first report on skol_dev found 921
+  documents without a DOI whose exact title matches a document with
+  one.  All 921 go to training; their twins are 105 test, 98
+  development and 638 training, so about 1.6% of test also appeared in
+  training.  Most are the 913 Persoonia documents without a DOI.
+* **One work with two DOIs**: a preprint and its published version, or
+  a Zenodo deposit and the article.
+
+**Rule: drop from training, never move test.**  `split-1` stays a
+pure function of the DOI.  When a training or development set is
+built, any document that duplicate detection links to a document in a
+more protected split is dropped from it (test over development over
+training).  Test membership never moves and test never shrinks; the
+cost is a little training data.
+
+Linking is E6-6b's job (document dedup, Trello 5ptxG6OR).  Until it
+lands, `bin/eval_split_report.py` should count documents whose exact
+title matches a document in a more protected split, so the leak stays
+visible (follow-up on Trello Em2xTM4Q).
+
+## 7. Open questions
 
 1. Where the evaluation records live: a new CouchDB database, or a
    file under version control?  (A file is diffable and makes the
@@ -100,8 +125,3 @@ test DOIs reached a usable pair.
 2. Whether development needs to be split further by source (Pensoft
    apart from PMC) for treatment-level work, given TaxPub is the only
    source with treatment markup.
-3. One work can carry two DOIs: a preprint and its published version,
-   or a Zenodo deposit and the article.  E6-6b (document dedup) will
-   find these after the split is fixed.  Proposed rule: a dedup group
-   whose DOIs fall in different splits is kept out of test scoring and
-   listed, rather than reassigned, so test membership never moves.
