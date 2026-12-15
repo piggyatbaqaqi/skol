@@ -15,9 +15,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch_plazi_treatments  # noqa: E402
 from fetch_plazi_treatments import (  # noqa: E402
     DEFAULT_RATE_LIMIT_MAX_MS, DEFAULT_RATE_LIMIT_MIN_MS,
-    TREATMENTS_DB_ENV, USER_AGENT, build_parser, main)
+    TREATMENTS_DB_ENV, build_parser, main)
 from ingestors.fake_couchdb import FakeServer  # noqa: E402
 from ingestors.plazi_treatments import TREATMENTS_DB  # noqa: E402
+from ingestors.user_agent import skol_user_agent  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' \
     / 'plazi'
@@ -119,6 +120,8 @@ def test_limit_and_refetch_are_passed_on(
     assert seen['now'] <= datetime.now(timezone.utc)
 
 
+@pytest.mark.xfail(strict=True,
+                   reason='User-Agent: tests first, not implemented yet')
 def test_main_builds_a_polite_rate_limited_client(
         monkeypatch: pytest.MonkeyPatch) -> None:
     made: Dict[str, Any] = {}
@@ -132,6 +135,6 @@ def test_main_builds_a_polite_rate_limited_client(
                         FakeClient)
     main(['--ingest-db-name', 'skol_dev', '--rate-limit-min-ms', '1500'],
          server=_server())
-    assert made['user_agent'] == USER_AGENT == 'skol-research/0.1'
+    assert made['user_agent'] == skol_user_agent()
     assert made['rate_limit_min_ms'] == 1500
     assert made['rate_limit_max_ms'] == 2000

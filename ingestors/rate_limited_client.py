@@ -29,6 +29,8 @@ from urllib.robotparser import RobotFileParser
 import requests
 from pypaperretriever import HttpClient
 
+from ingestors.user_agent import skol_user_agent
+
 
 class RateLimitedHttpClient:
     """
@@ -44,7 +46,7 @@ class RateLimitedHttpClient:
 
     def __init__(
         self,
-        user_agent: str,
+        user_agent: Optional[str] = None,
         robot_parser: Optional[RobotFileParser] = None,
         verbosity: int = 1,
         rate_limit_min_ms: int = 1000,
@@ -54,6 +56,8 @@ class RateLimitedHttpClient:
         retry_backoff_multiplier: float = 2.0,
         timeout: int = 60,
     ) -> None:
+        if user_agent is None:
+            user_agent = skol_user_agent()
         # Map legacy ms units → HttpClient's seconds.
         self._client = HttpClient(
             user_agent=user_agent,
