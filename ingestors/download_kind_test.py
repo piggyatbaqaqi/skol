@@ -8,8 +8,6 @@ from .download_kind import (
     DOCUMENT_KINDS, ELSEVIER_STUB, EMPTY, HTML, PDF as PDF_KIND, PDF_DAMAGED,
     UNKNOWN, XML, download_kind, root_element)
 
-DAMAGED_NOT_IMPLEMENTED = 'Y4Anwky7 damaged PDF not implemented'
-
 # Shortened from skol_dev a37a3389 (2026-12-15): a 187 MB volume whose
 # first bytes are missing.  PyMuPDF opens it: 280 pages.
 HEADLESS_PDF = (
@@ -86,7 +84,6 @@ def test_root_element_of_text_is_none() -> None:
     assert root_element(b'hello') is None
 
 
-@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
 def test_pdf_header_after_leading_bytes() -> None:
     """PDF readers accept %PDF anywhere in the first 1024 bytes."""
     assert download_kind(b'\r\n' * 20 + PDF) == PDF_KIND
@@ -96,7 +93,6 @@ def test_pdf_header_too_late() -> None:
     assert download_kind(b'x' * 2000 + PDF) == UNKNOWN
 
 
-@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
 def test_headless_pdf() -> None:
     assert download_kind(HEADLESS_PDF) == PDF_DAMAGED
 

@@ -35,7 +35,7 @@ try:
 except ImportError:
     save_pdf = None  # Optional fallback
 
-from .download_kind import PDF, XML, download_kind
+from .download_kind import PDF, PDF_DAMAGED, XML, download_kind
 from .ingestor import Ingestor
 from .timestamps import set_timestamps
 
@@ -333,7 +333,8 @@ class CrossrefIngestor(Ingestor):
         Returns:
             (content, filename, content_type) for each attachment to store:
             ``article.xml`` first if one was found, then ``article.pdf`` if
-            one was found.  Empty if neither was.
+            one was found.  A PDF missing its header is stored only if no
+            clean PDF turns up.  Empty if nothing was found.
         """
         doi_url = f"https://doi.org/{doi}"
         sources: List[Tuple[str, Callable[[], Optional[bytes]]]] = [
@@ -344,28 +345,35 @@ class CrossrefIngestor(Ingestor):
             ('paperscraper', lambda: self._try_paperscraper(doi)),
         ]
         xml: Optional[Tuple[bytes, str, str]] = None
+        damaged: Optional[Tuple[bytes, str, str]] = None
         for name, fetch in sources:
             if self.verbosity >= 3:
                 print(f"  Trying {name}...")
             content = fetch()
             if not content:
                 continue
-            kind = self._detect_content_type(content)
-            if kind is None:
-                if self.verbosity >= 2:
-                    print(f"  {name} returned neither PDF nor XML "
-                          f"({content[:40]!r}); trying the next source")
-                continue
-            filename, content_type = kind
-            if filename == 'article.pdf':
+            kind = download_kind(content)
+            if kind == PDF:
                 found = [xml] if xml is not None else []
-                return found + [(content, filename, content_type)]
-            if xml is None:
-                if self.verbosity >= 2:
-                    print(f"  {name} returned XML; keeping it and "
-                          "looking on for a PDF")
-                xml = (content, filename, content_type)
-        return [xml] if xml is not None else []
+                return found + [(content, 'article.pdf', 'application/pdf')]
+            if kind == XML:
+                if xml is None:
+                    if self.verbosity >= 2:
+                        print(f"  {name} returned XML; keeping it and "
+                              "looking on for a PDF")
+                    xml = (content, 'article.xml', 'application/xml')
+                continue
+            if kind == PDF_DAMAGED:
+                if damaged is None:
+                    if self.verbosity >= 2:
+                        print(f"  {name} returned a PDF missing its "
+                              "header; keeping it as a last resort")
+                    damaged = (content, 'article.pdf', 'application/pdf')
+                continue
+            if self.verbosity >= 2:
+                print(f"  {name} returned {kind} ({content[:40]!r}); "
+                      "trying the next source")
+        return [a for a in (xml, damaged) if a is not None]
 
     def _try_tdm_link(self, work: Dict[str, Any]) -> Optional[bytes]:
         """
@@ -631,7 +639,7 @@ class CrossrefIngestor(Ingestor):
             See ingestors/download_kind.py.
         """
         kind = download_kind(content)
-        if kind == PDF:
+        if kind in (PDF, PDF_DAMAGED):
             return ('article.pdf', 'application/pdf')
         if kind == XML:
             return ('article.xml', 'application/xml')

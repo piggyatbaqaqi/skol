@@ -12,6 +12,7 @@ For each document whose ``article.pdf`` isn't a PDF:
   ``article.xml`` with the same content, the copy is dropped; if the
   content differs, it goes to the next free ``article2.xml``,
   ``article3.xml``, … so both are kept (operator, 2026-12-15).
+* **A PDF missing its first bytes** is kept and reported.
 * **Anything else** (HTML, an Elsevier metadata stub, empty or
   unrecognised content) is removed.
 
@@ -28,7 +29,7 @@ import re
 from io import BytesIO
 from typing import Any, Dict, Iterable, List, Optional
 
-from .download_kind import PDF, XML, download_kind
+from .download_kind import PDF, PDF_DAMAGED, XML, download_kind
 from .timestamps import set_timestamps
 
 CARD = 'Y4Anwky7'
@@ -60,7 +61,7 @@ def plan_repair(doc: Dict[str, Any], content: bytes
     if SOURCE not in attachments:
         return None
     kind = download_kind(content)
-    if kind == PDF:
+    if kind in (PDF, PDF_DAMAGED):
         return None
     if kind != XML:
         return {'action': REMOVED, 'kind': kind, 'to': None}
@@ -110,10 +111,13 @@ def run(db: Any, *, write: bool, now: str,
 
         {'write': bool, 'checked': n, 'pdf': n,
          'repaired': {kind: n}, 'moved_to': {name: n},
-         'by_journal': {journal: n}, 'reingest': [issn, ...]}
+         'by_journal': {journal: n}, 'reingest': [issn, ...],
+         'damaged_pdf': [doc_id, ...]}
 
     ``reingest`` lists the ISSNs of the repaired documents that have no
-    PDF now, for re-running the ingest.
+    PDF now, for re-running the ingest.  ``damaged_pdf`` lists documents
+    whose ``article.pdf`` is a PDF missing its first bytes; they are left
+    alone for a person to look at (Trello MQUlSNwl).
     """
     ids: Iterable[str] = list(doc_ids) if doc_ids is not None else list(db)
     checked = pdf = 0
@@ -121,6 +125,7 @@ def run(db: Any, *, write: bool, now: str,
     moved_to: Dict[str, int] = collections.Counter()
     by_journal: Dict[str, int] = collections.Counter()
     reingest = set()
+    damaged: List[str] = []
     done = 0
     for doc_id in ids:
         if doc_id.startswith('_design/'):
@@ -137,6 +142,9 @@ def run(db: Any, *, write: bool, now: str,
         if content.startswith(b'%PDF'):
             pdf += 1
             continue
+        if download_kind(content) == PDF_DAMAGED:
+            damaged.append(doc_id)
+            continue
         plan = plan_repair(doc, content)
         if plan is None:
             pdf += 1
@@ -151,7 +159,8 @@ def run(db: Any, *, write: bool, now: str,
             _write(db, doc, plan, content, now)
     return {'write': write, 'checked': checked, 'pdf': pdf,
             'repaired': dict(repaired), 'moved_to': dict(moved_to),
-            'by_journal': dict(by_journal), 'reingest': sorted(reingest)}
+            'by_journal': dict(by_journal), 'reingest': sorted(reingest),
+            'damaged_pdf': damaged}
 
 
 def _read(db: Any, doc_id: str) -> bytes:

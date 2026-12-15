@@ -11,8 +11,6 @@ from typing import Dict, List, Optional
 from unittest.mock import MagicMock, patch, PropertyMock
 from uuid import uuid5, NAMESPACE_URL
 
-import pytest
-
 from .crossref import CrossrefIngestor
 
 
@@ -1184,14 +1182,12 @@ class TestDamagedPdfY4Anwky7(unittest.TestCase):
         self.assertEqual(_search(ing), [PDF_ATTACHMENT])
         ing._try_pypaperretriever.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 damaged PDF')
     def test_damaged_pdf_kept_as_last_resort(self):
         ing = _searching_ingestor(tdm=self.headless)
         self.assertEqual(_search(ing), [
             (self.headless, 'article.pdf', 'application/pdf')])
         ing._try_paperscraper.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason='Y4Anwky7 damaged PDF')
     def test_damaged_pdf_with_xml(self):
         ing = _searching_ingestor(tdm=JATS_XML, citation=self.headless)
         self.assertEqual(_search(ing), [

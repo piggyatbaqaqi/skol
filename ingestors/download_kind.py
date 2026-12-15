@@ -48,11 +48,23 @@ def root_element(content: bytes) -> Optional[str]:
     return m.group(1).decode('ascii') if m else None
 
 
-def download_kind(content: bytes) -> str:
-    """One of ``pdf``, ``xml``, ``html``, ``elsevier-stub``, ``empty`` or
-    ``unknown``.
+def _is_headless_pdf(content: bytes) -> bool:
+    """PDF body and trailer without the header: ends %%EOF, and has PDF
+    objects and a trailer or cross-reference stream."""
+    tail = content[-1024:]
+    return (b'%%EOF' in tail
+            and b'endobj' in content
+            and (b'startxref' in tail or b'trailer' in tail))
 
-    * ``pdf``: starts ``%PDF``.
+
+def download_kind(content: bytes) -> str:
+    """One of ``pdf``, ``pdf-damaged``, ``xml``, ``html``,
+    ``elsevier-stub``, ``empty`` or ``unknown``.
+
+    * ``pdf``: ``%PDF-`` within the first 1024 bytes, as PDF readers
+      allow.
+    * ``pdf-damaged``: no header, but PDF objects and a trailer ending
+      ``%%EOF``: a PDF missing its first bytes.
     * ``html``: markup whose root element is ``html`` (XHTML included).
     * ``elsevier-stub``: Elsevier's ``full-text-retrieval-response`` with
       no ``originalText``, which is what its API returns to a caller not
@@ -61,10 +73,12 @@ def download_kind(content: bytes) -> str:
     """
     if not content.strip():
         return EMPTY
-    if content.startswith(b'%PDF'):
+    if b'%PDF-' in content[:1024]:
         return PDF
     root = root_element(content)
     if root is None:
+        if _is_headless_pdf(content):
+            return PDF_DAMAGED
         return UNKNOWN
     if root.split(':')[-1].lower() == 'html':
         return HTML

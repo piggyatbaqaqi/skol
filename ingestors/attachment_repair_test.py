@@ -12,7 +12,6 @@ from .download_kind_test import HEADLESS_PDF
 from .fake_couchdb import FakeDatabase, attachment_digest
 
 NOW = '2026-12-15T22:00:00+00:00'
-DAMAGED_NOT_IMPLEMENTED = 'Y4Anwky7 damaged PDF not implemented'
 OTHER_XML = JATS_XML.replace(b'<front/>', b'<front><x/></front>')
 
 
@@ -89,7 +88,6 @@ def test_xml_identical_to_article2_dropped() -> None:
     assert plan_repair(doc, JATS_XML)['kind'] == 'xml-duplicate'
 
 
-@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
 def test_damaged_pdf_kept() -> None:
     """A PDF missing its first bytes is kept for a person to look at."""
     assert plan_repair(_doc(article_pdf=HEADLESS_PDF), HEADLESS_PDF) is None
@@ -254,7 +252,6 @@ def test_pdf_read_only_in_part() -> None:
     assert max(reads) <= 65536
 
 
-@pytest.mark.xfail(strict=True, reason=DAMAGED_NOT_IMPLEMENTED)
 def test_damaged_pdfs_reported_not_repaired() -> None:
     db = _db(
         {'_id': 'headless', 'journal': 'FUSE', 'issn': ['2589-3823'],
