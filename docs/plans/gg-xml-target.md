@@ -211,6 +211,15 @@ are current.
   SKOL can fetch treatments but **not the whole article** this way.
   The rest of the article (introduction, keys, phylogeny, references
   outside the treatment) needs another route.  **Open.**
+- **Where SKOL keeps them (operator, 2026-12-14):** Plazi's treatments
+  of articles SKOL already holds are a *reading* of those articles,
+  not a source.  They go in `skol_plazi_treatments_inbound`, one
+  document per treatment, linked to the ingest documents by DOI
+  (GG-1).  Articles SKOL does not hold are ingested into `skol_dev`
+  with `source: plazi`, because there Plazi's copy is the only one
+  (GG-7).  GG-1 fetches only treatments it does not have yet, plus a
+  flag to re-fetch those older than N days.  It fetches treatment XML
+  only; the XML carries the figure links for a later card.
 - **Bulk:** the full XML history is a git repository,
   `git.ld.plazi.org/plazi/treatments-xml`.  It holds only treatments
   that pass the Gatekeeper.
@@ -385,6 +394,9 @@ widget and the React panels on 2026-12-14.
   is a conversation with Plazi, not a design decision we can make.**
 - **SKOL's finer section types** need either Plazi's agreement to new
   `subSubSection` types or folding on export (§2.3).
+- **Where SKOL keeps what it would push (operator, 2026-12-14):**
+  `skol_plazi_treatments_outbound`, the counterpart of GG-1's
+  `skol_plazi_treatments_inbound`.
 
 ## 8. Effect on work in flight
 
