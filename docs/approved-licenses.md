@@ -61,6 +61,20 @@ one does, SKOL complies with a takedown request for the *articles*
 themselves (the stored PDFs and their text), but not for the
 treatments extracted from them.
 
+## Illustrations (operator, 2026-12-14)
+
+- **In documents SKOL ingests itself:** those documents are public
+  domain or under an approved open licence, so SKOL may reuse their
+  illustrations with a citation.  The document's licence binds them
+  as it binds the text: share-alike carries over, and a non-commercial
+  licence keeps them non-commercial.
+- **From Plazi:** approved.  Plazi holds that most illustrations in
+  taxonomic works are not copyrightable (Egloff et al.,
+  https://riojournal.com/article/12502/), and SKOL relies on that, as
+  it does for treatment text (`docs/plans/gg-xml-target.md` §2.4,
+  GG-7).  An illustration that carries a licence of its own is
+  still recorded with that licence.
+
 ## Static sources follow the policy
 
 A static source (`'static': True`, swept by `bin/ingest --static`) is
