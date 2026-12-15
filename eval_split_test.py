@@ -25,10 +25,6 @@ from eval_split import (  # noqa: E402
 )
 from structure_ocr import shard_of  # noqa: E402
 
-# Strict: E6-eval-1 is not implemented yet; remove once it is.
-_XFAIL_SPLIT = pytest.mark.xfail(
-    strict=True, reason='E6-eval-1 split not yet implemented')
-
 
 # --- the version -------------------------------------------------------
 
@@ -45,7 +41,6 @@ def test_version_constants() -> None:
 # trailing whitespace (1).  URL prefixes and percent-encoding did not
 # occur, but come from publisher pages and Crossref links.
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('raw, expected', [
     ('10.3390/jof11090688', '10.3390/jof11090688'),
     ('10.3767/003158512X660562', '10.3767/003158512x660562'),
@@ -68,7 +63,6 @@ def test_normalize_doi(raw: str, expected: str) -> None:
     assert normalize_doi(raw) == expected
 
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('raw', [
     None, '', '   ', 'doi:', 'https://doi.org/',
     'https://example.org/paper.pdf', 'PMC12345', '11.1234/not-a-doi',
@@ -77,7 +71,6 @@ def test_normalize_doi_without_a_doi(raw: Optional[str]) -> None:
     assert normalize_doi(raw) is None
 
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('raw', [
     '10.3767/003158512X660562', 'doi:10.5248/116.513',
     'https://doi.org/10.1016/S0166-0616%2814%2960231-1',
@@ -89,14 +82,12 @@ def test_normalize_doi_is_idempotent(raw: str) -> None:
 
 # --- buckets and splits -------------------------------------------------
 
-@_XFAIL_SPLIT
 def test_bucket_is_the_salted_hash() -> None:
     doi = '10.3390/jof11090688'
     digest = hashlib.sha256(f'{SALT}\0{doi}'.encode('utf-8')).hexdigest()
     assert bucket(doi) == int(digest, 16) % BUCKETS
 
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('number, expected', [
     (0, Split.TEST), (14, Split.TEST), (15, Split.DEV), (24, Split.DEV),
     (25, Split.TRAIN), (99, Split.TRAIN),
@@ -105,7 +96,6 @@ def test_split_of_bucket(number: int, expected: Split) -> None:
     assert split_of_bucket(number) is expected
 
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('number', [-1, 100])
 def test_split_of_bucket_refuses_out_of_range(number: int) -> None:
     with pytest.raises(ValueError):
@@ -126,13 +116,11 @@ PINNED = [
 ]
 
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('doi, expected', PINNED)
 def test_pinned_splits(doi: str, expected: Split) -> None:
     assert split_for(doi) is expected
 
 
-@_XFAIL_SPLIT
 def test_every_form_of_a_doi_has_one_split() -> None:
     # The point of splitting on the DOI: two ingest documents of the
     # same article, written differently, land together.
@@ -144,7 +132,6 @@ def test_every_form_of_a_doi_has_one_split() -> None:
     assert {split_for(form) for form in forms} == {Split.TEST}
 
 
-@_XFAIL_SPLIT
 @pytest.mark.parametrize('doi', [None, '', 'PMC12345'])
 def test_no_doi_is_training_never_test(doi: Optional[str]) -> None:
     assert split_for(doi) is Split.TRAIN
@@ -154,7 +141,6 @@ def _synthetic_dois(count: int) -> list[str]:
     return [f'10.9999/skol.{n}' for n in range(count)]
 
 
-@_XFAIL_SPLIT
 def test_fractions_are_near_15_10_75() -> None:
     dois = _synthetic_dois(20000)
     splits = [split_for(doi) for doi in dois]
@@ -164,7 +150,6 @@ def test_fractions_are_near_15_10_75() -> None:
     assert share[Split.TRAIN] == pytest.approx(0.75, abs=0.01)
 
 
-@_XFAIL_SPLIT
 def test_split_does_not_follow_the_processing_shards() -> None:
     # Each structure_ocr shard holds about 15% test documents.
     dois = _synthetic_dois(20000)

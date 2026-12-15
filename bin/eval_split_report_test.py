@@ -15,10 +15,6 @@ from eval_split import SPLIT_VERSION, Split, split_for  # noqa: E402
 from eval_split_report import SHARED_EXAMPLES, main, report  # noqa: E402
 from ingestors.fake_couchdb import FakeDatabase, FakeServer  # noqa: E402
 
-# Strict: E6-eval-1 is not implemented yet; remove once it is.
-_XFAIL_SPLIT = pytest.mark.xfail(
-    strict=True, reason='E6-eval-1 split not yet implemented')
-
 # From eval_split_test.PINNED: one DOI in each split.
 TEST_DOI = '10.1016/S0166-0616(14)60231-1'
 DEV_DOI = '10.3390/jof11090688'
@@ -52,7 +48,6 @@ def _ingest() -> FakeDatabase:
     return db
 
 
-@_XFAIL_SPLIT
 def test_fixture_dois_are_in_the_splits_named() -> None:
     # Guards the fixture: if this fails, the pins in eval_split_test.py
     # moved first.
@@ -60,7 +55,6 @@ def test_fixture_dois_are_in_the_splits_named() -> None:
         Split.TEST, Split.DEV, Split.TRAIN]
 
 
-@_XFAIL_SPLIT
 def test_report_counts_by_split() -> None:
     result = report(_ingest())
     assert result['split_version'] == SPLIT_VERSION
@@ -69,7 +63,6 @@ def test_report_counts_by_split() -> None:
     assert result['by_split'] == {'test': 2, 'dev': 1, 'train': 3}
 
 
-@_XFAIL_SPLIT
 def test_report_counts_by_source_and_journal() -> None:
     result = report(_ingest())
     assert result['by_source'] == {
@@ -87,12 +80,10 @@ def test_report_counts_by_source_and_journal() -> None:
     }
 
 
-@_XFAIL_SPLIT
 def test_report_counts_documents_without_a_doi() -> None:
     assert report(_ingest())['no_doi'] == {'bhl': 1, 'crossref': 1}
 
 
-@_XFAIL_SPLIT
 def test_report_lists_shared_dois() -> None:
     shared = report(_ingest())['shared_dois']
     assert shared['count'] == 1
@@ -104,7 +95,6 @@ def test_report_lists_shared_dois() -> None:
     }]
 
 
-@_XFAIL_SPLIT
 def test_report_lists_only_the_first_shared_dois() -> None:
     db = FakeDatabase('skol_dev')
     for n in range(SHARED_EXAMPLES + 5):
@@ -117,7 +107,6 @@ def test_report_lists_only_the_first_shared_dois() -> None:
     assert shared['examples'][0]['doi'] == '10.9999/skol.000'
 
 
-@_XFAIL_SPLIT
 def test_report_never_writes_the_ingest_database() -> None:
     db = _ingest()
     before = db.writes
@@ -125,7 +114,6 @@ def test_report_never_writes_the_ingest_database() -> None:
     assert db.writes == before
 
 
-@_XFAIL_SPLIT
 def test_main_prints_the_report(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = FakeServer()
