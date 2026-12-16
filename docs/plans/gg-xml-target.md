@@ -111,6 +111,36 @@ Two consequences follow:
   kept internally and folded to `biology_ecology` on export, unless
   Plazi agrees to new types.
 
+**Plazi's own list (from Plazi, 2026-12-16).**  Plazi gave the
+operator its controlled `subSubSection` types: `biology_ecology`,
+`conservation`, `description`, `diagnosis`, `discussion`,
+`distribution`, `etymology`, `key`, `materials_examined`, `multiple`,
+`nomenclature`, `reference_group`, `synonymic_list`, `taxon_list`,
+`type_taxon`, `vernacular_names`.  These are 16 of the 18 measured
+above; the other two, `bibRefCitationList` and `cultivation`, occur in
+curated uploads but are not on Plazi's list.
+
+**SKOL's label set will be at least as rich as Plazi's list (operator,
+2026-12-16)**, so that every SKOL label maps to one Plazi type
+unambiguously.  Against v4, a first comparison:
+
+| Fit | Plazi | SKOL v4 |
+|---|---|---|
+| One to one | `nomenclature`, `description`, `diagnosis`, `etymology`, `materials_examined`, `key` | Nomenclature, Description, Diagnosis, Etymology, Materials-examined, Key |
+| Needs a decision | `discussion` | Notes |
+| | `reference_group` | Bibliography |
+| | `type_taxon` (the type of a higher taxon, e.g. a genus's type species) | Type-designation (specimen types); not the same thing |
+| Plazi finer | `distribution`, `biology_ecology` | both under Biology; E6 plan §8.3 splits it |
+| No SKOL label | `synonymic_list`, `vernacular_names`, `conservation`, `taxon_list` | none |
+| A convention, not a section | `multiple` (a combined heading) | none |
+| No Plazi type | none | Materials-and-methods, Phylogeny, New-combinations, Misc-exposition, and the layout labels; these fold on export |
+
+The missing labels belong in the same label-set version as the §8.3
+split, so the label set changes once.  The mapping in both directions
+lives in the versioned label set (a `gg` section, as v4 has a `jats`
+section), not in the reader: readers keep the source's own label, and
+a label-set lookup gives the SKOL label (operator, 2026-12-16).
+
 ### 2.4 Coverage
 
 - **Fungi in TreatmentBank: 19 242 treatments.**  By uploader:
@@ -256,6 +286,18 @@ These are the parts of GG-XML that gg2rdf reads:
   - `collectingMethod` → `samplingProtocol`
   - `accessionNumber` → `associatedSequences`
   - `ID-GBIF-Occurrence`
+
+**`materialsCitation` parts (from Plazi, 2026-12-16).**  Plazi gave
+the operator the elements a material citation may contain:
+`collectionCode`, `specimenCount`, `specimenCode`, `accessionNumber`,
+`collectorNumber`, `typeStatus`, `collectingCountry`,
+`collectingRegion`, `collectingMunicipality`, `collectingCounty`,
+`location`, `locationDeviation`, `originalDetermination`,
+`determinerName`, `collectorName`, `collectingDate`, `collectedFrom`,
+`collectingMethod`, `collectingPermit`, `geoCoordinate`, `elevation`,
+`geologicalTimeScale`, `backReference`.  All but the last two occur in
+SKOL's local cache of 6,617 treatments (2026-12-16); the cache also
+has `specimenCodeTemp`, which is not on the list.
 
 This list, plus the Gatekeeper rules, is the working definition of
 "GG-XML Plazi can use".
