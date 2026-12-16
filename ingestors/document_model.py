@@ -58,6 +58,7 @@ class SourceKind(str, enum.Enum):
     BORN_DIGITAL = 'born_digital'   # PDF with a real text layer
     SCAN = 'scan'                   # page images, OCRed
     JATS = 'jats'                   # publisher XML
+    GG_XML = 'gg_xml'               # Plazi's GoldenGATE XML (GG-2)
 
 
 @dataclasses.dataclass(frozen=True)

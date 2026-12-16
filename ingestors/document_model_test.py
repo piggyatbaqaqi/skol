@@ -526,3 +526,78 @@ def test_markdown_leaves_figures_captions_tables_and_keys_plain() -> None:
 def _paragraph_markdown_of(block: Block) -> str:
     return Document(doc_id='d', blocks=(block,),
                     provenance=_provenance()).to_markdown()
+
+
+# ---------------------------------------------------------------------
+# GG-XML (GG-2, docs/plans/gg-xml-target.md §3.1): Plazi's reading of a
+# treatment is its own source kind, and its blocks carry printed page
+# numbers beside the physical pages (operator, 2026-12-16).
+# ---------------------------------------------------------------------
+
+
+def test_gg_xml_is_a_source_kind() -> None:
+    assert SourceKind('gg_xml') is SourceKind.GG_XML
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+def test_source_span_keeps_printed_pages() -> None:
+    span = SourceSpan(element='P1', printed_pages=('253', '254'))
+    assert span.printed_pages == ('253', '254')
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+def test_printed_pages_default_to_none_known() -> None:
+    assert SourceSpan(element='P1').printed_pages == ()
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+def test_printed_pages_alone_do_not_locate_a_block() -> None:
+    """A printed page number names a page in the journal, not a place in
+    the source, so it cannot stand in for boxes, lines, an element or
+    pages."""
+    with pytest.raises(ValueError, match='source span needs'):
+        SourceSpan(printed_pages=('253',))
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+@pytest.mark.parametrize('printed', [('',), (' ',), (253,)])
+def test_printed_pages_are_non_empty_strings(printed: Any) -> None:
+    """Strings, because printed pages are not always numbers (xii,
+    S12)."""
+    with pytest.raises(ValueError, match='printed page'):
+        SourceSpan(element='P1', printed_pages=printed)
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+def test_printed_pages_keep_roman_numerals() -> None:
+    span = SourceSpan(element='P1', printed_pages=('xii', 'xiii'))
+    assert span.printed_pages == ('xii', 'xiii')
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+def test_round_trip_keeps_printed_pages() -> None:
+    span = SourceSpan(element='P1', pages=(29, 30),
+                      printed_pages=('253', '254'))
+    doc = Document(doc_id='d', blocks=(_block(source=span),),
+                   provenance=_provenance())
+    data = doc.to_dict()
+    assert data['blocks'][0]['source']['printed_pages'] == ['253', '254']
+    assert Document.from_dict(json.loads(json.dumps(data))) == doc
+
+
+@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
+def test_stored_span_without_printed_pages_still_loads() -> None:
+    data = _document().to_dict()
+    for block in data['blocks']:
+        block['source'].pop('printed_pages', None)
+    loaded = Document.from_dict(data)
+    assert loaded == _document()
+    assert all(b.source.printed_pages == () for b in loaded.blocks)
+
+
+def test_round_trip_keeps_the_gg_xml_source_kind() -> None:
+    doc = Document(doc_id='d', blocks=(_block(),),
+                   provenance=_provenance(source_kind=SourceKind.GG_XML))
+    data = json.loads(json.dumps(doc.to_dict()))
+    assert data['provenance']['source_kind'] == 'gg_xml'
+    assert Document.from_dict(data) == doc
