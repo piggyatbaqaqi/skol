@@ -112,10 +112,15 @@ more protected split is dropped from it (test over development over
 training).  Test membership never moves and test never shrinks; the
 cost is a little training data.
 
-Linking is E6-6b's job (document dedup, Trello 5ptxG6OR).  Until it
-lands, `bin/eval_split_report.py` should count documents whose exact
-title matches a document in a more protected split, so the leak stays
-visible (follow-up on Trello Em2xTM4Q).
+Linking is E6-6b's job (document dedup, Trello 5ptxG6OR), and so is
+checking the rule: its tests and report show every document linked to
+one in a more protected split, and that it was dropped.  A title-only
+count in `bin/eval_split_report.py` was considered and dropped
+(operator, 2026-12-16): a title alone can't tell a duplicate from a
+recurring heading (on skol_dev, 1,394 of 1,599 exact-title matches sit
+in groups larger than three, such as "Editorial Board"), making it
+trustworthy means doing E6-6b's matching, and no training set is built
+from the split before E6-6b lands.  The leak's size is recorded above.
 
 ## 7. Open questions
 
@@ -126,6 +131,12 @@ visible (follow-up on Trello Em2xTM4Q).
    docs/couchdbs.md by the card that first writes it.  The check in
    §4 (recompute `split` for every record) stands in for the review a
    diffable file would have given.
-2. Whether development needs to be split further by source (Pensoft
+2. ~~Whether development needs to be split further by source (Pensoft
    apart from PMC) for treatment-level work, given TaxPub is the only
-   source with treatment markup.
+   source with treatment markup.~~  **Decided (operator, 2026-12-16):
+   no further split.**  Every source already goes through the same
+   function, so a source's share of development or test is a filter;
+   report per source.  Treatment-level numbers come only from the
+   TaxPub documents with a PDF (about 900, so roughly 135 in test),
+   and at 95% confidence they are about ±8%, against about ±2% for
+   document-level numbers.  Report them with that width.
