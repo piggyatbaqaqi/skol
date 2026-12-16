@@ -108,7 +108,19 @@ PROGRESS_EVERY = 1000
 def format_progress(progress: Mapping[str, int], elapsed: float) -> str:
     """One progress line: documents checked of the total, the counts
     so far, the rate and the time left at that rate."""
-    raise NotImplementedError('repair progress')
+    checked = progress['checked']
+    total = progress['total']
+    share = 100.0 * checked / total if total else 100.0
+    rate = checked / elapsed if elapsed > 0 else 0.0
+    if rate > 0:
+        seconds = int(round((total - checked) / rate))
+        hours, rest = divmod(seconds, 3600)
+        left = f'{hours}:{rest // 60:02d}:{rest % 60:02d}'
+    else:
+        left = '?'
+    return (f"checked {checked}/{total} ({share:.1f}%), "
+            f"pdf {progress['pdf']}, repair {progress['repair']}, "
+            f"damaged {progress['damaged']}; {rate:.1f}/s, {left} left")
 
 
 def run(db: Any, *, write: bool, now: str,
@@ -132,7 +144,7 @@ def run(db: Any, *, write: bool, now: str,
     whose ``article.pdf`` is a PDF missing its first bytes; they are left
     alone for a person to look at (Trello MQUlSNwl).
     """
-    ids: Iterable[str] = list(doc_ids) if doc_ids is not None else list(db)
+    ids: List[str] = list(doc_ids) if doc_ids is not None else list(db)
     checked = pdf = 0
     repaired: Dict[str, int] = collections.Counter()
     moved_to: Dict[str, int] = collections.Counter()
@@ -140,11 +152,21 @@ def run(db: Any, *, write: bool, now: str,
     reingest = set()
     damaged: List[str] = []
     done = 0
+    ids = [i for i in ids if not i.startswith('_design/')]
+    reported = 0
+
+    def report() -> None:
+        nonlocal reported
+        if progress is not None and checked != reported:
+            reported = checked
+            progress({'checked': checked, 'total': len(ids), 'pdf': pdf,
+                      'repair': done, 'damaged': len(damaged)})
+
     for doc_id in ids:
-        if doc_id.startswith('_design/'):
-            continue
         if limit is not None and done >= limit:
             break
+        if checked and checked % every == 0:
+            report()
         doc = db.get(doc_id)
         if doc is None:
             continue
@@ -170,6 +192,7 @@ def run(db: Any, *, write: bool, now: str,
         reingest.update(_issns(doc))
         if write:
             _write(db, doc, plan, content, now)
+    report()
     return {'write': write, 'checked': checked, 'pdf': pdf,
             'repaired': dict(repaired), 'moved_to': dict(moved_to),
             'by_journal': dict(by_journal), 'reingest': sorted(reingest),

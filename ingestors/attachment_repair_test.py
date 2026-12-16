@@ -269,11 +269,6 @@ def test_damaged_pdfs_reported_not_repaired() -> None:
 
 # ------------------------------------------------------------ progress
 
-PROGRESS_XFAIL = pytest.mark.xfail(strict=True,
-                                   reason='repair progress not yet')
-
-
-@PROGRESS_XFAIL
 def test_run_reports_progress_every_n_documents_and_at_the_end() -> None:
     """Each report has the documents checked of the total and the
     counts so far; the last one is the finished run."""
@@ -285,7 +280,6 @@ def test_run_reports_progress_every_n_documents_and_at_the_end() -> None:
     ]
 
 
-@PROGRESS_XFAIL
 def test_run_reports_once_when_every_divides_the_total() -> None:
     reports: list = []
     run(_corpus(), write=False, now=NOW, progress=reports.append, every=3)
@@ -299,7 +293,6 @@ def test_progress_does_not_change_the_counts() -> None:
     assert quiet == reported
 
 
-@PROGRESS_XFAIL
 def test_format_progress() -> None:
     line = format_progress(
         {'checked': 500, 'total': 2000, 'pdf': 400, 'repair': 90,
@@ -308,7 +301,6 @@ def test_format_progress() -> None:
                     'damaged 10; 25.0/s, 0:01:00 left')
 
 
-@PROGRESS_XFAIL
 def test_format_progress_before_any_time_has_passed() -> None:
     line = format_progress(
         {'checked': 0, 'total': 10, 'pdf': 0, 'repair': 0, 'damaged': 0},

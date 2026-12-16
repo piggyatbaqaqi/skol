@@ -59,7 +59,6 @@ def test_write_and_dry_run_contradict() -> None:
                                  '--dry-run'], server=_server())
 
 
-@pytest.mark.xfail(strict=True, reason='repair progress not yet')
 def test_verbosity_3_reports_progress_on_stderr(
         capsys: pytest.CaptureFixture[str]) -> None:
     """Progress goes to stderr, so stdout stays the one JSON report."""

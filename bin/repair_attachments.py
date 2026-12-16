@@ -9,16 +9,19 @@ operator's.
 Usage::
 
     repair_attachments.py --ingest-db-name skol_dev [--write]
-        [--doc-id ID,ID] [--limit N]
+        [--doc-id ID,ID] [--limit N] [--verbosity 3]
+
+``--verbosity 3`` reports progress on stderr every 1000 documents.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 # Allow running as a script: the repo root and bin/.
 if __name__ == '__main__' and __package__ is None:
@@ -28,7 +31,11 @@ if __name__ == '__main__' and __package__ is None:
             sys.path.insert(0, str(_path))
 
 from env_config import common_parser, get_env_config  # noqa: E402
-from ingestors.attachment_repair import run  # noqa: E402
+from ingestors.attachment_repair import (  # noqa: E402
+    format_progress, run)
+
+# --verbosity at which progress goes to stderr.
+PROGRESS_VERBOSITY = 3
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,9 +64,17 @@ def main(argv: Optional[List[str]] = None, server: Any = None) -> int:
         server.resource.credentials = (config['couchdb_username'],
                                        config['couchdb_password'])
     db = server[config['ingest_db_name']]
+    started = time.monotonic()
+
+    def show(progress: Dict[str, int]) -> None:
+        print(format_progress(progress, time.monotonic() - started),
+              file=sys.stderr, flush=True)
+
     counts = run(db, write=args.write,
                  now=datetime.now(timezone.utc).isoformat(),
-                 doc_ids=config.get('doc_ids'), limit=config.get('limit'))
+                 doc_ids=config.get('doc_ids'), limit=config.get('limit'),
+                 progress=(show if int(config.get('verbosity') or 0)
+                           >= PROGRESS_VERBOSITY else None))
     print(json.dumps({'ingest_db': config['ingest_db_name'], **counts},
                      indent=2))
     return 0
