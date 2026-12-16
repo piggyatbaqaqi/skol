@@ -58,8 +58,6 @@ PENSOFT_FIXTURE = FIXTURES / '54496DA047999E86D24CD1B3B71B163D.xml'
 PENSOFT_NO_PAGES_FIXTURE = FIXTURES / '2757D973FE1557F7B635D27D8BFFAA59.xml'
 KEY_FIXTURE = FIXTURES / '9C19878F706EFFD4FF7617C4FAA4B5A3.xml'
 
-GG2 = pytest.mark.xfail(strict=True, reason='GG-2: reader not yet')
-
 MODS = 'http://www.loc.gov/mods/v3'
 
 # A curated (GoldenGATE Imagine) treatment, modelled on Persoonia 54.07.
@@ -257,7 +255,6 @@ def test_reader_meets_the_interface() -> None:
     assert reader.source_kind is SourceKind.GG_XML
 
 
-@GG2
 def test_provenance(curated: Document) -> None:
     p = curated.provenance
     assert curated.doc_id == 'doc-1'
@@ -268,31 +265,26 @@ def test_provenance(curated: Document) -> None:
     assert p.languages == ('en',)
 
 
-@GG2
 def test_languages_fall_back_to_the_context(tmp_path: Path) -> None:
     doc = _read(tmp_path, PENSOFT_RESOLVED, languages=('de',))
     assert doc.provenance.languages == ('de',)
 
 
-@GG2
 def test_round_trip_survives_json(curated: Document) -> None:
     data = json.loads(json.dumps(curated.to_dict()))
     assert Document.from_dict(data) == curated
 
 
-@GG2
 def test_malformed_xml_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match='well-formed'):
         _read(tmp_path, '<document><treatment>')
 
 
-@GG2
 def test_another_root_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match='GG-XML'):
         _read(tmp_path, '<article><body/></article>')
 
 
-@GG2
 def test_external_entities_are_not_resolved(tmp_path: Path) -> None:
     secret = tmp_path / 'secret.txt'
     secret.write_text('TOP-SECRET', encoding='utf-8')
@@ -308,14 +300,12 @@ def test_external_entities_are_not_resolved(tmp_path: Path) -> None:
     assert all('TOP-SECRET' not in b.text for b in doc.blocks)
 
 
-@GG2
 def test_mods_metadata_is_not_read(curated: Document) -> None:
     assert all('MODS' not in b.text for b in curated.blocks)
 
 
 # --- blocks -----------------------------------------------------------
 
-@GG2
 def test_blocks_in_reading_order(curated: Document) -> None:
     """The paragraph that holds only a heading makes only the heading;
     the paragraph that holds a table makes its own text, then the
@@ -336,18 +326,15 @@ def test_blocks_in_reading_order(curated: Document) -> None:
     ]
 
 
-@GG2
 def test_heading_level_comes_from_the_heading(curated: Document) -> None:
     assert curated.blocks[0].level == 2
 
 
-@GG2
 def test_heading_without_a_level_is_level_one(pensoft: Document) -> None:
     heading = _block(pensoft, 'Etymology.')
     assert (heading.kind, heading.level) == (BlockKind.HEADING, 1)
 
 
-@GG2
 def test_section_paths_follow_the_headings(curated: Document) -> None:
     assert curated.blocks[0].section_path == ()
     for block in curated.blocks[1:]:
@@ -355,7 +342,6 @@ def test_section_paths_follow_the_headings(curated: Document) -> None:
             'Cortinarius subanomalus Xie, sp. nov.',)
 
 
-@GG2
 def test_key_leads_are_key_couplets(tmp_path: Path) -> None:
     doc = _read(tmp_path, KEY)
     assert [(b.kind, b.text) for b in doc.blocks] == [
@@ -364,7 +350,15 @@ def test_key_leads_are_key_couplets(tmp_path: Path) -> None:
     ]
 
 
-@GG2
+def test_key_step_without_a_key_is_a_key(tmp_path: Path) -> None:
+    """Most keySteps in the local cache (2026-12-16) stand in their
+    section with no ``key`` element around them."""
+    bare = KEY.replace('<key id="K0" pageId="34" pageNumber="35">', '')
+    bare = bare.replace('</key>', '')
+    doc = _read(tmp_path, bare)
+    assert [b.kind for b in doc.blocks] == [BlockKind.KEY_COUPLET] * 2
+
+
 def test_table_cells_keep_their_spans(curated: Document) -> None:
     table = curated.blocks[5]
     assert _labelled(table, 'italic') == [
@@ -374,27 +368,23 @@ def test_table_cells_keep_their_spans(curated: Document) -> None:
 
 # --- assertions -------------------------------------------------------
 
-@GG2
 def test_curated_route_is_the_origin(curated: Document) -> None:
     for block in curated.blocks:
         assert block.assertions
         assert {a.origin for a in block.assertions} == {'plazi-curated'}
 
 
-@GG2
 def test_pensoft_route_is_the_origin(pensoft: Document) -> None:
     for block in pensoft.blocks:
         assert {a.origin for a in block.assertions} == {'plazi-pensoft'}
 
 
-@GG2
 def test_treatment_is_the_plazi_treatment_uuid(curated: Document) -> None:
     for block in curated.blocks:
         assert _assertion(block, 'treatment') == Assertion(
             layer='treatment', value='AAAA0000', origin='plazi-curated')
 
 
-@GG2
 def test_block_label_is_the_section_type_verbatim(
         curated: Document, pensoft: Document) -> None:
     """Pensoft's free-text types stay as written; mapping them to the
@@ -409,13 +399,11 @@ def test_block_label_is_the_section_type_verbatim(
         layer='block-label', value='Etymology', origin='plazi-pensoft')
 
 
-@GG2
 def test_treatment_then_block_label(curated: Document) -> None:
     assert [a.layer for a in curated.blocks[1].assertions] == [
         'treatment', 'block-label']
 
 
-@GG2
 def test_block_outside_a_section_has_no_block_label(
         pensoft: Document) -> None:
     caption = _block(pensoft, 'Figure 1. Habit.')
@@ -426,27 +414,23 @@ def test_block_outside_a_section_has_no_block_label(
 
 # --- where each block came from ---------------------------------------
 
-@GG2
 def test_element_is_the_gg_id(curated: Document) -> None:
     assert [b.source.element for b in curated.blocks] == [
         'H1', 'P2', 'C1', 'P5', 'P6', 'TB1', 'P7']
 
 
-@GG2
 def test_element_without_an_id_is_its_path(tmp_path: Path) -> None:
     doc = _read(tmp_path, NO_IDS)
     assert doc.blocks[0].source.element == (
         '/document/treatment[1]/subSubSection[1]/paragraph[1]')
 
 
-@GG2
 def test_pages_are_one_based(curated: Document) -> None:
     """Plazi's ``pageId`` is the 0-based page of the article's PDF."""
     assert curated.blocks[1].source.pages == (29, 30)
     assert curated.blocks[3].source.pages == (30,)
 
 
-@GG2
 def test_boxes_come_from_block_ids(curated: Document) -> None:
     """``blockId`` is ``page.[x0,x1,y0,y1]``; a paragraph that crosses
     a page has a second box in ``lastBlockId``."""
@@ -455,26 +439,22 @@ def test_boxes_come_from_block_ids(curated: Document) -> None:
         Box(30, 100.0, 200.0, 700.0, 400.0))
 
 
-@GG2
 def test_heading_box_comes_from_its_box(curated: Document) -> None:
     assert curated.blocks[0].source.boxes == (
         Box(29, 831.0, 686.0, 1474.0, 742.0),)
 
 
-@GG2
 def test_caption_boxes_come_from_its_paragraphs(curated: Document) -> None:
     assert curated.blocks[2].source.boxes == (
         Box(30, 100.0, 500.0, 700.0, 560.0),
         Box(30, 100.0, 560.0, 700.0, 600.0))
 
 
-@GG2
 def test_printed_pages(curated: Document) -> None:
     assert curated.blocks[1].source.printed_pages == ('253', '254')
     assert curated.blocks[3].source.printed_pages == ('254',)
 
 
-@GG2
 def test_unresolved_pensoft_pages_are_unknown(pensoft: Document) -> None:
     """Every ``pageId`` is 0, and every ``pageNumber`` is the article's
     first page: neither is evidence, so neither is recorded."""
@@ -484,7 +464,6 @@ def test_unresolved_pensoft_pages_are_unknown(pensoft: Document) -> None:
         assert block.source.printed_pages == ()
 
 
-@GG2
 def test_resolved_pensoft_pages_are_kept(tmp_path: Path) -> None:
     doc = _read(tmp_path, PENSOFT_RESOLVED)
     first, second = doc.blocks
@@ -497,7 +476,6 @@ def test_resolved_pensoft_pages_are_kept(tmp_path: Path) -> None:
 
 # --- spans ------------------------------------------------------------
 
-@GG2
 def test_spans_carry_gg_names_and_every_attribute(curated: Document) -> None:
     heading = curated.blocks[0]
     assert _labelled(heading, 'taxonomicName') == [
@@ -512,7 +490,6 @@ def test_spans_carry_gg_names_and_every_attribute(curated: Document) -> None:
           'pageNumber': '253'})]
 
 
-@GG2
 def test_emphasis_becomes_italic_and_bold(curated: Document) -> None:
     heading = curated.blocks[0]
     attributes = {'id': 'E1', 'bold': 'true', 'italics': 'true'}
@@ -522,7 +499,6 @@ def test_emphasis_becomes_italic_and_bold(curated: Document) -> None:
         ('bold', 'Cortinarius subanomalus', 'plazi-curated', attributes)]
 
 
-@GG2
 def test_emphasis_with_neither_stays_emphasis(curated: Document) -> None:
     block = curated.blocks[6]
     assert _labelled(block, 'emphasis') == [
@@ -530,7 +506,6 @@ def test_emphasis_with_neither_stays_emphasis(curated: Document) -> None:
          {'id': 'E5', 'pageId': '29', 'pageNumber': '254'})]
 
 
-@GG2
 def test_plazi_errors_are_kept_as_plazis(curated: Document) -> None:
     """The descriptive word Lamellae, tagged a polychaete genus from
     the Catalogue of Life (Persoonia 54.07), is Plazi's assertion and is
@@ -540,7 +515,6 @@ def test_plazi_errors_are_kept_as_plazis(curated: Document) -> None:
         ('Lamellae', 'Animalia', 'Polychaeta')]
 
 
-@GG2
 def test_span_offsets_survive_collapsed_whitespace(
         curated: Document) -> None:
     block = curated.blocks[1]
@@ -548,7 +522,6 @@ def test_span_offsets_survive_collapsed_whitespace(
     assert _labelled(block, 'quantity')[0][1] == '7 mm'
 
 
-@GG2
 def test_page_break_token_is_a_span(curated: Document) -> None:
     assert _labelled(curated.blocks[1], 'pageBreakToken') == [
         ('pageBreakToken', 'long', 'plazi-curated',
@@ -556,7 +529,6 @@ def test_page_break_token_is_a_span(curated: Document) -> None:
           'start': 'start'})]
 
 
-@GG2
 def test_materials_citation_and_its_parts(curated: Document) -> None:
     block = curated.blocks[3]
     assert [(s[0], s[1]) for s in _spans(block)
@@ -572,7 +544,6 @@ def test_materials_citation_and_its_parts(curated: Document) -> None:
     assert citation['specimenCode'] == 'HMAS 123'
 
 
-@GG2
 def test_citations(curated: Document) -> None:
     block = curated.blocks[6]
     assert [(s[0], s[1]) for s in _spans(block)] == [
@@ -586,7 +557,6 @@ def test_citations(curated: Document) -> None:
         'https://example.org/fig3')
 
 
-@GG2
 def test_normalized_token_keeps_the_printed_character(
         pensoft: Document) -> None:
     block = _starting(pensoft, 'Spores')
@@ -601,7 +571,6 @@ def test_normalized_token_keeps_the_printed_character(
 
 # --- real Plazi treatments (tests/fixtures/plazi) ---------------------
 
-@GG2
 def test_curated_fixture() -> None:
     doc = _read_path(CURATED_FIXTURE)
     assert {a.origin for b in doc.blocks for a in b.assertions} == {
@@ -626,7 +595,6 @@ def test_curated_fixture() -> None:
     assert dict(lamellae[0].metadata)['kingdom'] == 'Animalia'
 
 
-@GG2
 def test_pensoft_fixture_with_unresolved_pages() -> None:
     doc = _read_path(PENSOFT_FIXTURE)
     assert {a.origin for b in doc.blocks for a in b.assertions} == {
@@ -640,7 +608,6 @@ def test_pensoft_fixture_with_unresolved_pages() -> None:
     assert len(doc.spans_for('normalizedToken')) == 10
 
 
-@GG2
 def test_pensoft_fixture_with_no_page_ids() -> None:
     doc = _read_path(PENSOFT_NO_PAGES_FIXTURE)
     headings = [b for b in doc.blocks if b.kind is BlockKind.HEADING]
@@ -649,7 +616,6 @@ def test_pensoft_fixture_with_no_page_ids() -> None:
     assert all(b.source.pages == () for b in doc.blocks)
 
 
-@GG2
 def test_key_fixture() -> None:
     doc = _read_path(KEY_FIXTURE)
     couplets = [b for b in doc.blocks if b.kind is BlockKind.KEY_COUPLET]

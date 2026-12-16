@@ -539,18 +539,15 @@ def test_gg_xml_is_a_source_kind() -> None:
     assert SourceKind('gg_xml') is SourceKind.GG_XML
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 def test_source_span_keeps_printed_pages() -> None:
     span = SourceSpan(element='P1', printed_pages=('253', '254'))
     assert span.printed_pages == ('253', '254')
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 def test_printed_pages_default_to_none_known() -> None:
     assert SourceSpan(element='P1').printed_pages == ()
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 def test_printed_pages_alone_do_not_locate_a_block() -> None:
     """A printed page number names a page in the journal, not a place in
     the source, so it cannot stand in for boxes, lines, an element or
@@ -559,7 +556,6 @@ def test_printed_pages_alone_do_not_locate_a_block() -> None:
         SourceSpan(printed_pages=('253',))
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 @pytest.mark.parametrize('printed', [('',), (' ',), (253,)])
 def test_printed_pages_are_non_empty_strings(printed: Any) -> None:
     """Strings, because printed pages are not always numbers (xii,
@@ -568,13 +564,11 @@ def test_printed_pages_are_non_empty_strings(printed: Any) -> None:
         SourceSpan(element='P1', printed_pages=printed)
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 def test_printed_pages_keep_roman_numerals() -> None:
     span = SourceSpan(element='P1', printed_pages=('xii', 'xiii'))
     assert span.printed_pages == ('xii', 'xiii')
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 def test_round_trip_keeps_printed_pages() -> None:
     span = SourceSpan(element='P1', pages=(29, 30),
                       printed_pages=('253', '254'))
@@ -585,7 +579,6 @@ def test_round_trip_keeps_printed_pages() -> None:
     assert Document.from_dict(json.loads(json.dumps(data))) == doc
 
 
-@pytest.mark.xfail(strict=True, reason='GG-2: printed_pages not yet')
 def test_stored_span_without_printed_pages_still_loads() -> None:
     data = _document().to_dict()
     for block in data['blocks']:

@@ -84,12 +84,18 @@ class SourceSpan:
     """Where a block came from.  At least one of: page boxes (OCR; a
     block may cross a page), a 1-based inclusive line range (plain
     text), an element id or path (JATS), or 1-based pages alone, in
-    ascending order (OCR that gives no boxes, such as olmOCR)."""
+    ascending order (OCR that gives no boxes, such as olmOCR).
+
+    ``printed_pages`` are the page numbers printed in the journal, as
+    strings (``xii``, ``S12``), when the source states them (GG-2).
+    They name pages, not a place in the source, so they never locate a
+    block alone."""
 
     boxes: Tuple[Box, ...] = ()
     lines: Optional[Tuple[int, int]] = None
     element: Optional[str] = None
     pages: Tuple[int, ...] = ()
+    printed_pages: Tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if (not self.boxes and self.lines is None and not self.element
@@ -102,6 +108,11 @@ class SourceSpan:
             raise ValueError(
                 f'pages must be 1-based, ascending and distinct, '
                 f'got {self.pages!r}')
+        for printed in self.printed_pages:
+            if not isinstance(printed, str) or not printed.strip():
+                raise ValueError(
+                    f'a printed page must be a non-empty string, '
+                    f'got {printed!r}')
         if self.lines is not None:
             first, last = self.lines
             if first < 1 or first > last:
@@ -318,6 +329,7 @@ def _block_to_dict(block: Block) -> Dict[str, Any]:
             'lines': list(src.lines) if src.lines is not None else None,
             'element': src.element,
             'pages': list(src.pages),
+            'printed_pages': list(src.printed_pages),
         },
         'section_path': list(block.section_path),
         'level': block.level,
@@ -342,6 +354,7 @@ def _block_from_dict(data: Mapping[str, Any]) -> Block:
             else None,
             element=src.get('element'),
             pages=tuple(int(p) for p in src.get('pages', ())),
+            printed_pages=tuple(str(p) for p in src.get('printed_pages', ())),
         ),
         section_path=tuple(data.get('section_path', ())),
         level=data.get('level'),
