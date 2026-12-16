@@ -9,6 +9,7 @@ leaves the text and becomes spans (docs/plans/jats-reader.md §3).
 """
 from __future__ import annotations
 
+import functools
 import html
 import re
 import sys
@@ -29,6 +30,16 @@ from ingestors.document_model import (  # noqa: E402
 )
 from ingestors.document_reader import ReadContext  # noqa: E402
 from ingestors.jats_reader import JatsReader  # noqa: E402
+from skol_classifier.span_label_set import (  # noqa: E402
+    SpanLabelSet,
+    load_span_label_set,
+)
+
+# E6-1b-3: the reader stores TaxPub's and JATS's own span labels, and
+# span label set v6 gives SKOL's.  Strict, so each mark comes off
+# when the implementation lands.
+E6_1B_3 = pytest.mark.xfail(
+    strict=True, reason='E6-1b-3: source labels and span label set v6')
 
 
 TP_NS = 'http://www.plazi.org/taxpub'
@@ -229,12 +240,13 @@ def _assertion(block: Block, layer: str) -> Optional[Assertion]:
 
 # --- the document as a whole ------------------------------------------
 
+@E6_1B_3
 def test_provenance_of_taxpub(taxpub: Document) -> None:
     p = taxpub.provenance
     assert taxpub.doc_id == 'doc-1'
     assert p.source_kind is SourceKind.JATS
     assert (p.engine, p.engine_version) == ('taxpub', '3.0')
-    assert (p.reader, p.reader_version) == ('jats', '2')
+    assert (p.reader, p.reader_version) == ('jats', '3')
     assert p.recorded_at == '2026-12-12T00:00:00Z'
     assert p.languages == ('en',)
 
@@ -634,11 +646,23 @@ def spans(tmp_path: Path) -> Document:
     return _read(tmp_path, SPANS)
 
 
+@functools.lru_cache(maxsize=None)
+def _v6() -> SpanLabelSet:
+    return load_span_label_set('v6')
+
+
 def _spans(block: Block) -> List[_Span]:
-    """(label, the text it covers, origin, metadata), in the block's
-    order: by start, then longer first, then document order."""
-    return [(s.label, block.text[s.start:s.end], s.origin, dict(s.metadata))
+    """(SKOL label under span label set v6, the text it covers, origin,
+    metadata), in the block's order: by start, then longer first, then
+    document order."""
+    return [(str(s.label_in(_v6())), block.text[s.start:s.end], s.origin,
+             dict(s.metadata))
             for s in block.spans]
+
+
+def _stored(block: Block) -> List[Tuple[str, str]]:
+    """(the label the reader stored, the text it covers)."""
+    return [(s.label, block.text[s.start:s.end]) for s in block.spans]
 
 
 def _starting(doc: Document, prefix: str) -> Block:
@@ -650,6 +674,7 @@ def _starting(doc: Document, prefix: str) -> Block:
 GRBIO = 'http://grbio.org/institution/'
 
 
+@E6_1B_3
 def test_institution_codes_keep_the_publishers_statement(
         spans: Document) -> None:
     """The label follows the Darwin Core term; the content-type, link
@@ -682,6 +707,7 @@ def test_institution_codes_keep_the_publishers_statement(
     ]
 
 
+@E6_1B_3
 def test_links_references_abbreviations_and_scripts(
         spans: Document) -> None:
     """ext-link by type (GenBank, DOI, otherwise link), xref with its
@@ -712,6 +738,7 @@ def test_links_references_abbreviations_and_scripts(
     ]
 
 
+@E6_1B_3
 def test_taxon_names_nest_and_keep_their_ids(spans: Document) -> None:
     """A name inside italics, and its parts inside the name, are
     separate spans; exact ties keep document order.  A part keeps its
@@ -734,6 +761,7 @@ def test_taxon_names_nest_and_keep_their_ids(spans: Document) -> None:
     ]
 
 
+@E6_1B_3
 def test_table_spans_index_the_html(spans: Document) -> None:
     """A table's text is HTML, so its spans cover the escaped cell
     text: never a tag, and unescaped it is the element's text."""
@@ -751,6 +779,7 @@ def test_table_spans_index_the_html(spans: Document) -> None:
         'S. lunata', 'CBS', '<5 µm']
 
 
+@E6_1B_3
 def test_citation_parts(spans: Document) -> None:
     """Every part of a reference is a span labelled with its element
     name, the space read between glued fields outside both.  A DOI
@@ -779,6 +808,7 @@ def test_citation_parts(spans: Document) -> None:
     ]
 
 
+@E6_1B_3
 def test_nomenclature_heading_spans(taxpub: Document) -> None:
     """The heading's name, authority, status and figure reference; a
     name with no ``reg`` keeps only its rank."""
@@ -794,6 +824,7 @@ def test_nomenclature_heading_spans(taxpub: Document) -> None:
     ]
 
 
+@E6_1B_3
 def test_taxpub_spans_by_block(taxpub: Document) -> None:
     """Spans land in the block that holds the element, at its offset
     in that block's text (a caption's label and caption together; a
@@ -831,6 +862,7 @@ def test_taxpub_spans_by_block(taxpub: Document) -> None:
                if b.text not in unmarked)
 
 
+@E6_1B_3
 def test_plain_jats_spans(plain: Document) -> None:
     """A default namespace changes nothing."""
     assert _spans(_block(plain, 'Pileus white.')) == [
@@ -839,22 +871,69 @@ def test_plain_jats_spans(plain: Document) -> None:
         ('year', '2001', 'jats', {})]
 
 
-TAXPUB_LABELS = {'TaxonName', 'TaxonName-part', 'TaxonAuthority',
-                 'TaxonStatus'}
-
-
+@E6_1B_3
 @pytest.mark.parametrize('xml', [TAXPUB, PLAIN, SPANS],
                          ids=['taxpub', 'plain', 'spans'])
 def test_every_span_is_trimmed_text(tmp_path: Path, xml: str) -> None:
-    """No span is empty or starts or ends with whitespace, and the
-    origin is ``taxpub`` exactly for TaxPub's own elements."""
+    """No span is empty or starts or ends with whitespace, the origin
+    is ``taxpub`` exactly for TaxPub's own elements, which keep their
+    ``tp:`` prefix, and v6 maps every span the reader makes."""
     doc = _read(tmp_path, xml)
     for block in doc.blocks:
         for span in block.spans:
             covered = block.text[span.start:span.end]
             assert covered and covered == covered.strip(), (block, span)
             assert (span.origin == 'taxpub') == (
-                span.label in TAXPUB_LABELS), span
+                span.label.startswith('tp:')), span
+            assert span.label_in(_v6()) is not None, span
+
+
+# --- the labels the reader stores (E6-1b-3) -------------------------
+
+@E6_1B_3
+def test_stored_labels_are_the_publishers_elements(spans: Document) -> None:
+    """Each span is stored under its element's own name, TaxPub's with
+    the ``tp:`` prefix; the distinctions SKOL's labels draw (GenBank or
+    DOI, institution or collection) stay in the metadata."""
+    assert _stored(_starting(spans, 'Holotype')) == [
+        ('named-content', 'MFLUCC'),
+        ('named-content', "23°48'N, 97°38'E"),
+        ('named-content', "23°48'N, 97°38'E"),
+        ('named-content', 'NY'),
+        ('named-content', 'BPI'),
+        ('named-content', 'American Type Culture Collection'),
+    ]
+    assert _stored(_starting(spans, 'ITS')) == [
+        ('ext-link', 'MK000001'),
+        ('ext-link', '10.3897/mycokeys.1.1'),
+        ('ext-link', 'MycoBank'),
+        ('abbrev', 'ML'),
+        ('sup', '5'),
+        ('sub', '2'),
+        ('abbrev', 'BJTC'),
+        ('xref', 'Dai 2010'),
+    ]
+    assert _stored(_starting(spans, 'Compare')) == [
+        ('italic', 'L. calceolatum'),
+        ('tp:taxon-name', 'L. calceolatum'),
+        ('tp:taxon-name-part', 'L.'),
+        ('tp:taxon-name-part', 'calceolatum'),
+        ('italic', 'spaced'),
+    ]
+    assert _stored(_starting(spans, 'Dai YC'))[-1] == ('pub-id', '10.1/x')
+
+
+@E6_1B_3
+def test_stored_labels_of_a_nomenclature_heading(taxpub: Document) -> None:
+    block = _block(taxpub, 'Sidera lunata Y.C. Dai, sp. nov. Fig. 1')
+    assert _stored(block) == [
+        ('tp:taxon-name', 'Sidera lunata'),
+        ('tp:taxon-name-part', 'Sidera'),
+        ('tp:taxon-name-part', 'lunata'),
+        ('tp:taxon-authority', 'Y.C. Dai'),
+        ('tp:taxon-status', 'sp. nov.'),
+        ('xref', 'Fig. 1'),
+    ]
 
 
 def test_spans_round_trip(spans: Document) -> None:

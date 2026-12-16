@@ -21,7 +21,8 @@ from __future__ import annotations
 import dataclasses
 import enum
 import re
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    Any, Dict, List, Mapping, Optional, Protocol, Sequence, Tuple)
 
 SCHEMA = 'document-model/2'
 """Tag written by :meth:`Document.to_dict`.  :meth:`Document.from_dict`
@@ -161,6 +162,12 @@ class InlineSpan:
     origin: str
     metadata: Tuple[Tuple[str, str], ...] = ()
 
+    def label_in(self, span_label_set: 'SpanLabeller') -> Optional[str]:
+        """This span's label in ``span_label_set``'s vocabulary, or
+        None when the set doesn't map it.  ``label`` stays the source's
+        own (E6-1b-3)."""
+        raise NotImplementedError('E6-1b-3')
+
     def __post_init__(self) -> None:
         if self.start < 0 or self.end <= self.start:
             raise ValueError(
@@ -175,6 +182,14 @@ class InlineSpan:
         if len(set(keys)) != len(keys):
             raise ValueError(f'duplicate span metadata key in {pairs!r}')
         object.__setattr__(self, 'metadata', tuple(sorted(pairs)))
+
+
+class SpanLabeller(Protocol):
+    """What :meth:`InlineSpan.label_in` needs of a span label set
+    (``skol_classifier.span_label_set.SpanLabelSet``)."""
+
+    def label_for(self, span: 'InlineSpan') -> Optional[str]:
+        ...
 
 
 @dataclasses.dataclass(frozen=True)

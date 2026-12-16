@@ -594,3 +594,36 @@ def test_round_trip_keeps_the_gg_xml_source_kind() -> None:
     data = json.loads(json.dumps(doc.to_dict()))
     assert data['provenance']['source_kind'] == 'gg_xml'
     assert Document.from_dict(data) == doc
+
+
+# ---------------------------------------------------------------------
+# A span's SKOL label (E6-1b-3): ``label`` is the source's own; a span
+# label set gives SKOL's (operator, 2026-12-16).
+# ---------------------------------------------------------------------
+
+
+class _Labeller:
+    """Stands in for a span label set: maps by the stored label."""
+
+    def __init__(self, labels: Dict[str, str]) -> None:
+        self.labels = labels
+        self.asked: list = []
+
+    def label_for(self, span: InlineSpan) -> Optional[str]:
+        self.asked.append(span)
+        return self.labels.get(span.label)
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1b-3: label_in not yet')
+def test_label_in_asks_the_span_label_set() -> None:
+    span = InlineSpan(start=0, end=7, label='tp:taxon-name', origin='taxpub')
+    labeller = _Labeller({'tp:taxon-name': 'TaxonName'})
+    assert span.label_in(labeller) == 'TaxonName'
+    assert labeller.asked == [span]
+    assert span.label == 'tp:taxon-name'
+
+
+@pytest.mark.xfail(strict=True, reason='E6-1b-3: label_in not yet')
+def test_label_in_gives_none_for_an_unmapped_label() -> None:
+    span = InlineSpan(start=0, end=4, label='xref', origin='jats')
+    assert span.label_in(_Labeller({})) is None
