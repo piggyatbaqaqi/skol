@@ -53,6 +53,32 @@ decides records it (`license_assertion`).  Current assertions:
 |---|---|---|
 | `phaeocollybia-norvell-bhl` | public-domain | US government work (BLM Salem District, 17 U.S.C. 105) |
 
+## Rightsholder permissions
+
+A rightsholder may grant SKOL permission beyond its published
+licence.  Each grant is recorded here, with the evidence filed under
+`docs/permissions/`.
+
+| Publisher | Published licence | Permission | Granted by | Date |
+|---|---|---|---|---|
+| Ascomycete.org (https://ascomycete.org) | CC BY-NC-ND 3.0 FR | Use of its published articles, given in reply to SKOL's request to extract taxonomic treatments for synoptickeyof.life: "I have no objection for using our published articles." | Nicolas Van Vooren, technical director | 2026-12-15 |
+
+What the Ascomycete.org grant covers:
+
+- **The request named:** extracting treatments from ascomycete.org
+  articles and indexing them with the rest of the literature, for a
+  non-commercial, open-access site that shows treatments locally and
+  links back to the publisher.  The reply grants the use of the
+  articles without narrowing that, so extraction (the derivative the
+  No Derivatives term would otherwise forbid) is permitted.
+- **The rest of the licence still binds:** non-commercial use and
+  attribution, as for any CC BY-NC article.
+- **No ingestor exists yet.**  Neither `license_assertion` nor
+  `LicensePolicy` can apply this grant: an assertion never overrides a
+  positive licence such as CC BY-NC-ND.  An Ascomycete.org ingestor
+  needs a per-source permission that approves CC BY-NC-ND for that
+  source only, and records the grant on each document.
+
 ## Takedown (operator, 2026-12-12)
 
 SKOL is scientific and non-profit.  Approving "No known copyright
