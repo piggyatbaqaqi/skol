@@ -614,7 +614,6 @@ class _Labeller:
         return self.labels.get(span.label)
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1b-3: label_in not yet')
 def test_label_in_asks_the_span_label_set() -> None:
     span = InlineSpan(start=0, end=7, label='tp:taxon-name', origin='taxpub')
     labeller = _Labeller({'tp:taxon-name': 'TaxonName'})
@@ -623,7 +622,6 @@ def test_label_in_asks_the_span_label_set() -> None:
     assert span.label == 'tp:taxon-name'
 
 
-@pytest.mark.xfail(strict=True, reason='E6-1b-3: label_in not yet')
 def test_label_in_gives_none_for_an_unmapped_label() -> None:
     span = InlineSpan(start=0, end=4, label='xref', origin='jats')
     assert span.label_in(_Labeller({})) is None

@@ -1,0 +1,249 @@
+{
+  "version": "v6",
+  "date": "2026-12-16",
+  "description": "Span label set v6 (E6-1b-3): maps each reader's stored span labels (the source's own element names) to SKOL's span vocabulary. The JATS vocabulary reproduces every label JATS reader version 2 gave; the GG vocabulary maps only the obvious names until GG-3a. Rules are tried in order; the first match wins; an unmapped label has no SKOL label.",
+  "origins": {
+    "taxpub": "jats",
+    "jats": "jats",
+    "plazi-curated": "gg",
+    "plazi-pensoft": "gg"
+  },
+  "vocabularies": {
+    "jats": [
+      {
+        "source": "tp:taxon-name",
+        "label": "TaxonName"
+      },
+      {
+        "source": "tp:taxon-name-part",
+        "label": "TaxonName-part"
+      },
+      {
+        "source": "tp:taxon-authority",
+        "label": "TaxonAuthority"
+      },
+      {
+        "source": "tp:taxon-status",
+        "label": "TaxonStatus"
+      },
+      {
+        "source": "italic",
+        "label": "italic"
+      },
+      {
+        "source": "bold",
+        "label": "bold"
+      },
+      {
+        "source": "sup",
+        "label": "superscript"
+      },
+      {
+        "source": "sub",
+        "label": "subscript"
+      },
+      {
+        "source": "ext-link",
+        "label": "GenBank",
+        "when": {
+          "ext-link-type": "gen"
+        }
+      },
+      {
+        "source": "ext-link",
+        "label": "DOI",
+        "when": {
+          "ext-link-type": "doi"
+        }
+      },
+      {
+        "source": "ext-link",
+        "label": "link"
+      },
+      {
+        "source": "xref",
+        "label": "xref"
+      },
+      {
+        "source": "named-content",
+        "label": "Institution-code",
+        "when": {
+          "content-type": "dwc:institutional_code"
+        }
+      },
+      {
+        "source": "named-content",
+        "label": "Institution-code",
+        "when": {
+          "content-type": "dwc:institutionCode"
+        }
+      },
+      {
+        "source": "named-content",
+        "label": "Collection-code",
+        "when": {
+          "content-type": "dwc:collectionCode"
+        }
+      },
+      {
+        "source": "named-content",
+        "label": "Institution",
+        "when": {
+          "content-type": "institution"
+        }
+      },
+      {
+        "source": "named-content",
+        "label": "named-content"
+      },
+      {
+        "source": "abbrev",
+        "label": "Institution-code",
+        "when": {
+          "content-type": "institution"
+        }
+      },
+      {
+        "source": "abbrev",
+        "label": "abbrev"
+      },
+      {
+        "source": "pub-id",
+        "label": "DOI",
+        "when": {
+          "pub-id-type": "doi"
+        }
+      },
+      {
+        "source": "article-title",
+        "label": "article-title"
+      },
+      {
+        "source": "chapter-title",
+        "label": "chapter-title"
+      },
+      {
+        "source": "collab",
+        "label": "collab"
+      },
+      {
+        "source": "comment",
+        "label": "comment"
+      },
+      {
+        "source": "conf-name",
+        "label": "conf-name"
+      },
+      {
+        "source": "date-in-citation",
+        "label": "date-in-citation"
+      },
+      {
+        "source": "edition",
+        "label": "edition"
+      },
+      {
+        "source": "elocation-id",
+        "label": "elocation-id"
+      },
+      {
+        "source": "etal",
+        "label": "etal"
+      },
+      {
+        "source": "fpage",
+        "label": "fpage"
+      },
+      {
+        "source": "given-names",
+        "label": "given-names"
+      },
+      {
+        "source": "issue",
+        "label": "issue"
+      },
+      {
+        "source": "issue-title",
+        "label": "issue-title"
+      },
+      {
+        "source": "lpage",
+        "label": "lpage"
+      },
+      {
+        "source": "name",
+        "label": "name"
+      },
+      {
+        "source": "page-range",
+        "label": "page-range"
+      },
+      {
+        "source": "person-group",
+        "label": "person-group"
+      },
+      {
+        "source": "prefix",
+        "label": "prefix"
+      },
+      {
+        "source": "pub-id",
+        "label": "pub-id"
+      },
+      {
+        "source": "publisher-loc",
+        "label": "publisher-loc"
+      },
+      {
+        "source": "publisher-name",
+        "label": "publisher-name"
+      },
+      {
+        "source": "role",
+        "label": "role"
+      },
+      {
+        "source": "size",
+        "label": "size"
+      },
+      {
+        "source": "source",
+        "label": "source"
+      },
+      {
+        "source": "string-name",
+        "label": "string-name"
+      },
+      {
+        "source": "suffix",
+        "label": "suffix"
+      },
+      {
+        "source": "surname",
+        "label": "surname"
+      },
+      {
+        "source": "volume",
+        "label": "volume"
+      },
+      {
+        "source": "year",
+        "label": "year"
+      }
+    ],
+    "gg": [
+      {
+        "source": "taxonomicName",
+        "label": "TaxonName"
+      },
+      {
+        "source": "italic",
+        "label": "italic"
+      },
+      {
+        "source": "bold",
+        "label": "bold"
+      }
+    ]
+  }
+}

@@ -140,6 +140,10 @@ split, so the label set changes once.  The mapping in both directions
 lives in the versioned label set (a `gg` section, as v4 has a `jats`
 section), not in the reader: readers keep the source's own label, and
 a label-set lookup gives the SKOL label (operator, 2026-12-16).
+Inline spans have their own versioned file, span label set v6
+(`skol_classifier/span_label_sets/v6.json`, E6-1b-3), read through
+`InlineSpan.label_in`; it maps `taxonomicName`, `italic` and `bold`
+so far, and GG-3a adds the rest.
 
 ### 2.4 Coverage
 
@@ -442,9 +446,10 @@ widget and the React panels on 2026-12-14.
 
 ## 8. Effect on work in flight
 
-- **E6-1b JATS reader:** no change.  Its labels (`TaxonName`,
-  `Institution-code` and so on) map to GG names in the writer's
-  table:
+- **E6-1b JATS reader:** since E6-1b-3 (reader version 3) it stores
+  TaxPub's and JATS's own element names; its SKOL labels
+  (`TaxonName`, `Institution-code` and so on) come through span
+  label set v6 and map to GG names in the writer's table:
   - `TaxonName` → `taxonomicName`;
   - `Institution-code` and `Collection-code` → `collectionCode`.
     GG-XML does not separate the two; Darwin Core does.  We keep the

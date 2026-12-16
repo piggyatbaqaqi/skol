@@ -46,7 +46,7 @@ from ingestors.document_model import (
 from ingestors.document_reader import ReadContext
 
 READER_NAME = 'jats'
-READER_VERSION = '2'
+READER_VERSION = '3'
 
 TP_NS = 'http://www.plazi.org/taxpub'
 XML_LANG = '{http://www.w3.org/XML/1998/namespace}lang'
@@ -112,19 +112,13 @@ def _collapse(text: str) -> str:
     return ' '.join(text.split())
 
 
-TYPOGRAPHY: Dict[str, str] = {
-    'italic': 'italic', 'bold': 'bold', 'sup': 'superscript',
-    'sub': 'subscript'}
-# Darwin Core content types of institution and collection codes.
-CODES: Dict[str, str] = {
-    'dwc:institutional_code': 'Institution-code',
-    'dwc:institutionCode': 'Institution-code',
-    'dwc:collectionCode': 'Collection-code',
-    'institution': 'Institution',
-}
-TAXPUB_SPANS: Dict[str, str] = {
-    'taxon-name': 'TaxonName', 'taxon-name-part': 'TaxonName-part',
-    'taxon-authority': 'TaxonAuthority', 'taxon-status': 'TaxonStatus'}
+# Spans are stored under the source's own element names (TaxPub's with
+# the ``tp:`` prefix); span label set v6
+# (skol_classifier/span_label_sets/v6.json) maps them to SKOL's labels
+# (E6-1b-3).
+TYPOGRAPHY: FrozenSet[str] = frozenset({'italic', 'bold', 'sup', 'sub'})
+TAXPUB_SPANS: FrozenSet[str] = frozenset({
+    'taxon-name', 'taxon-name-part', 'taxon-authority', 'taxon-status'})
 # Elements holding a citation, and the parts that are spans inside one.
 CITATIONS: FrozenSet[str] = frozenset({
     'mixed-citation', 'element-citation', 'nlm-citation',
@@ -172,24 +166,11 @@ def _span_kind(element: etree._Element,
     """The label and origin of the span the element makes, if any."""
     local = _local(element)
     if _is_tp(element):
-        label = TAXPUB_SPANS.get(local)
-        return (label, 'taxpub') if label else None
-    if local in TYPOGRAPHY:
-        return TYPOGRAPHY[local], 'jats'
-    if local == 'ext-link':
-        kind = element.get('ext-link-type')
-        return {'gen': 'GenBank', 'doi': 'DOI'}.get(kind or '', 'link'), 'jats'
-    if local == 'xref':
-        return 'xref', 'jats'
-    if local == 'named-content':
-        return CODES.get(element.get('content-type') or '',
-                         'named-content'), 'jats'
-    if local == 'abbrev':
-        institution = element.get('content-type') == 'institution'
-        return ('Institution-code' if institution else 'abbrev'), 'jats'
+        return ('tp:' + local, 'taxpub') if local in TAXPUB_SPANS else None
+    if local in TYPOGRAPHY or local in (
+            'ext-link', 'xref', 'named-content', 'abbrev'):
+        return local, 'jats'
     if in_citation and local in CITATION_PARTS:
-        if local == 'pub-id' and element.get('pub-id-type') == 'doi':
-            return 'DOI', 'jats'
         return local, 'jats'
     return None
 

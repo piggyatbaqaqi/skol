@@ -31,8 +31,6 @@ from skol_classifier.span_label_set import (  # noqa: E402
     load_span_label_set,
 )
 
-XFAIL = pytest.mark.xfail(strict=True, reason='E6-1b-3: not yet')
-
 
 def _span(label: str, origin: str,
           metadata: Optional[Dict[str, str]] = None) -> InlineSpan:
@@ -61,14 +59,12 @@ SMALL: Dict[str, Any] = {
 
 # --- the rules --------------------------------------------------------
 
-@XFAIL
 def test_a_rule_matches_its_source_label() -> None:
     rule = SpanRule(source='tp:taxon-name', label='TaxonName')
     assert rule.matches('tp:taxon-name', {})
     assert not rule.matches('taxonomicName', {})
 
 
-@XFAIL
 def test_a_rule_with_conditions_needs_every_one() -> None:
     rule = SpanRule(source='named-content', label='Institution-code',
                     when=(('content-type', 'dwc:institutionCode'),))
@@ -81,7 +77,6 @@ def test_a_rule_with_conditions_needs_every_one() -> None:
 
 # --- a set built from its data ----------------------------------------
 
-@XFAIL
 def test_label_for_uses_the_origins_vocabulary() -> None:
     labels = SpanLabelSet.from_dict(SMALL)
     assert labels.label_for(_span('tp:taxon-name', 'taxpub')) == 'TaxonName'
@@ -92,7 +87,6 @@ def test_label_for_uses_the_origins_vocabulary() -> None:
     assert labels.label_for(_span('taxonomicName', 'jats')) is None
 
 
-@XFAIL
 def test_the_first_matching_rule_wins() -> None:
     labels = SpanLabelSet.from_dict(SMALL)
     assert labels.label_for(_span(
@@ -101,7 +95,6 @@ def test_the_first_matching_rule_wins() -> None:
         'ext-link', 'jats', {'ext-link-type': 'uri'})) == 'link'
 
 
-@XFAIL
 def test_unmapped_labels_and_unknown_origins_give_none() -> None:
     """None means "no SKOL label" (operator, 2026-12-16), so a consumer
     can tell a mapping from a pass-through."""
@@ -110,7 +103,6 @@ def test_unmapped_labels_and_unknown_origins_give_none() -> None:
     assert labels.label_for(_span('tp:taxon-name', 'ocr-layout')) is None
 
 
-@XFAIL
 def test_the_digest_covers_the_whole_file() -> None:
     canonical = json.dumps(SMALL, sort_keys=True, separators=(',', ':'),
                            ensure_ascii=False)
@@ -122,7 +114,6 @@ def test_the_digest_covers_the_whole_file() -> None:
     assert SpanLabelSet.from_dict(changed).digest != expected
 
 
-@XFAIL
 def test_an_origin_must_name_a_vocabulary() -> None:
     bad = json.loads(json.dumps(SMALL))
     bad['origins']['ocr-layout'] = 'ocr'
@@ -130,7 +121,6 @@ def test_an_origin_must_name_a_vocabulary() -> None:
         SpanLabelSet.from_dict(bad)
 
 
-@XFAIL
 def test_a_rule_needs_a_source_and_a_label() -> None:
     bad = json.loads(json.dumps(SMALL))
     bad['vocabularies']['gg'].append({'source': 'quantity'})
@@ -140,13 +130,11 @@ def test_a_rule_needs_a_source_and_a_label() -> None:
 
 # --- the shipped files ------------------------------------------------
 
-@XFAIL
 def test_v6_is_shipped() -> None:
     assert 'v6' in available_span_label_sets()
     assert (SPAN_LABEL_SET_DIR / 'v6.json').is_file()
 
 
-@XFAIL
 def test_loading_names_the_version() -> None:
     v6 = load_span_label_set('v6')
     assert v6.version == 'v6'
@@ -154,13 +142,11 @@ def test_loading_names_the_version() -> None:
     assert v6.digest == SpanLabelSet.from_dict(raw).digest
 
 
-@XFAIL
 def test_an_unknown_version_names_those_available() -> None:
     with pytest.raises(KeyError, match='v6'):
         load_span_label_set('v99')
 
 
-@XFAIL
 def test_v6_vocabularies_by_origin() -> None:
     v6 = load_span_label_set('v6')
     assert dict(v6.origins) == {
@@ -201,7 +187,6 @@ JATS_V2 = [
 ] + [(part, {}, part) for part in sorted(CITATION_PARTS - {'pub-id'})]
 
 
-@XFAIL
 @pytest.mark.parametrize('origin', ['jats', 'taxpub'])
 @pytest.mark.parametrize('source,metadata,expected', JATS_V2,
                          ids=[f'{s}-{e}' for s, _m, e in JATS_V2])
@@ -212,7 +197,6 @@ def test_v6_reproduces_jats_reader_version_2(
     assert v6.label_for(_span(source, origin, metadata)) == expected
 
 
-@XFAIL
 @pytest.mark.parametrize('origin', ['plazi-curated', 'plazi-pensoft'])
 @pytest.mark.parametrize('source,expected', [
     ('taxonomicName', 'TaxonName'),

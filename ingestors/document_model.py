@@ -166,7 +166,7 @@ class InlineSpan:
         """This span's label in ``span_label_set``'s vocabulary, or
         None when the set doesn't map it.  ``label`` stays the source's
         own (E6-1b-3)."""
-        raise NotImplementedError('E6-1b-3')
+        return span_label_set.label_for(self)
 
     def __post_init__(self) -> None:
         if self.start < 0 or self.end <= self.start:

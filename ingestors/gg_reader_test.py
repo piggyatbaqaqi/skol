@@ -499,8 +499,6 @@ def test_emphasis_becomes_italic_and_bold(curated: Document) -> None:
         ('bold', 'Cortinarius subanomalus', 'plazi-curated', attributes)]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='E6-1b-3: source labels and span label set v6')
 def test_span_label_set_v6_gives_skol_labels(curated: Document) -> None:
     """GG's names stay on the span; span label set v6 maps them to
     SKOL's, as it does TaxPub's."""

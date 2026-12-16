@@ -121,7 +121,7 @@ class InlineSpan:
 
     start: int
     end: int
-    label: str          # 'TaxonName', 'italic', 'GenBank', 'xref', …
+    label: str          # the source's own: 'tp:taxon-name', 'italic', …
     origin: str         # 'taxpub', 'jats', later 'pdf-font', …
     metadata: Mapping[str, str] = ...   # e.g. {'rank': 'genus'}
 
@@ -217,6 +217,15 @@ Block.spans: Tuple[InlineSpan, ...] = ()
   A span never covers surrounding whitespace, and an element with no
   text makes none.  Exact ties keep document order (outer first).
   Reader version 2.
+* **Source labels (E6-1b-3, 2026-12-16; reader version 3).**  The
+  reader now stores each span under its element's own name, TaxPub's
+  with the `tp:` prefix (`tp:taxon-name`, `named-content`, `ext-link`,
+  `sup`, `pub-id`, …).  The SKOL labels above are what
+  `InlineSpan.label_in(span_label_set)` gives through span label set
+  v6 (`skol_classifier/span_label_sets/v6.json`, its own digest, apart
+  from the block label set).  v6 reproduces every label version 2
+  stored, so a consumer reading through it sees no change; an
+  unmapped label gives None.
 * **Schema:** `document-model/2`.  `from_dict` keeps reading
   `document-model/1` as blocks with no spans, so the 409 stored local
   records stay loadable.  The markdown printer can render italic and
