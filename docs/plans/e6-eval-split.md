@@ -119,10 +119,13 @@ visible (follow-up on Trello Em2xTM4Q).
 
 ## 7. Open questions
 
-1. Where the evaluation records live: a new CouchDB database, or a
-   file under version control?  (A file is diffable and makes the
-   frozen test set reviewable; a database is queryable beside the
-   store.)
+1. ~~Where the evaluation records live: a new CouchDB database, or a
+   file under version control?~~  **Decided (operator, 2026-12-16): a
+   new CouchDB database**, as the golden sets are (`skol_golden_v2`,
+   `skol_golden_ann_*`; docs/couchdbs.md).  It is named and added to
+   docs/couchdbs.md by the card that first writes it.  The check in
+   §4 (recompute `split` for every record) stands in for the review a
+   diffable file would have given.
 2. Whether development needs to be split further by source (Pensoft
    apart from PMC) for treatment-level work, given TaxPub is the only
    source with treatment markup.
