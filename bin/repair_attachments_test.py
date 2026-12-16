@@ -27,7 +27,8 @@ def _server() -> FakeServer:
 
 @pytest.fixture(autouse=True)
 def _no_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ('DRY_RUN', 'LIMIT', 'DOC_IDS', 'INGEST_DB_NAME'):
+    for name in ('DRY_RUN', 'LIMIT', 'DOC_IDS', 'INGEST_DB_NAME',
+                 'VERBOSITY'):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -56,3 +57,22 @@ def test_write_and_dry_run_contradict() -> None:
     with pytest.raises(SystemExit):
         repair_attachments.main(['--ingest-db-name', 'skol_dev', '--write',
                                  '--dry-run'], server=_server())
+
+
+@pytest.mark.xfail(strict=True, reason='repair progress not yet')
+def test_verbosity_3_reports_progress_on_stderr(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """Progress goes to stderr, so stdout stays the one JSON report."""
+    assert repair_attachments.main(
+        ['--ingest-db-name', 'skol_dev', '--verbosity', '3'],
+        server=_server()) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)['repaired'] == {'html': 1}
+    assert 'checked 1/1 (100.0%)' in captured.err
+
+
+def test_lower_verbosity_reports_no_progress(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    repair_attachments.main(['--ingest-db-name', 'skol_dev',
+                             '--verbosity', '2'], server=_server())
+    assert 'checked' not in capsys.readouterr().err

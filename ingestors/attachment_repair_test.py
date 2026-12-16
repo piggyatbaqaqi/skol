@@ -6,7 +6,8 @@ from typing import Any, Dict, Optional
 import pytest
 
 from .attachment_repair import (
-    CARD, MOVED, REMOVED, REPAIRS_FIELD, apply_repair, plan_repair, run)
+    CARD, MOVED, REMOVED, REPAIRS_FIELD, apply_repair, format_progress,
+    plan_repair, run)
 from .crossref_test import ELSEVIER_XML, HTML_SAMPLES, JATS_XML, PDF
 from .download_kind_test import HEADLESS_PDF
 from .fake_couchdb import FakeDatabase, attachment_digest
@@ -264,3 +265,52 @@ def test_damaged_pdfs_reported_not_repaired() -> None:
     assert counts['damaged_pdf'] == ['headless']
     assert counts['reingest'] == []
     assert _attachments(db, 'headless') == {'article.pdf': HEADLESS_PDF}
+
+
+# ------------------------------------------------------------ progress
+
+PROGRESS_XFAIL = pytest.mark.xfail(strict=True,
+                                   reason='repair progress not yet')
+
+
+@PROGRESS_XFAIL
+def test_run_reports_progress_every_n_documents_and_at_the_end() -> None:
+    """Each report has the documents checked of the total and the
+    counts so far; the last one is the finished run."""
+    reports: list = []
+    run(_corpus(), write=False, now=NOW, progress=reports.append, every=4)
+    assert reports == [
+        {'checked': 4, 'total': 6, 'pdf': 1, 'repair': 3, 'damaged': 0},
+        {'checked': 6, 'total': 6, 'pdf': 1, 'repair': 4, 'damaged': 0},
+    ]
+
+
+@PROGRESS_XFAIL
+def test_run_reports_once_when_every_divides_the_total() -> None:
+    reports: list = []
+    run(_corpus(), write=False, now=NOW, progress=reports.append, every=3)
+    assert [r['checked'] for r in reports] == [3, 6]
+
+
+def test_progress_does_not_change_the_counts() -> None:
+    quiet = run(_corpus(), write=False, now=NOW)
+    reported = run(_corpus(), write=False, now=NOW,
+                   progress=lambda _p: None, every=1)
+    assert quiet == reported
+
+
+@PROGRESS_XFAIL
+def test_format_progress() -> None:
+    line = format_progress(
+        {'checked': 500, 'total': 2000, 'pdf': 400, 'repair': 90,
+         'damaged': 10}, elapsed=20.0)
+    assert line == ('checked 500/2000 (25.0%), pdf 400, repair 90, '
+                    'damaged 10; 25.0/s, 0:01:00 left')
+
+
+@PROGRESS_XFAIL
+def test_format_progress_before_any_time_has_passed() -> None:
+    line = format_progress(
+        {'checked': 0, 'total': 10, 'pdf': 0, 'repair': 0, 'damaged': 0},
+        elapsed=0.0)
+    assert line.endswith('0.0/s, ? left')

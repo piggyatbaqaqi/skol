@@ -27,7 +27,8 @@ from __future__ import annotations
 import collections
 import re
 from io import BytesIO
-from typing import Any, Dict, Iterable, List, Optional
+from typing import (
+    Any, Callable, Dict, Iterable, List, Mapping, Optional)
 
 from .download_kind import PDF, PDF_DAMAGED, XML, download_kind
 from .timestamps import set_timestamps
@@ -100,9 +101,21 @@ def apply_repair(doc: Dict[str, Any], plan: Dict[str, Any],
     return entry
 
 
+# How many checked documents between progress reports.
+PROGRESS_EVERY = 1000
+
+
+def format_progress(progress: Mapping[str, int], elapsed: float) -> str:
+    """One progress line: documents checked of the total, the counts
+    so far, the rate and the time left at that rate."""
+    raise NotImplementedError('repair progress')
+
+
 def run(db: Any, *, write: bool, now: str,
         doc_ids: Optional[Iterable[str]] = None,
-        limit: Optional[int] = None) -> Dict[str, Any]:
+        limit: Optional[int] = None,
+        progress: Optional[Callable[[Dict[str, int]], None]] = None,
+        every: int = PROGRESS_EVERY) -> Dict[str, Any]:
     """Check every document (or ``doc_ids``) in ingest database ``db``
     and repair those whose ``article.pdf`` isn't a PDF, writing only if
     ``write``.  ``limit`` caps the documents repaired.
