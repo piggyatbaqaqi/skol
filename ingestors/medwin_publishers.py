@@ -181,7 +181,7 @@ class MedwinPublishersIngestor(Ingestor):
 
         # Find all links to volume.php
         for link in soup.find_all('a', href=True):
-            href = link['href']
+            href = str(link['href'])
 
             # Match volume.php links
             if 'volume.php' in href:
@@ -236,13 +236,14 @@ class MedwinPublishersIngestor(Ingestor):
             number: Issue number
 
         Returns:
-            List of dicts with article metadata including 'article_id', 'url', 'title', 'authors', 'doi'
+            List of dicts with article metadata including 'article_id',
+            'url', 'title', 'authors', 'doi'
         """
         articles = []
 
         # Find all article-description.php links
         for link in soup.find_all('a', href=re.compile(r'article-description\.php')):
-            href = link['href']
+            href = str(link['href'])
 
             # Parse article ID
             parsed = urlparse(href)
@@ -269,8 +270,10 @@ class MedwinPublishersIngestor(Ingestor):
 
             # Try to find article type (Research Article, Mini Review, etc.)
             article_type = None
-            type_match = re.search(r'(Research Article|Mini Review|Review Article|Case Report|Short Communication)',
-                                  block_text, re.IGNORECASE)
+            type_match = re.search(
+                r'(Research Article|Mini Review|Review Article'
+                r'|Case Report|Short Communication)',
+                block_text, re.IGNORECASE)
             if type_match:
                 article_type = type_match.group(1)
 
@@ -282,7 +285,8 @@ class MedwinPublishersIngestor(Ingestor):
             # Often marked with asterisks for corresponding authors
             # Pattern: Name1*, Name2, Name3*
             author_match = re.search(
-                r'(?:Authors?[:\s]+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*(?:\*?(?:,|;)\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\*?)*)',
+                r'(?:Authors?[:\s]+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*'
+                r'(?:\*?(?:,|;)\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\*?)*)',
                 block_text
             )
             if author_match:
@@ -331,7 +335,8 @@ class MedwinPublishersIngestor(Ingestor):
 
         # Extract abstract
         # Look for "Abstract" heading followed by text
-        abstract_section = soup.find(['h2', 'h3', 'h4', 'strong', 'b'], string=re.compile(r'Abstract', re.IGNORECASE))
+        abstract_section = soup.find(['h2', 'h3', 'h4', 'strong', 'b'],
+                                     string=re.compile(r'Abstract', re.IGNORECASE))
         if abstract_section:
             # Get the next sibling or parent's next sibling
             abstract_text = ''
@@ -367,7 +372,8 @@ class MedwinPublishersIngestor(Ingestor):
                     article['abstract'] = abstract_text
 
         # Extract keywords
-        keywords_section = soup.find(['h2', 'h3', 'h4', 'strong', 'b'], string=re.compile(r'Keywords?', re.IGNORECASE))
+        keywords_section = soup.find(['h2', 'h3', 'h4', 'strong', 'b'],
+                                     string=re.compile(r'Keywords?', re.IGNORECASE))
         if keywords_section:
             keywords_text = ''
 
@@ -413,7 +419,8 @@ class MedwinPublishersIngestor(Ingestor):
 
         # Extract DOI if not already present
         if 'doi' not in article or not article['doi']:
-            doi_match = re.search(r'(?:DOI[:\s]+)?(10\.\d+/[^\s<]+)', soup.get_text(), re.IGNORECASE)
+            doi_match = re.search(r'(?:DOI[:\s]+)?(10\.\d+/[^\s<]+)',
+                                  soup.get_text(), re.IGNORECASE)
             if doi_match:
                 article['doi'] = doi_match.group(1).strip()
 
@@ -435,14 +442,14 @@ class MedwinPublishersIngestor(Ingestor):
             pdf_link = soup.find('a', href=re.compile(r'\.pdf$', re.IGNORECASE))
 
         if pdf_link and pdf_link.get('href'):
-            pdf_url = urljoin(self.BASE_URL, pdf_link['href'])
+            pdf_url = urljoin(self.BASE_URL, str(pdf_link['href']))
             article['pdf_url'] = pdf_url
 
         return article
 
     def ingest_from_archives(
         self,
-        archives_url: str = None,
+        archives_url: Optional[str] = None,
         max_issues: Optional[int] = None
     ) -> None:
         """
@@ -492,7 +499,7 @@ class MedwinPublishersIngestor(Ingestor):
             issue_soup = self._fetch_page(issue_info['url'])
             if not issue_soup:
                 if self.verbosity >= 2:
-                    print(f"  Failed to fetch issue page")
+                    print("  Failed to fetch issue page")
                 continue
 
             # Extract article links from issue page
@@ -518,7 +525,7 @@ class MedwinPublishersIngestor(Ingestor):
                 article_soup = self._fetch_page(article['url'])
                 if not article_soup:
                     if self.verbosity >= 2:
-                        print(f"      Failed to fetch article page")
+                        print("      Failed to fetch article page")
                     continue
 
                 # Extract detailed metadata
@@ -528,10 +535,10 @@ class MedwinPublishersIngestor(Ingestor):
                 if 'pdf_url' in enhanced_article:
                     enhanced_articles.append(enhanced_article)
                     if self.verbosity >= 3:
-                        print(f"      ✓ Metadata extracted")
+                        print("      ✓ Metadata extracted")
                 else:
                     if self.verbosity >= 2:
-                        print(f"      ✗ No PDF URL found, skipping")
+                        print("      ✗ No PDF URL found, skipping")
 
             # Ingest articles
             if enhanced_articles:

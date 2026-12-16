@@ -80,6 +80,15 @@ The following publication sources are defined:
 | `buller-bhl` | A. H. R. Buller (BHL creator; *Researches on fungi* and the volumes holding his articles) | API | https://www.biodiversitylibrary.org/creator/1881 (`creator_id`, `title_ids`; needs `BHL_API_KEY`) |
 | `mcilvaine-bhl` | Charles McIlvaine (BHL creator; *One thousand American fungi*, 1900, 1902 and 1912 editions) | API | https://www.biodiversitylibrary.org/creator/1905 (`creator_id`, `title_ids`; needs `BHL_API_KEY`) |
 | `phaeocollybia-norvell-bhl` | Phaeocollybia of Pacific Northwest North America (BHL; licensed by operator assertion, US government work) | API | https://www.biodiversitylibrary.org/bibliography/121387 (`bibliography_id`, `license_assertion`; needs `BHL_API_KEY`) |
+| `systema-mycologicum-bhl` | Systema mycologicum, Fries 1821-1832 (BHL; NYBG copy, 3 volumes incl. the 1832 Index) | API | https://www.biodiversitylibrary.org/bibliography/5378 (`bibliography_id`; needs `BHL_API_KEY`) |
+| `schweinitz-icones-bhl` | Schweinitz, *Fungorum Nieskiensium Icones* Pars I, 1805-1816 (BHL; illustrations with a hand-written index, ingested for later) | API | https://www.biodiversitylibrary.org/item/247183 (`bibliography_id` 146851; needs `BHL_API_KEY`) |
+| `revue-mycologique-bhl` | Revue mycologique, Toulouse 1879-1906 (BHL; 26 volumes, v.20 and v.26 not in BHL) | API | https://www.biodiversitylibrary.org/bibliography/10907 (`bibliography_id`; needs `BHL_API_KEY`) |
+| `fries-bhl` | Elias Magnus Fries (BHL; 7 mycological/lichenological titles, no parts) | API | https://www.biodiversitylibrary.org/creator/178257 (`creator_id`, `title_ids`, `include_parts: False`; needs `BHL_API_KEY`) |
+| `fries-openlibrary` | Elias Magnus Fries (Open Library → Internet Archive scans; 13 fungal/lichen works across 5 author records) | API | https://openlibrary.org/authors/OL158825A (`author_ids`, `work_ids`) |
+| `fries-elenchus-ia` | Fries, *Elenchus fungorum* (1828; three Google scans on Internet Archive) | Web | https://archive.org/details/elenchusfungoru01friegoog (`query` naming the three items) |
+
+Sources investigated and declined (Elsevier/ScienceDirect, …) are
+recorded with their evidence in `docs/declined-sources.md`.
 
 ### Verbosity Levels
 

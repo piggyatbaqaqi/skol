@@ -15,10 +15,10 @@ setup(
     include_package_data=True,
     python_requires=">=3.14",
     install_requires=[
-        "Django>=4.2,<5.0",
-        "djangorestframework>=3.14.0",
+        "Django>=6.0",
+        "djangorestframework>=3.18.3",
         "django-cors-headers>=4.0.0",
-        "django-allauth>=0.57.0",
+        "django-allauth>=65.23.1",
         "PyJWT>=2.0.0",
         "cryptography>=3.0.0",
         "redis>=4.5.0",
@@ -35,7 +35,7 @@ setup(
     classifiers=[
         "Development Status :: 4 - Beta",
         "Framework :: Django",
-        "Framework :: Django :: 4.2",
+        "Framework :: Django :: 6.0",
         "Intended Audience :: Science/Research",
         "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
         "Programming Language :: Python :: 3",

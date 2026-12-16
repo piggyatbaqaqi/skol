@@ -296,7 +296,8 @@ class PublicationRegistry:
             # Salem District.
             'name':      'Phaeocollybia of Pacific Northwest North America',
             'address':   'https://www.biodiversitylibrary.org/bibliography/121387',
-            'publisher': 'U.S. Department of the Interior, Bureau of Land Management, Salem District',
+            'publisher': ('U.S. Department of the Interior, Bureau of Land '
+                          'Management, Salem District'),
             'isbn':      '9780979131011',
             'doi':       '10.5962/bhl.title.121387',
         },
@@ -340,7 +341,9 @@ class PublicationRegistry:
         'mycotaxon': {
             'name':         'Mycotaxon',
             'address':      'https://www.mycotaxon.com/',
-            'publisher':    'Mycotaxon, Ltd.',  # Crossref reports BHL (deposit agent); real publisher is Mycotaxon, Ltd.
+            # Crossref reports BHL (deposit agent); the real publisher
+            # is Mycotaxon, Ltd.
+            'publisher':    'Mycotaxon, Ltd.',
             'issn':         '0093-4666',
             'eissn':        '2154-8889',
             'ingenta_path': 'mtax/mt',
@@ -422,9 +425,21 @@ class PublicationRegistry:
         },
         'proceedings-of-the-california-academy-of-sciences': {
             'name':      'Proceedings of the California Academy of Sciences',
-            'address':   'https://www.calacademy.org/scientific-publications/proceedings-of-the-california-academy-of-sciences',
+            'address':   ('https://www.calacademy.org/scientific-publications/'
+                          'proceedings-of-the-california-academy-of-sciences'),
             'publisher': 'California Academy of Sciences',
             'aliases':   ['Proc. Calif. Acad. Sci., ser 3'],
+        },
+        'revue-de-mycologie': {
+            # Predecessor of Cryptogamie, Mycologie.  ISSN from
+            # Wikispecies (operator, 2026-12-06).
+            'name':      'Revue de Mycologie',
+            'address':   'https://archive.org/search?query=creator%3A%22'
+                         'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
+            'publisher': "Laboratoire de Cryptogamie, Muséum national "
+                         "d'Histoire naturelle, Paris",
+            'issn':      '0484-8578',
+            'aliases':   ['Revue de mycologie'],
         },
         'studies-in-mycology': {
             'name':         'Studies in Mycology',
@@ -433,6 +448,32 @@ class PublicationRegistry:
             'issn':         '0166-0616',
             'eissn':        '1872-9797',
             'ingenta_path': 'wfbi/sim',
+        },
+        'fungorum-nieskiensium-icones': {
+            # Schweinitz, L. D. von (1805-1816), Pars I; BHL title
+            # 146851, one item (247183).
+            'name':      'Fungorum Nieskiensium Icones',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/146851',
+            'doi':       '10.5962/bhl.title.146851',
+        },
+        'revue-mycologique': {
+            # Roumeguere (ed.), Toulouse, 1879-; not the Paris
+            # Revue de Mycologie (1936-, 'revue-de-mycologie').
+            'name':      'Revue mycologique',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/10907',
+            'doi':       '10.5962/bhl.title.10907',
+            'aliases':   ['Revue mycol.', 'Rev. Mycol. (Toulouse)'],
+        },
+        'systema-mycologicum': {
+            # Monograph: Fries, E. M. (1821-1832), 3 vols. in 5 parts
+            # plus the Index (1832).  Sanctioning work for most fungal
+            # names (ICN Art. F.3.1).
+            'name':      'Systema mycologicum',
+            'address':   'https://www.biodiversitylibrary.org/bibliography/5378',
+            'publisher': 'Ex Officina Berlingiana, Lund',
+            'doi':       '10.5962/bhl.title.5378',
+            'abbrev':    'Syst. Mycol.',
+            'aliases':   ['Syst. mycol.'],
         },
         'sydowia': {
             'name':      'Sydowia',
@@ -477,6 +518,7 @@ class PublicationRegistry:
         'mykoweb-pholiota': 'https://mykoweb.com/robots.txt',
         'mykoweb-misc': 'https://mykoweb.com/robots.txt',
         'bhl': 'https://www.biodiversitylibrary.org/robots.txt',
+        'openlibrary': 'https://openlibrary.org/robots.txt',
         'mycosphere': 'https://mycosphere.org/robots.txt',
         'naturalis': 'https://repository.naturalis.nl/robots.txt',
         'pensoft': 'https://pensoft.net/robots.txt',
@@ -709,6 +751,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/api3',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '19766',
             'rate_limit_min_ms': 1000,
@@ -726,6 +770,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/1905',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '1905',
             'title_ids': ['217265', '1638', '26569'],
@@ -743,6 +789,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/1881',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '1881',
             'title_ids': ['5397'],
@@ -759,6 +807,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/creator/3484',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'creator_id': '3484',
             'rate_limit_min_ms': 1000,
@@ -774,6 +824,8 @@ class PublicationRegistry:
             'address': 'https://www.biodiversitylibrary.org/bibliography/121387',
             'source': 'bhl',
             'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'api',
             'bibliography_id': '121387',
             'license_assertion': {
@@ -784,6 +836,162 @@ class PublicationRegistry:
             },
             'rate_limit_min_ms': 1000,
             'rate_limit_max_ms': 3000,
+        },
+        'schweinitz-icones-bhl': {
+            # BHL title 146851 (item 247183), Schweinitz, Fungorum
+            # Nieskiensium Icones Pars I (1805-1816), 224 pages, no
+            # parts.  Rights: "No known copyright restrictions as
+            # determined by scanning institution", so licensed by the
+            # 95-year rule as public-domain-by-date.  Almost entirely
+            # illustrations with a hand-written index: the text pipeline
+            # cannot use it yet, but it is ingested for later (operator,
+            # 2026-12-12).
+            'name': 'Fungorum Nieskiensium Icones (BHL)',
+            'journal': 'fungorum-nieskiensium-icones',
+            'address': 'https://www.biodiversitylibrary.org/item/247183',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'api',
+            'bibliography_id': '146851',
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'revue-mycologique-bhl': {
+            # BHL title 10907: yr. 1-19 (1879-1897) and v.21-28
+            # (1899-1906), 26 items; v.20 and v.26 are not in BHL.
+            'name': 'Revue mycologique (BHL)',
+            'journal': 'revue-mycologique',
+            'address': 'https://www.biodiversitylibrary.org/bibliography/10907',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'api',
+            'bibliography_id': '10907',
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'systema-mycologicum-bhl': {
+            # BHL title 5378, Fries (1821-1832): the NYBG Mertz Library
+            # copy of the original Lund imprint, 500 ppi, items 25498
+            # (vol. 1), 25490 (vol. 2, both sections) and 25330 (vol. 3,
+            # both sections plus the 1832 Index), NOT_IN_COPYRIGHT.
+            # Left out: BHL titles 71698-71700 (Real Jardin Botanico,
+            # Madrid), which hold no pages in BHL, only links out.
+            'name': 'Systema mycologicum (BHL)',
+            'journal': 'systema-mycologicum',
+            'address': 'https://www.biodiversitylibrary.org/bibliography/5378',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'api',
+            'bibliography_id': '5378',
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'fries-bhl': {
+            # BHL creator 178257, Elias Magnus Fries (1794-1878): his
+            # mycological and lichenological titles with scans in BHL,
+            # plus Summa vegetabilium Scandinaviae (vol. 2 holds his
+            # fungi), by operator decision 2026-12-08.  Systema
+            # mycologicum (5378) is also its own row; same document ids.
+            # Left out: the 21 Real Jardin Botanico (Madrid) titles,
+            # which hold no pages in BHL (Elenchus fungorum, Epicrisis,
+            # Hymenomycetes Europaei, Icones selectae, ...); floras,
+            # essays and the plant-name dictionary (9899, 10804, 10888,
+            # 47083); correspondence (70108, 129252); and 132465, Dodge's
+            # 1929 field notes on Costa Rican species Fries described.
+            # His 37 parts are letters to Asa Gray and Swedish botanical
+            # essays: include_parts off.
+            'name': 'Elias Magnus Fries (BHL)',
+            'journal': None,  # an author
+            'address': 'https://www.biodiversitylibrary.org/creator/178257',
+            'source': 'bhl',
+            'ingestor_class': 'BhlIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'api',
+            'creator_id': '178257',
+            'title_ids': [
+                '5378',    # Systema mycologicum (1821-1832)
+                '112534',  # Observationes mycologicae (1815-1818)
+                '139654',  # Scleromycetes Sueciae (1819)
+                '79370',   # Lichenographia europaea reformata (1831)
+                '47008',   # Summa vegetabilium Scandinaviae (1846-1849)
+                '112967',  # Novae symbolae mycologicae (1851, 1855)
+                '113215',  # Sveriges atliga och giftiga svampar (1861-69)
+            ],
+            'include_parts': False,
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'fries-openlibrary': {
+            # Elias Magnus Fries's Internet Archive scans as catalogued by
+            # Open Library, which splits him over five author records.
+            # Fills two Madrid-only BHL gaps (Hymenomycetes Europaei,
+            # Epicrisis; Trello #514) and adds other copies of Systema
+            # and Lichenographia: every scan and edition is kept, dedup
+            # is further up the stack (#405).  Scans also held from BHL
+            # are the same files (same document ids) and are skipped.
+            # work_ids: fungal and lichen works only, as in fries-bhl
+            # (operator, 2026-12-08); left out: floras, Systema orbis
+            # vegetabilis, Botaniska utflygter, the plant-name dictionary
+            # and the correspondence.
+            'name': 'Elias Magnus Fries (Open Library)',
+            'journal': None,  # an author
+            'address': 'https://openlibrary.org/authors/OL158825A',
+            'source': 'openlibrary',
+            'ingestor_class': 'OpenLibraryIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'api',
+            'author_ids': ['OL158825A', 'OL7281580A', 'OL6004401A',
+                           'OL6059712A', 'OL12098562A'],
+            'work_ids': [
+                'OL1487037W',   # Hymenomycetes Europaei (1874)
+                'OL42996052W',  # Epicrisis systematis mycologici (1836)
+                'OL1487046W',   # Systema mycologicum (Google, 3 vols)
+                'OL1487049W',   # Systema mycologicum (Google, 2 vols)
+                'OL1487053W',   # Systema mycologicum (NYBG; also BHL)
+                'OL13112577W',  # Systema mycologicum (Google, 2 vols)
+                'OL19600827W',  # Systema mycologicum (Google, vol. 2)
+                'OL1487040W',   # Lichenographia (NYBG; also BHL)
+                'OL42996069W',  # Lichenographia (Wellcome)
+                'OL17328961W',  # Observationes mycologicae (also BHL)
+                'OL17329661W',  # Novae symbolae mycologicae (also BHL)
+                'OL1487045W',   # Sveriges atliga och giftiga svampar
+                'OL15432845W',  # Summa vegetabilium Scandinaviae
+            ],
+            'rate_limit_min_ms': 1000,
+            'rate_limit_max_ms': 3000,
+        },
+        'fries-elenchus-ia': {
+            # Fries, Elenchus fungorum (1828): BHL holds only a pointer
+            # to Madrid (Trello #514) and Open Library links no scan.
+            # Three Google scans on IA, all NOT_IN_COPYRIGHT (checked
+            # 2026-12-08): Michigan's copy (01, 409 images; both volumes)
+            # and Oxford's two (00, 153; 02, 263).  Every scan is kept;
+            # dedup is further up the stack (#405).  The 1952 reprint
+            # scans (elenchusfungorum0001elia, 0002elia, bwb_S0-CQS-833)
+            # are lending-library only.  InternetArchiveIngestor does no
+            # licence check, so the query names each item.
+            'name': 'Elias Magnus Fries, Elenchus fungorum (Internet Archive)',
+            'journal': None,  # a book
+            'address': 'https://archive.org/details/elenchusfungoru01friegoog',
+            'source': 'internet-archive',
+            'ingestor_class': 'InternetArchiveIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'web',
+            'query': ('identifier:(elenchusfungoru00friegoog OR '
+                      'elenchusfungoru01friegoog OR '
+                      'elenchusfungoru02friegoog)'),
+            'download_xml': True,
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
         },
         'persoonia-naturalis': {
             # Full run 1959-present as per-article PDFs with Highwire
@@ -1086,10 +1294,47 @@ class PublicationRegistry:
             'address': 'https://archive.org/details/jstor_jmycology',
             'source': 'internet-archive',
             'ingestor_class': 'InternetArchiveIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
             'mode': 'web',
             'collection': 'jstor_jmycology',
             'download_xml': True,
             'issn': '1052-0368',
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
+        },
+        # The Muséum national d'Histoire naturelle's whole-issue
+        # uploads: no collection of their own, so a search query
+        # (operator, 2026-12-06).
+        'cryptogamie-mycologie-ia': {
+            'name': 'Cryptogamie, Mycologie (Internet Archive)',
+            'journal': 'cryptogamie-mycologie',
+            'address': 'https://archive.org/search?query=creator%3A%22'
+                       'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
+            'source': 'internet-archive',
+            'ingestor_class': 'InternetArchiveIngestor',
+            'mode': 'web',
+            'query': ('creator:"Laboratoire de cryptogamie, Paris Auteur"'
+                      ' AND title:"Cryptogamie. Mycologie"'),
+            'download_xml': True,
+            'issn': '0181-1584',
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
+        },
+        'revue-de-mycologie-ia': {
+            'name': 'Revue de Mycologie (Internet Archive)',
+            'journal': 'revue-de-mycologie',
+            'address': 'https://archive.org/search?query=creator%3A%22'
+                       'Laboratoire+de+cryptogamie%2C+Paris+Auteur%22',
+            'source': 'internet-archive',
+            'ingestor_class': 'InternetArchiveIngestor',
+            # Not expected to grow: swept by bin/ingest --closed.
+            'closed': True,
+            'mode': 'web',
+            'query': ('creator:"Laboratoire de cryptogamie, Paris Auteur"'
+                      ' AND title:"Revue de mycologie"'),
+            'download_xml': True,
+            'issn': '0484-8578',
             'rate_limit_min_ms': 2000,
             'rate_limit_max_ms': 5000,
         },
@@ -1111,6 +1356,13 @@ class PublicationRegistry:
             cfg.update(config)
             result[key] = cfg
         return result
+
+    @classmethod
+    def closed_sources(cls) -> Dict[str, Dict[str, Any]]:
+        """The sources marked ``'closed': True`` (not expected to grow),
+        in registry order; swept by ``bin/ingest --closed``."""
+        return {key: config for key, config in cls.SOURCES.items()
+                if config.get('closed') is True}
 
     @classmethod
     def get(cls, key: str) -> Optional[Dict[str, Any]]:

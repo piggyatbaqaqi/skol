@@ -78,7 +78,7 @@ class ExternalIdentifierSerializer(serializers.ModelSerializer):
             institutions = data.get('institutions', {})
             inst = institutions.get(obj.fungarium_code)
             if inst:
-                return inst.get('organization', '')
+                return str(inst.get('organization', ''))
             return ''
         except Exception:
             return ''
@@ -161,11 +161,11 @@ class CollectionListSerializer(serializers.ModelSerializer):
 
     def get_search_count(self, obj: Collection) -> int:
         """Get the count of search history entries."""
-        return obj.search_history.count()
+        return int(obj.search_history.count())
 
     def get_identifier_count(self, obj: Collection) -> int:
         """Get the count of external identifiers."""
-        return obj.external_identifiers.count()
+        return int(obj.external_identifiers.count())
 
 
 class CollectionDetailSerializer(serializers.ModelSerializer):
@@ -313,7 +313,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_collection_count(self, obj: Project) -> int:
-        return obj.collections.count()
+        return int(obj.collections.count())
 
     def get_namespaced_slug(self, obj: Project) -> str:
         return f"{obj.creator.username}/{obj.slug}"

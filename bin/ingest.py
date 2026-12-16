@@ -23,7 +23,8 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Optional
 from urllib.robotparser import RobotFileParser
 
 # Add parent directory to path for direct script execution
@@ -43,6 +44,7 @@ import couchdb
 # Support both direct execution and module execution
 try:
     from .bhl import BhlIngestor
+    from .closed_sources import ClosedSourceState
     from .crossref import CrossrefIngestor
     from .ingenta import IngentaIngestor
     from .internet_archive import InternetArchiveIngestor
@@ -53,12 +55,14 @@ try:
     from .medwin_publishers import MedwinPublishersIngestor
     from .mycosphere import MycosphereIngestor
     from .naturalis import NaturalisIngestor
+    from .openlibrary import OpenLibraryIngestor
     from .pensoft import PensoftIngestor
     from .pmc import PmcIngestor
     from .taylor_francis import TaylorFrancisIngestor
     from .publications import PublicationRegistry
 except ImportError:
     from ingestors.bhl import BhlIngestor
+    from ingestors.closed_sources import ClosedSourceState
     from ingestors.crossref import CrossrefIngestor
     from ingestors.ingenta import IngentaIngestor
     from ingestors.internet_archive import InternetArchiveIngestor
@@ -69,6 +73,7 @@ except ImportError:
     from ingestors.medwin_publishers import MedwinPublishersIngestor
     from ingestors.mycosphere import MycosphereIngestor
     from ingestors.naturalis import NaturalisIngestor
+    from ingestors.openlibrary import OpenLibraryIngestor
     from ingestors.pensoft import PensoftIngestor
     from ingestors.pmc import PmcIngestor
     from ingestors.taylor_francis import TaylorFrancisIngestor
@@ -88,12 +93,11 @@ INGESTOR_CLASSES = {
     'MedwinPublishersIngestor': MedwinPublishersIngestor,
     'MycosphereIngestor': MycosphereIngestor,
     'NaturalisIngestor': NaturalisIngestor,
+    'OpenLibraryIngestor': OpenLibraryIngestor,
     'PensoftIngestor': PensoftIngestor,
     'PmcIngestor': PmcIngestor,
     'TaylorFrancisIngestor': TaylorFrancisIngestor,
 }
-
-
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -218,6 +222,13 @@ Environment Variables for Work Control:
         help=f'Use predefined source: {", ".join(PublicationRegistry.list_publications())}'
     )
     mode_group.add_argument(
+        '--closed',
+        action='store_true',
+        help=('Ingest every closed source (not expected to grow) that '
+              'this database has not finished; see '
+              'ingestors/closed_sources.py')
+    )
+    mode_group.add_argument(
         '--all',
         action='store_true',
         help='Ingest from all predefined sources'
@@ -245,6 +256,12 @@ Environment Variables for Work Control:
         type=str,
         default='format=bib',
         help='Filename pattern for BibTeX files (default: format=bib)'
+    )
+    parser.add_argument(
+        '--status',
+        action='store_true',
+        help=('With --closed: list each closed source as done, failed, '
+              'pending or changed in this database, and ingest nothing')
     )
     parser.add_argument(
         '--blocked',
@@ -328,8 +345,33 @@ Environment Variables for Work Control:
         help='Retry plaintext download even if previously '
              'marked unavailable.'
     )
+    parser.add_argument(
+        '--force',
+        action='store_true',
+        default=False,
+        help='Download again and replace attachments a record already '
+             'has.  Only for ingestors that support it (Internet '
+             'Archive); not with --all or --skip-existing.'
+    )
 
     return parser
+
+
+def check_force(config: Dict, force: bool, skip_existing: bool) -> None:
+    """Raise ValueError when ``--force`` cannot be honoured for
+    ``config``: its ingestor does not support it, or ``--skip-existing``
+    asks for the opposite."""
+    if not force:
+        return
+    if skip_existing:
+        raise ValueError(
+            "--force and --skip-existing ask for opposite things")
+    class_name = config.get('ingestor_class')
+    ingestor_class = INGESTOR_CLASSES.get(class_name or '')
+    if not getattr(ingestor_class, 'SUPPORTS_FORCE', False):
+        raise ValueError(
+            f"{class_name} does not support --force "
+            f"({config.get('name', 'this source')})")
 
 
 def run_ingestion(
@@ -347,7 +389,8 @@ def run_ingestion(
     download_text: Optional[bool] = None,
     recheck_text: bool = False,
     pmcids: Optional[List[str]] = None,
-) -> None:
+    force: bool = False,
+) -> List[str]:
     """
     Run a single ingestion task.
 
@@ -366,7 +409,11 @@ def run_ingestion(
         download_text: Override plaintext download (None = config)
         recheck_text: Retry plaintext even if marked unavailable
         pmcids: If set, process only these source-specific IDs
+        force: Download again and replace existing attachments; the
+            ingestor must declare ``SUPPORTS_FORCE``
     """
+    check_force(config, force, skip_existing)
+
     # Set up robot parser
     source = config.get('source', 'unknown')
     robots_url_final = PublicationRegistry.get_robots_url(source, robots_url)
@@ -420,12 +467,108 @@ def run_ingestion(
         constructor_args['recheck_text'] = True
     if pmcids is not None:
         constructor_args['pmcids'] = pmcids
+    if force:
+        constructor_args['force'] = True
 
     # Create and run the ingestor
     ingestor = ingestor_class(**constructor_args)
 
     # Perform ingestion using polymorphic ingest() method
     ingestor.ingest()
+    return list(getattr(ingestor, 'failures', []))
+
+
+def run_closed(
+    state: Any,
+    sources: Dict[str, Dict[str, Any]],
+    run_one: Callable[[str, Dict[str, Any]], List[str]],
+    verbosity: int = 2,
+    dry_run: bool = False,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+) -> int:
+    """
+    Run each closed source ``state`` (a ``ClosedSourceState``) does not
+    have as done, recording each outcome as it finishes.
+
+    Each outcome is saved as soon as its source finishes, so an
+    interrupted sweep keeps what it finished.  A source that raises is
+    a failure, not the end of the sweep.  A dry run records nothing.
+
+    Returns the number of sources that ended with failures.
+    """
+    pending = state.pending(sources)
+    if verbosity >= 2:
+        print(f"{len(pending)} of {len(sources)} closed sources pending")
+    failed = 0
+    for key in pending:
+        config = sources[key]
+        try:
+            failures = list(run_one(key, config))
+        except Exception as e:
+            failures = [_scrub(f"{key}: {type(e).__name__}: {e}")]
+        if failures:
+            failed += 1
+            if verbosity >= 1:
+                print(f"{key}: {len(failures)} failure(s)")
+        if dry_run:
+            continue
+        state.record(key, config, failures, now())
+        state.save()
+    return failed
+
+
+# Environment variable names whose values must never reach a log or the
+# _local/closed-sources record (an exception message can carry a URL
+# with an API key in it).
+_SECRET_SUFFIXES = ('_KEY', '_PASSWORD', '_TOKEN', '_SECRET')
+
+
+def _scrub(text: str) -> str:
+    """Replace the value of any secret-looking environment variable."""
+    for name, value in os.environ.items():
+        if value and len(value) >= 6 and name.endswith(_SECRET_SUFFIXES):
+            text = text.replace(value, f'<{name}>')
+    return text
+
+
+def print_closed_status(rows: List[Dict[str, Any]]) -> None:
+    """One line per closed source, then its failures indented."""
+    for row in rows:
+        print(f"{row['key']:40} {row['status']:8} {row['when'] or '-'}")
+        for failure in row['failures']:
+            print(f"    {failure}")
+
+
+def closed_sweep(db: couchdb.Database, args: argparse.Namespace,
+                 env_config: Dict[str, Any]) -> int:
+    """``--closed``: sweep (or with ``--status``, report) the closed
+    sources for ``db``.  Exit code 1 if any source failed."""
+    sources = PublicationRegistry.closed_sources()
+    state = ClosedSourceState(db)
+    if args.status:
+        print_closed_status(state.rows(sources))
+        return 0
+    dry_run = bool(env_config.get('dry_run', False))
+
+    def run_one(key: str, config: Dict[str, Any]) -> List[str]:
+        if args.verbosity >= 2:
+            print(f"\n{'=' * 60}")
+            print(f"Processing: {config['name']} ({key})")
+            print(f"{'=' * 60}")
+        return run_ingestion(
+            db=db,
+            config=config,
+            user_agent=args.user_agent,
+            robots_url=args.robots_url,
+            verbosity=args.verbosity,
+            dry_run=dry_run,
+            skip_existing=env_config.get('skip_existing', False),
+            limit=env_config.get('limit'),
+        )
+
+    failed = run_closed(state, sources, run_one,
+                        verbosity=args.verbosity, dry_run=dry_run)
+    return 1 if failed else 0
 
 
 def list_publications() -> None:
@@ -472,9 +615,31 @@ def main() -> int:
         list_publications()
         return 0
 
+    if args.status and not args.closed:
+        parser.error("--status applies to --closed only")
+
     # Validate --source is provided when needed
     if (args.rss or args.local) and not args.source:
         parser.error("--source is required when using --rss or --local")
+
+    if args.force:
+        if args.all:
+            parser.error("--force cannot be used with --all: most "
+                         "ingestors do not support it (Trello #503)")
+        if args.publication:
+            forced = PublicationRegistry.get(args.publication)
+        elif args.rss:
+            forced = {'ingestor_class': 'IngentaIngestor'}
+        elif args.local:
+            forced = {'ingestor_class': 'LocalIngentaIngestor'}
+        else:
+            forced = None
+        if forced is not None:
+            try:
+                check_force(forced, True,
+                            bool(env_config.get('skip_existing', False)))
+            except ValueError as exc:
+                parser.error(str(exc))
 
     # Parse --pmcid into pmcids (strip optional PMC prefix)
     pmcids = None
@@ -503,6 +668,8 @@ def main() -> int:
             print(f"Using database: {args.database}")
 
         # Handle different ingestion modes
+        if args.closed:
+            return closed_sweep(db, args, env_config)
         if args.all:
             # Ingest from all predefined sources
             all_sources = PublicationRegistry.get_all()
@@ -537,6 +704,7 @@ def main() -> int:
                     download_text=args.download_text,
                     recheck_text=args.recheck_text,
                     pmcids=pmcids,
+                    force=args.force,
                 )
         elif args.publication:
             # Use predefined source
@@ -548,7 +716,7 @@ def main() -> int:
             # Warn on blocked sources unless we are asked not to.
             if config.get('blocked', False):
                 if not args.blocked:
-                    print(f"\nWarning blocked {key}.")
+                    print(f"\nWarning blocked {args.publication}.")
 
             if args.verbosity >= 2:
                 print(f"Using publication: {config['name']}")
@@ -570,6 +738,7 @@ def main() -> int:
                 download_text=args.download_text,
                 recheck_text=args.recheck_text,
                 pmcids=pmcids,
+                force=args.force,
             )
         elif args.rss:
             # Direct RSS mode - construct config dict
@@ -597,6 +766,7 @@ def main() -> int:
                 download_text=args.download_text,
                 recheck_text=args.recheck_text,
                 pmcids=pmcids,
+                force=args.force,
             )
         elif args.local:
             # Direct local mode - construct config dict
@@ -625,6 +795,7 @@ def main() -> int:
                 download_text=args.download_text,
                 recheck_text=args.recheck_text,
                 pmcids=pmcids,
+                force=args.force,
             )
 
         if args.verbosity >= 2:

@@ -212,3 +212,25 @@ class TestCanonicalizeBeforeBuildVocab:
 
     def test_canonicalize_json_is_a_v4_crf_step(self) -> None:
         assert 'canonicalize_json' in {s.name for s in load('v4_crf')}
+
+
+class TestClosedSourceSweep:
+    """One nightly line sweeps every closed source (bin/ingest --closed)
+    instead of a line per source; most nights it finds nothing to do."""
+
+    def _sweeps(self) -> List[CronLine]:
+        return [job for job in cron_lines()
+                if re.search(r'/opt/skol/bin/ingest --closed(\s|$)',
+                             job.command)]
+
+    def test_exactly_one_nightly_sweep(self) -> None:
+        sweeps = self._sweeps()
+        assert len(sweeps) == 1
+        job = sweeps[0]
+        assert job.schedule.split()[2:] == ['*', '*', '*']
+        assert job.user == 'skol'
+
+    def test_sweep_cannot_overlap_itself_and_is_logged(self) -> None:
+        job = self._sweeps()[0]
+        assert 'flock /var/lock/skol-closed.lock' in job.command
+        assert '${LOGDIR}/ingest-closed.log' in job.command

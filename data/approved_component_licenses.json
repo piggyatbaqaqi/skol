@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "rule": "Licences SKOL may use for software and models. Any OSI-approved licence is approved; non-commercial model licences are rejected (docs/plans/production-v5-execution.md, 2026-09-14). Exceptions and rejections below are operator decisions. Nothing reads this file at run time yet. See docs/approved-licenses.md.",
+  "osi_approved": true,
+  "reject_non_commercial": true,
+  "exceptions": [
+    {
+      "id": "CDLA-Permissive-2.0",
+      "basis": "Permissive data licence with no use or field restriction; OSI does not review data licences. Docling TableFormer weights (docling-project/docling-models). Trello JnXFTlbK.",
+      "decided_by": "operator",
+      "date": "2026-11-27"
+    }
+  ],
+  "rejected": [
+    {
+      "id": "LicenseRef-AI-Pubs-OpenRAIL-M-modified",
+      "basis": "Use restrictions; free only below $5M funding or revenue. Marker, Surya and Indra weights (Datalab). Trello JnXFTlbK.",
+      "decided_by": "operator",
+      "date": "2026-11-27"
+    }
+  ]
+}

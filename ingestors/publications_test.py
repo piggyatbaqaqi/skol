@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ingestors.publications import (  # type: ignore[import]
+from ingestors.publications import (  # type: ignore[import]  # noqa: E402
     PublicationRegistry,
 )
 
@@ -488,11 +488,14 @@ class TestPreviouslyOrphanJournalsResolved(unittest.TestCase):
         'Pap. Mich. Acad. Sci.':             'Papers of the Michigan Academy of Science',
         'Lloydia':                           'Lloydia',
         'Bull. Buffalo Soc. Nat. Sci.':      'Bulletin of the Buffalo Society of Natural Sciences',
-        'Contr. Univ. Mich. Herb.':          'Contributions from the University of Michigan Herbarium',
-        'Journal of the Elisha Mitchell Scientific Society': 'Journal of the Elisha Mitchell Scientific Society',
+        'Contr. Univ. Mich. Herb.':
+            'Contributions from the University of Michigan Herbarium',
+        'Journal of the Elisha Mitchell Scientific Society':
+            'Journal of the Elisha Mitchell Scientific Society',
         'Bulletin of the Lloyd Library':     'Bulletin of the Lloyd Library',
         'N. Amer. Fl. Ser. II':              'North American Flora',
-        'Universtiy of California Publications in Botany':  # typo in data
+        # typo in data
+        'Universtiy of California Publications in Botany':
             'University of California Publications in Botany',
     }
 
@@ -544,3 +547,90 @@ class TestEveryJournalHasAddress(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestCryptogamieFromInternetArchive(unittest.TestCase):
+    """The operator chose the MNHN whole-issue uploads on the Internet
+    Archive (2026-12-06): mycology only for now, Cryptogamie Mycologie
+    and its predecessor Revue de mycologie, one source each so each
+    issue gets its own journal."""
+
+    CREATOR = 'creator:"Laboratoire de cryptogamie, Paris Auteur"'
+
+    def test_cryptogamie_mycologie_ia(self):
+        config = PublicationRegistry.get('cryptogamie-mycologie-ia')
+        self.assertIsNotNone(config)
+        self.assertEqual(config['ingestor_class'], 'InternetArchiveIngestor')
+        self.assertEqual(config['journal'], 'cryptogamie-mycologie')
+        self.assertEqual(config['source'], 'internet-archive')
+        self.assertEqual(
+            config['query'],
+            f'{self.CREATOR} AND title:"Cryptogamie. Mycologie"')
+        self.assertNotIn('collection', config)
+
+    def test_revue_de_mycologie_ia(self):
+        config = PublicationRegistry.get('revue-de-mycologie-ia')
+        self.assertIsNotNone(config)
+        self.assertEqual(config['ingestor_class'], 'InternetArchiveIngestor')
+        self.assertEqual(config['journal'], 'revue-de-mycologie')
+        self.assertEqual(config['source'], 'internet-archive')
+        self.assertEqual(config['query'],
+                         f'{self.CREATOR} AND title:"Revue de mycologie"')
+
+    def test_revue_de_mycologie_journal(self):
+        entry = PublicationRegistry.get_journal('revue-de-mycologie')
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry['name'], 'Revue de Mycologie')
+        self.assertEqual(
+            PublicationRegistry.get_journal('Revue de mycologie')['name'],
+            'Revue de Mycologie')
+
+
+# -- Closed sources: not expected to grow, swept by bin/ingest --closed
+# instead of a cron line each (ingestors/closed_sources.py).
+
+CRON = Path(__file__).resolve().parent.parent / 'debian' / 'skol.cron'
+
+# Operator, 2026-12-12: single works, a dead author's corpus, and
+# ceased journals.
+EXPECTED_CLOSED = {
+    'lloyd-mycological-writings', 'mcilvaine-bhl', 'buller-bhl',
+    'kauffman-bhl', 'phaeocollybia-norvell-bhl', 'schweinitz-icones-bhl',
+    'revue-mycologique-bhl', 'systema-mycologicum-bhl', 'fries-bhl',
+    'fries-openlibrary', 'fries-elenchus-ia', 'jmycology-ia',
+    'revue-de-mycologie-ia',
+}
+
+
+def test_closed_sources_are_the_entries_marked_closed() -> None:
+    closed = PublicationRegistry.closed_sources()
+    assert list(closed) == [
+        key for key, config in PublicationRegistry.SOURCES.items()
+        if config.get('closed') is True]
+    assert all(closed[k] is PublicationRegistry.SOURCES[k] for k in closed)
+
+
+def test_expected_sources_are_closed() -> None:
+    assert EXPECTED_CLOSED <= set(PublicationRegistry.closed_sources())
+
+
+def test_every_bhl_source_is_closed() -> None:
+    # A BHL title or dead author's corpus does not grow by publication;
+    # a new BHL scan is found by the next sweep after an entry changes.
+    bhl = {k for k, c in PublicationRegistry.SOURCES.items()
+           if c.get('ingestor_class') == 'BhlIngestor'}
+    assert bhl <= set(PublicationRegistry.closed_sources())
+
+
+def test_closed_flag_is_boolean() -> None:
+    for key, config in PublicationRegistry.SOURCES.items():
+        if 'closed' in config:
+            assert isinstance(config['closed'], bool), key
+
+
+def test_no_closed_source_has_its_own_cron_line() -> None:
+    cron = CRON.read_text()
+    for key, config in PublicationRegistry.SOURCES.items():
+        if config.get('closed'):
+            assert not re.search(
+                rf'--publication {re.escape(key)}(\s|$)', cron), key

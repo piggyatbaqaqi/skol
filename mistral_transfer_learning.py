@@ -6,17 +6,10 @@ from species descriptions. It includes functions for data loading, prompt genera
 tokenization, model configuration, and evaluation metrics.
 """
 
-import os
-import sys
 import json
 import io
 import glob
-import random
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Set
-
-import numpy as np
-from numpy.linalg import norm
+from typing import Any, Dict, List, Literal, Optional, Tuple, Set
 
 # Deep learning imports
 import torch
@@ -24,10 +17,9 @@ from transformers import (
     AutoTokenizer,
     AutoModelForCausalLM,
     BitsAndBytesConfig,
-    TrainingArguments,
-    Trainer
+    PreTrainedModel,
+    PreTrainedTokenizerBase,
 )
-from huggingface_hub import login
 from peft import (
     LoraConfig,
     get_peft_model,
@@ -48,10 +40,14 @@ DEFAULT_MAX_LENGTH = 2048
 BASE_MODEL_ID = "mistralai/Mistral-7B-Instruct-v0.3"
 
 # Default prompt for feature extraction
-DEFAULT_PROMPT = '''Please extract features, subfeatures, optional subsubfeatures, and values from the following species description.
-Format the output as JSON.
-The top level of the JSON is feature names. The next level in is subfeature names . The optional next level in is subsubfeature names.
-The innermost layer is lists of string-valued values.
+DEFAULT_PROMPT = (
+    'Please extract features, subfeatures, optional subsubfeatures, and'
+    ' values from the following species description.\n'
+    'Format the output as JSON.\n'
+    'The top level of the JSON is feature names. The next level in is'
+    ' subfeature names . The optional next level in is subsubfeature'
+    ' names.\n'
+) + '''The innermost layer is lists of string-valued values.
 Lists are only present at the innermost level of the JSON.
 Feature values that are comma-separated strings should be broken down into separate values.
 Translate Latin paragraphs to English.
@@ -135,7 +131,7 @@ def load_json_training(filename: str) -> List[Dict[str, Any]]:
 
     state = 'START'  # 'description', 'result'
     with open(filename, "r", encoding="utf-8") as file:
-        lines = []
+        lines: List[str] = []
         description = ''
         for line in file:
             if line.startswith('Send to LLM:'):
@@ -170,7 +166,9 @@ def load_json_training(filename: str) -> List[Dict[str, Any]]:
 
 
 # Dataset Preparation
-def create_train_eval_test_split(json_training: List[Dict[str, Any]]) -> Tuple[datasets.Dataset, datasets.Dataset, datasets.Dataset]:
+def create_train_eval_test_split(
+        json_training: List[Dict[str, Any]]
+) -> Tuple[datasets.Dataset, datasets.Dataset, datasets.Dataset]:
     """
     Split training data into train, eval, and test datasets.
 
@@ -226,7 +224,7 @@ def create_lora_config(
     r: int = 8,
     lora_alpha: int = 16,
     lora_dropout: float = 0.05,
-    bias: str = "none",
+    bias: Literal["none", "all", "lora_only"] = "none",
     task_type: str = "CAUSAL_LM"
 ) -> LoraConfig:
     """
@@ -298,7 +296,7 @@ def print_trainable_parameters(model):
 def create_tokenizer(
     model_id: str = BASE_MODEL_ID,
     max_length: int = DEFAULT_MAX_LENGTH
-) -> AutoTokenizer:
+) -> PreTrainedTokenizerBase:
     """
     Create and configure a tokenizer.
 
@@ -371,7 +369,7 @@ def load_base_model(
     device_map: str = "auto",
     trust_remote_code: bool = True,
     use_auth_token: bool = True
-) -> AutoModelForCausalLM:
+) -> PreTrainedModel:
     """
     Load a base model with optional quantization.
 
@@ -393,7 +391,7 @@ def load_base_model(
         quantization_config=bnb_config,
         device_map=device_map,
         trust_remote_code=trust_remote_code,
-        use_auth_token=use_auth_token
+        token=use_auth_token
     )
     return model
 
@@ -453,6 +451,12 @@ def enable_multi_gpu(model):
 
 
 # JSON Extraction and Evaluation
+def _json_object(text: str) -> Dict[str, Any]:
+    """``json.loads`` for text holding a JSON object."""
+    result: Dict[str, Any] = json.loads(text)
+    return result
+
+
 def extract_json(md: str) -> Dict[str, Any]:
     """
     Extract the first JSON object from a Markdown string.
@@ -464,21 +468,21 @@ def extract_json(md: str) -> Dict[str, Any]:
         Parsed JSON object
     """
     state = "START"
-    lines = []
+    lines: List[str] = []
     with io.StringIO(md) as f:
         for line in f:
             if line.startswith('```json') or line.startswith("result:"):
                 state = "RECORDING"
             elif line.startswith('```'):
                 state = "END"
-                return json.loads("\n".join(lines))
+                return _json_object("\n".join(lines))
             elif line.startswith("}"):
                 lines.append(line)
                 state = "END"
-                return json.loads("\n".join(lines))
+                return _json_object("\n".join(lines))
             elif state == "RECORDING":
                 lines.append(line)
-    return json.loads("\n".join(lines))
+    return _json_object("\n".join(lines))
 
 
 def key_value_sets(json_obj) -> Tuple[Set, Set]:
@@ -586,7 +590,8 @@ def generate_response(
             max_new_tokens=max_new_tokens,
             pad_token_id=2
         )[0]
-        return tokenizer.decode(output, skip_special_tokens=True)
+        decoded: str = tokenizer.decode(output, skip_special_tokens=True)
+        return decoded
 
 
 def compare_models(

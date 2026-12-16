@@ -6,12 +6,11 @@ interface for different data source ingestors.
 """
 
 import os
-import time
 from abc import ABC, abstractmethod
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote
 from urllib.robotparser import RobotFileParser
 
 import bibtexparser
@@ -34,12 +33,21 @@ class Ingestor(ABC):
     source-specific transformations and URL formatting.
     """
 
+    # True when the ingestor honours ``force`` (download again and
+    # replace attachments).  bin/ingest.py refuses --force otherwise,
+    # rather than let **kwargs swallow it (Trello #503).
+    SUPPORTS_FORCE: bool = False
+
     db: couchdb.Database
     user_agent: str
     robot_parser: RobotFileParser
     verbosity: int
     local_pdf_map: Dict[str, str]
     http_client: RateLimitedHttpClient
+    # What a rerun should retry (a download error, missing metadata),
+    # as opposed to a policy skip.  bin/ingest --closed counts a source
+    # done only when its run leaves this empty.
+    failures: List[str]
 
     def __init__(
         self,
@@ -72,7 +80,8 @@ class Ingestor(ABC):
             rate_limit_min_ms: Minimum delay between requests in milliseconds (default: 1000)
             rate_limit_max_ms: Maximum delay between requests in milliseconds (default: 5000)
             max_retries: Maximum retry attempts for 429 rate limit errors (default: 3)
-            retry_base_wait_time: Initial wait time in seconds for exponential backoff (default: 60)
+            retry_base_wait_time: Initial wait time in seconds for
+                exponential backoff (default: 60)
             retry_backoff_multiplier: Multiplier for exponential backoff (default: 2.0)
             http_client: Optional pre-configured RateLimitedHttpClient instance
             **kwargs: Additional parameters (ignored by base class, used by subclasses)
@@ -82,6 +91,7 @@ class Ingestor(ABC):
         self.robot_parser = robot_parser
         self.verbosity = verbosity
         self.local_pdf_map = local_pdf_map if local_pdf_map is not None else {}
+        self.failures = []
 
         # Use provided http_client or create a new one
         if http_client is not None:
@@ -121,6 +131,10 @@ class Ingestor(ABC):
     # Backward compatibility properties (delegate to http_client)
     # -------------------------------------------------------------------------
 
+    def record_failure(self, message: str) -> None:
+        """Note something a rerun should retry."""
+        self.failures.append(message)
+
     @property
     def last_fetch_time(self) -> Optional[float]:
         """Last fetch time (delegated to http_client)."""
@@ -139,21 +153,9 @@ class Ingestor(ABC):
     # Rate limiting methods (delegate to http_client)
     # -------------------------------------------------------------------------
 
-    def _apply_rate_limit(self) -> None:
-        """Apply rate limiting before making an HTTP request."""
-        self.http_client._apply_rate_limit()
-
-    def _check_suppression(self, url: str) -> Optional[requests.Response]:
-        """Check if the domain of the given URL is suppressed."""
-        return self.http_client._check_suppression(url)
-
     def _get_with_rate_limit(self, url: str, **kwargs: Any) -> requests.Response:
         """Wrapper for requests.get() that respects rate limiting."""
         return self.http_client.get(url, **kwargs)
-
-    def _register_suppression(self, url: str) -> None:
-        """Register a domain as suppressed due to 403 Forbidden."""
-        self.http_client._register_suppression(url)
 
     def _retry_with_backoff(self, func, *args, operation_name: str = "operation", **kwargs):
         """Execute a function with exponential backoff retry logic."""
@@ -314,7 +316,8 @@ class Ingestor(ABC):
             if doc_exists:
                 # Document exists - check if it has PDF attachment
                 existing_doc = self.db[doc['_id']]
-                has_pdf = '_attachments' in existing_doc and 'article.pdf' in existing_doc['_attachments']
+                has_pdf = ('_attachments' in existing_doc
+                           and 'article.pdf' in existing_doc['_attachments'])
 
                 if has_pdf:
                     # Document has PDF, skip it
@@ -374,7 +377,8 @@ class Ingestor(ABC):
                     continue
                 if response.status_code != 200:
                     if self.verbosity >= 1:
-                        print(f"  Failed to download PDF: {pdf_url} (status code {response.status_code})")
+                        print(f"  Failed to download PDF: {pdf_url} "
+                              f"(status code {response.status_code})")
                     # Save download error to document
                     try:
                         fresh_doc = self.db[doc['_id']]
@@ -543,7 +547,8 @@ class Ingestor(ABC):
             bibtex_response = self._get_with_rate_limit(bibtex_link, stream=False)
             if bibtex_response.status_code != 200:
                 if self.verbosity >= 1:
-                    print(f"  Failed to download BibTeX: {bibtex_link} (status code {bibtex_response.status_code})")
+                    print(f"  Failed to download BibTeX: {bibtex_link} "
+                          f"(status code {bibtex_response.status_code})")
                 continue
             self.ingest_from_bibtex(
                 content=bibtex_response.content,

@@ -230,7 +230,7 @@ class PensoftIngestor(Ingestor):
         # Find all links and filter for issue links
         # Note: Issue links can be absolute (/issue/ID) or relative (issue/ID/)
         for link in soup.find_all('a', href=True):
-            href = link.get('href', '')
+            href = str(link.get('href', ''))
 
             # Check if this is an issue link (matches both absolute and relative)
             if not href or 'issue/' not in href:
@@ -251,7 +251,7 @@ class PensoftIngestor(Ingestor):
             if not text:
                 img = link.find('img')
                 if img:
-                    text = img.get('alt', '') or img.get('title', '')
+                    text = str(img.get('alt', '') or img.get('title', ''))
 
             # Look for "MycoKeys 126" or just "126" pattern
             number_match = re.search(r'(?:MycoKeys\s+)?(\d+)', text, re.IGNORECASE)
@@ -436,7 +436,7 @@ class PensoftIngestor(Ingestor):
         # Look for pagination links (numbered page links)
         page_numbers = []
         for link in soup.find_all('a', href=True):
-            href = link.get('href', '')
+            href = str(link.get('href', ''))
             if not href or ('?p=' not in href and '&p=' not in href):
                 continue
 
@@ -452,7 +452,7 @@ class PensoftIngestor(Ingestor):
 
     def ingest_from_issues(
         self,
-        issues_url: str = None,
+        issues_url: Optional[str] = None,
         max_issues: Optional[int] = None
     ) -> None:
         """
@@ -495,6 +495,7 @@ class PensoftIngestor(Ingestor):
 
         # Keep fetching pages until we get no new issues
         while True:
+            page_soup: Optional[BeautifulSoup]
             if page_num == 0:
                 page_soup = issues_soup
             else:

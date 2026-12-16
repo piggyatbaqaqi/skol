@@ -53,6 +53,7 @@ class BhlIngestor(Ingestor):
     bibliography_id: Optional[str]
     creator_id: Optional[str]
     title_ids: Optional[Set[str]]
+    include_parts: bool
     license_assertion: Optional[Dict[str, str]]
     api_key: str
     license_policy: LicensePolicy
@@ -65,6 +66,7 @@ class BhlIngestor(Ingestor):
         bibliography_id: Optional[str] = None,
         creator_id: Optional[str] = None,
         title_ids: Optional[List[str]] = None,
+        include_parts: bool = True,
         api_key: Optional[str] = None,
         license_policy: Optional[LicensePolicy] = None,
         limit: Optional[int] = None,
@@ -83,6 +85,10 @@ class BhlIngestor(Ingestor):
                 creator's titles (the creator's parts are kept whatever
                 title holds them).  None keeps every title; [] keeps
                 only parts.
+            include_parts: Creator mode only: also store the volume
+                holding each of the creator's parts.  False keeps the
+                creator's titles alone (Fries: his parts are letters
+                and Swedish botanical essays).
             api_key: BHL API key; default ``BHL_API_KEY`` from the
                 environment or ~/.skol_env (env_config).  Raises
                 ValueError if neither is set.
@@ -111,6 +117,9 @@ class BhlIngestor(Ingestor):
             raise ValueError('title_ids applies to creator_id only.')
         self.title_ids = ({str(t) for t in title_ids}
                           if title_ids is not None else None)
+        if not include_parts and self.creator_id is None:
+            raise ValueError('include_parts applies to creator_id only.')
+        self.include_parts = include_parts
         key = api_key or _env_api_key()
         if not key:
             raise ValueError(
@@ -146,8 +155,7 @@ class BhlIngestor(Ingestor):
         titles = self.api('GetTitleMetadata', id=self.bibliography_id,
                           items='t')
         if not titles:
-            if self.verbosity >= 1:
-                print(f"BHL title {self.bibliography_id}: no metadata")
+            self._fail(f"BHL title {self.bibliography_id}: no metadata")
             return
         title = titles[0]
         stored = 0
@@ -182,8 +190,7 @@ class BhlIngestor(Ingestor):
         authors = self.api('GetAuthorMetadata', id=self.creator_id,
                            pubs='t')
         if not authors:
-            if self.verbosity >= 1:
-                print(f"BHL creator {self.creator_id}: no metadata")
+            self._fail(f"BHL creator {self.creator_id}: no metadata")
             return
         publications = authors[0].get('Publications') or []
         titles: Dict[str, Dict[str, Any]] = {}
@@ -216,6 +223,14 @@ class BhlIngestor(Ingestor):
                     seen.add(item_id)
                     yield found[0], item_id
 
+        if not self.include_parts:
+            skipped = sum(1 for pub in publications
+                          if pub.get('BHLType') == 'Part')
+            if skipped and self.verbosity >= 2:
+                print(f"BHL creator {self.creator_id}: {skipped} parts "
+                      f"skipped (include_parts is off)")
+            return
+
         for pub in publications:
             if pub.get('BHLType') != 'Part':
                 continue
@@ -244,14 +259,20 @@ class BhlIngestor(Ingestor):
         """Ingest one volume; True if it was stored (or would be, in a
         dry run)."""
         def skip(reason: str) -> bool:
+            """A policy skip: rerunning cannot change it."""
             if self.verbosity >= 2:
                 print(f"BHL item {item_id}: skipped, {reason}")
+            return False
+
+        def fail(reason: str) -> bool:
+            """A failure a rerun may get past (Ingestor.failures)."""
+            self._fail(f"BHL item {item_id}: {reason}")
             return False
 
         items = self.api('GetItemMetadata', id=item_id, pages='t',
                          parts='t')
         if not items:
-            return skip('no item metadata')
+            return fail('no item metadata')
         item = items[0]
         pdf_url = self.ia_pdf_url(item)
         if pdf_url is None:
@@ -264,12 +285,16 @@ class BhlIngestor(Ingestor):
         item_lic = self.item_license(item)
         parts: List[Dict[str, Any]] = []
         for summary in item.get('Parts') or []:
-            meta = self.api('GetPartMetadata', id=str(summary['PartID']),
-                            pages='t')
-            if meta:
-                parts.append(self.part_record(
-                    meta[0], pages, item_lic,
-                    item_year=self.volume_year(item)))
+            part_id = str(summary['PartID'])
+            meta = self.api('GetPartMetadata', id=part_id, pages='t')
+            if not meta:
+                # Dropping the part would leave its pages under the
+                # volume licence: an ND part would be stored unredacted.
+                return fail(f"no metadata for part {part_id}; cannot "
+                            f"place its pages")
+            parts.append(self.part_record(
+                meta[0], pages, item_lic,
+                item_year=self.volume_year(item)))
 
         unplaced = [p['bhl_part_id'] for p in parts
                     if not p['approved'] and p['pdf_page_ranges'] is None]
@@ -290,12 +315,12 @@ class BhlIngestor(Ingestor):
         try:
             response = self._get_with_rate_limit(pdf_url)
         except Exception as e:
-            return skip(f"download failed ({type(e).__name__})")
+            return fail(f"download failed ({type(e).__name__})")
         if response.status_code != 200:
-            return skip(f"download failed (HTTP {response.status_code})")
+            return fail(f"download failed (HTTP {response.status_code})")
         pdf_bytes: bytes = response.content
         if not pdf_bytes.startswith(b'%PDF'):
-            return skip('download is not a PDF')
+            return fail('download is not a PDF')
 
         doc = self.volume_doc(title, item, parts, item_lic, pdf_url)
         if self._asserted(item_lic):
@@ -303,7 +328,7 @@ class BhlIngestor(Ingestor):
         doc.update(self.ia_metadata(str(item['SourceIdentifier']).strip()))
         expected_md5 = doc.get('ia_pdf_md5')
         if expected_md5 and hashlib.md5(pdf_bytes).hexdigest() != expected_md5:
-            return skip('download does not match IA\'s md5 (corrupt or '
+            return fail('download does not match IA\'s md5 (corrupt or '
                         'truncated); a rerun retries it')
         if self.pdf_page_count(pdf_bytes) != len(pages):
             if not all(keep):
@@ -317,7 +342,7 @@ class BhlIngestor(Ingestor):
                 doc['complete_volume'] = self._save_complete_volume(
                     pdf_url, pdf_bytes)
             except (OSError, ValueError) as e:
-                return skip(f"could not keep the complete copy "
+                return fail(f"could not keep the complete copy "
                             f"({type(e).__name__}: {e})")
             pdf_bytes = self.redact_pdf(pdf_bytes, keep)
             doc['withheld_pages'] = [
@@ -326,6 +351,12 @@ class BhlIngestor(Ingestor):
             print(f"Adding {pdf_url} ({len(parts)} parts)")
         self._store_volume(doc, pdf_bytes)
         return True
+
+    def _fail(self, message: str) -> None:
+        """Print and record a failure a rerun may get past."""
+        if self.verbosity >= 1:
+            print(f"{message} (failure)")
+        self.record_failure(message)
 
     def api(self, op: str, **params: Any) -> Optional[Any]:
         """

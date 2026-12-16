@@ -285,6 +285,18 @@ class TestConstruction:
         with pytest.raises(ValueError, match='creator_id'):
             _make(title_ids=['5397'])
 
+    def test_include_parts_default_true(self) -> None:
+        assert _make(bibliography_id=None, creator_id='178257') \
+            .include_parts is True
+
+    def test_include_parts_false_stored(self) -> None:
+        assert _make(bibliography_id=None, creator_id='178257',
+                     include_parts=False).include_parts is False
+
+    def test_include_parts_false_needs_a_creator(self) -> None:
+        with pytest.raises(ValueError, match='creator_id'):
+            _make(include_parts=False)
+
     @pytest.mark.parametrize('ids', [
         {'bibliography_id': None, 'creator_id': None},
         {'bibliography_id': '19766', 'creator_id': '3484'},
@@ -849,6 +861,104 @@ class TestIngest:
         ing._get_with_rate_limit.assert_not_called()  # type: ignore
         assert self.stored == []
 
+    # -- Failures: what a later sweep should retry (Ingestor.failures).
+    # Policy skips (licence, already stored, not an IA scan) are not
+    # failures: rerunning cannot change them.
+
+    def _failing(self, op: str, ing: BhlIngestor) -> BhlIngestor:
+        """Make API operation ``op`` fail (api() returns None)."""
+        real = ing.api.side_effect  # type: ignore[attr-defined]
+
+        def api(name: str, **params: Any) -> Any:
+            return None if name == op else real(name, **params)
+
+        ing.api.side_effect = api  # type: ignore[attr-defined]
+        return ing
+
+    @pytest.mark.parametrize('error', [
+        ConnectionError('boom'), TimeoutError('slow')])
+    def test_download_error_is_a_failure(self, error: Exception) -> None:
+        ing = self._ing([PART_NOTES])
+        ing._get_with_rate_limit.side_effect = error  # type: ignore
+        ing.ingest()
+        assert self.stored == []
+        assert len(ing.failures) == 1
+        assert 'BHL item 59611' in ing.failures[0]
+        assert type(error).__name__ in ing.failures[0]
+
+    def test_http_error_is_a_failure(self) -> None:
+        ing = self._ing([PART_NOTES])
+        ing._get_with_rate_limit.return_value = MagicMock(  # type: ignore
+            status_code=503, content=b'')
+        ing.ingest()
+        assert len(ing.failures) == 1
+        assert 'HTTP 503' in ing.failures[0]
+
+    def test_not_a_pdf_is_a_failure(self) -> None:
+        ing = self._ing([PART_NOTES])
+        ing._get_with_rate_limit.return_value = MagicMock(  # type: ignore
+            status_code=200, content=b'<html>nope</html>')
+        ing.ingest()
+        assert len(ing.failures) == 1
+
+    def test_md5_mismatch_is_a_failure(self) -> None:
+        ing = self._ing([PART_NOTES])
+        ing.ia_metadata.return_value = {  # type: ignore
+            'ia_pdf_md5': '0' * 32}
+        ing.ingest()
+        assert len(ing.failures) == 1
+        assert 'md5' in ing.failures[0]
+
+    def test_complete_copy_failure_is_a_failure(self) -> None:
+        nd = dict(PART_NOTES, LicenseUrl=(
+            'https://creativecommons.org/licenses/by-nd/4.0/'))
+        ing = self._ing([PART_INTRO, nd])
+        ing._save_complete_volume = MagicMock(  # type: ignore[method-assign]
+            side_effect=OSError('disk full'))
+        ing.ingest()
+        assert len(ing.failures) == 1
+
+    @pytest.mark.parametrize('op', ['GetTitleMetadata', 'GetItemMetadata'])
+    def test_missing_title_or_item_metadata_is_a_failure(
+            self, op: str) -> None:
+        ing = self._failing(op, self._ing([PART_NOTES]))
+        ing.ingest()
+        assert self.stored == []
+        assert len(ing.failures) == 1
+
+    def test_missing_part_metadata_stores_nothing_and_is_a_failure(
+            self) -> None:
+        # Dropping the part would leave its pages under the volume
+        # licence: an ND part would be stored unredacted.
+        nd = dict(PART_NOTES, LicenseUrl=(
+            'https://creativecommons.org/licenses/by-nd/4.0/'))
+        ing = self._failing('GetPartMetadata', self._ing([PART_INTRO, nd]))
+        ing.ingest()
+        assert self.stored == []
+        assert len(ing.failures) == 1
+        assert 'part' in ing.failures[0].lower()
+
+    def test_policy_skips_are_not_failures(self) -> None:
+        item = dict(ITEM, CopyrightStatus='Not specified')
+        intro = dict(PART_INTRO, RightsStatus='Other')
+        ing = self._ing([intro], item=item)  # nothing approved
+        ing.ingest()
+        assert self.stored == []
+        assert ing.failures == []
+
+    def test_already_stored_is_not_a_failure(self) -> None:
+        ing = self._ing([PART_NOTES])
+        ing._is_url_ingested = MagicMock(  # type: ignore[method-assign]
+            return_value=True)
+        ing.ingest()
+        assert ing.failures == []
+
+    def test_a_stored_volume_is_not_a_failure(self) -> None:
+        ing = self._ing([PART_NOTES])
+        ing.ingest()
+        assert len(self.stored) == 1
+        assert ing.failures == []
+
     def test_download_that_is_not_a_pdf_is_skipped(self) -> None:
         ing = self._ing([PART_NOTES])
         ing._get_with_rate_limit.return_value = MagicMock(  # type: ignore
@@ -1000,6 +1110,13 @@ class TestCreatorMode:
             side_effect=visit)
         return ing
 
+    def test_missing_author_metadata_is_a_failure(self) -> None:
+        ing = self._ing(author={})
+        ing.ingest()
+        assert self.visits == []
+        assert len(ing.failures) == 1
+        assert 'creator 3484' in ing.failures[0]
+
     def test_titles_first_then_the_volume_holding_each_part(self) -> None:
         ing = self._ing()
         ing.ingest()
@@ -1094,6 +1211,31 @@ class TestCreatorMode:
         ing.ingest()
         out = capsys.readouterr().out
         assert '17712' in out and 'Essays on wheat' in out
+
+    # -- include_parts (Fries: his parts are letters to Asa Gray and
+    #    Swedish botanical essays, not mycology)
+
+    def test_without_parts_only_title_volumes_are_visited(self) -> None:
+        ing = self._ing(include_parts=False)
+        ing.ingest()
+        assert [v[1] for v in self.visits] == ['2001', '2002']
+
+    def test_without_parts_no_part_metadata_is_requested(self) -> None:
+        ing = self._ing(include_parts=False)
+        ing.ingest()
+        ops = [c.args[0] for c in ing.api.call_args_list]  # type: ignore
+        assert 'GetPartMetadata' not in ops
+
+    def test_skipped_parts_are_counted_in_the_report(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        ing = self._ing(include_parts=False, verbosity=2)
+        ing.ingest()
+        assert '2 parts skipped' in capsys.readouterr().out
+
+    def test_without_parts_title_ids_still_apply(self) -> None:
+        ing = self._two_titles(title_ids=['17712'], include_parts=False)
+        ing.ingest()
+        assert [v[1] for v in self.visits] == ['3001']
 
 
 class TestStoreVolume:

@@ -57,11 +57,14 @@ dependencies = [
     "bibtexparser>=2.0.0b3",
     "feedparser>=6.0.12",
     "beautifulsoup4>=4.14.2",
-    "pypaperretriever>=1.0.1.post7",  # HttpClient.post()
+    "pypaperretriever>=1.0.1.post9",  # allows PyMuPDF 2.x
     # Linear-chain CRF on top of torch — used by v4 layout + treatment
     # passes (skol_classifier/v4/crf_layout.py imports torchcrf
     # unconditionally at module load).
     "pytorch-crf>=0.7.2",
+    # Docling documents are read through docling-core's API
+    # (ingestors/docling_reader.py, docs/structure_ocr.md §12).
+    "docling-core>=2.108,<3",
 ]
 
 [project.optional-dependencies]
@@ -73,10 +76,10 @@ ml = [
     # torch / transformers, not TF.  TF also doesn't ship for Python 3.14
     # yet, so listing it as an optional dep would break `pip install`.
     "torch",
-    "transformers>=4.44.0",
-    "sentence-transformers[onnx-gpu]>=3.0.1",
+    "transformers>=5.0",
+    "sentence-transformers>=6.0",
     "accelerate>=1.12.0",
-    "huggingface-hub>=0.35.0,<1.0",
+    "huggingface-hub>=2.4",
     "peft>=0.7.0",
     "protobuf",
     "sentencepiece",
@@ -84,9 +87,14 @@ ml = [
     "spark-nlp",
 ]
 pdf = [
-    "PyMuPDF>=1.23.0",
+    # 2.2: pdf_to_text drops TEXT_DEHYPHENATE so article.txt matches 1.28.
+    "PyMuPDF>=2.2,<3",
     "pymupdf4llm>=0.2.0",
     "pytesseract",
+    # bin/ocr_bakeoff_review.py renders the scan hand-check rubric.
+    "markdown-it-py>=3.0",
+    # bin/ocr_bakeoff_handcheck.py: edit distances.
+    "rapidfuzz>=3.0",
 ]
 ingest = [
     "habanero",
@@ -98,7 +106,8 @@ ingest = [
     # skol_classifier/v4/, so they can't be optional.
 ]
 mcp = [
-    "mcp>=1.22.0",
+    # 2.x drops the decorator API couchdb_mcp_server.py uses.
+    "mcp>=1.25.0,<2",
 ]
 neo4j = [
     "neo4j",

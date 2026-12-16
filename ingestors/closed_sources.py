@@ -1,0 +1,97 @@
+"""Which closed sources this database has finished ingesting.
+
+A *closed* source is one that is not expected to grow (a single work, a
+ceased journal): ``'closed': True`` in its ``PublicationRegistry.SOURCES``
+entry.  Instead of a cron line each, ``bin/ingest --closed`` sweeps
+every closed source this database has not finished, and this module
+keeps the record of what is finished.
+
+The record lives in the ingest database itself, as the ``_local``
+document ``_local/closed-sources``: "done" then means done *in this
+database*.  ``_local`` documents are not replicated, so a database
+pulled from another machine sweeps once and finds everything stored,
+rather than trusting the other machine's record.
+
+A source is done when a run of it finished with no failures (see
+``Ingestor.failures``) under the registry entry it has now: each record
+keeps a hash of the entry, so editing a source makes it pending again.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime
+from typing import Any, Dict, List
+
+STATE_DOC_ID = '_local/closed-sources'
+
+DONE = 'done'
+FAILED = 'failed'
+PENDING = 'pending'
+CHANGED = 'changed'
+
+
+def entry_hash(config: Dict[str, Any]) -> str:
+    """A stable digest of a registry entry (independent of key order)."""
+    text = json.dumps(config, sort_keys=True, default=str,
+                      separators=(',', ':'))
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+class ClosedSourceState:
+    """The per-database record of finished closed sources."""
+
+    def __init__(self, db: Any) -> None:
+        self.db = db
+        doc = db.get(STATE_DOC_ID)
+        self.doc: Dict[str, Any] = (
+            doc if doc is not None else {'_id': STATE_DOC_ID})
+        self.doc.setdefault('sources', {})
+
+    @property
+    def _records(self) -> Dict[str, Dict[str, Any]]:
+        records: Dict[str, Dict[str, Any]] = self.doc['sources']
+        return records
+
+    def status_of(self, key: str, config: Dict[str, Any]) -> str:
+        """DONE, FAILED, PENDING (never run) or CHANGED (done under an
+        earlier registry entry)."""
+        record = self._records.get(key)
+        if record is None:
+            return PENDING
+        if record.get('hash') != entry_hash(config):
+            return CHANGED
+        return FAILED if record.get('status') == FAILED else DONE
+
+    def pending(self, sources: Dict[str, Dict[str, Any]]) -> List[str]:
+        """Keys of the sources not DONE, in the order given."""
+        return [key for key, config in sources.items()
+                if self.status_of(key, config) != DONE]
+
+    def record(self, key: str, config: Dict[str, Any],
+               failures: List[str], when: datetime) -> None:
+        """Record a finished run: DONE with no failures, else FAILED."""
+        self._records[key] = {
+            'hash': entry_hash(config),
+            'status': FAILED if failures else DONE,
+            'when': when.isoformat(),
+            'failures': list(failures),
+        }
+
+    def save(self) -> None:
+        """Write the record back to the database (``save`` sets the new
+        ``_rev`` on the document, so saving again does not conflict)."""
+        self.db.save(self.doc)
+
+    def rows(self, sources: Dict[str, Dict[str, Any]]
+             ) -> List[Dict[str, Any]]:
+        """One row per source for ``--closed --status``: key, status,
+        when, failures."""
+        rows = []
+        for key, config in sources.items():
+            record = self._records.get(key) or {}
+            rows.append({'key': key,
+                         'status': self.status_of(key, config),
+                         'when': record.get('when'),
+                         'failures': list(record.get('failures') or [])})
+        return rows

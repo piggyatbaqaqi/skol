@@ -22,7 +22,6 @@ django.setup()
 
 import pytest  # noqa: E402
 from django.contrib.auth.models import User  # noqa: E402
-from django.test import TestCase  # noqa: E402
 
 from search.models import Collection, SearchHistory, UserSettings  # noqa: E402
 
@@ -104,7 +103,8 @@ class TestSectionFlaggedCollections:
 @pytest.mark.django_db
 class TestSectionFlaggedComments:
     def test_couchdb_error_handled(self, since, site_url):
-        with patch('search.comment_service.get_comments_db', side_effect=Exception('conn refused')):
+        with patch('search.comment_service.get_comments_db',
+                   side_effect=Exception('conn refused')):
             result = daily_report.section_flagged_comments(since, site_url)
             assert 'CouchDB error' in result
 
@@ -209,7 +209,12 @@ class TestSectionSystemTotals:
 @pytest.mark.django_db
 class TestGenerateReport:
     def test_report_has_header_and_footer(self):
-        with patch.dict(os.environ, {'SKOL_SITE_URL': 'https://test.com/skol'}):
+        # section_flagged_comments reads CouchDB; give it an empty db.
+        comments_db = MagicMock()
+        comments_db.view.return_value = []
+        with patch.dict(os.environ, {'SKOL_SITE_URL': 'https://test.com/skol'}), \
+                patch('search.comment_service.get_comments_db',
+                      return_value=comments_db):
             report = daily_report.generate_report(days=7)
             assert 'SKOL Daily Admin Report' in report
             assert 'Generated:' in report

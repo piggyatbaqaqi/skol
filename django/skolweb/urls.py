@@ -4,45 +4,72 @@ URL configuration for skolweb project.
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import TemplateView
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.conf import settings
 import sys
 from pathlib import Path
+from typing import Any, Dict, Optional
+from urllib.parse import quote
 
 
-def pdf_viewer(request, treatment_id=None):
+def _viewer_page(raw: Optional[str]) -> int:
+    """The ``page`` query parameter as a positive integer; 1 for
+    anything else.  It goes into the frame's URL fragment."""
+    try:
+        page = int(raw) if raw is not None else 1
+    except ValueError:
+        return 1
+    return page if page > 0 else 1
+
+
+def _with_query(url: str, param: str) -> str:
+    """``url`` with ``param`` added to its query string."""
+    return f"{url}{'&' if '?' in url else '?'}{param}"
+
+
+def pdf_viewer(request: HttpRequest,
+               treatment_id: Optional[str] = None) -> HttpResponse:
     """
-    Render the PDF viewer page.
+    Render the PDF viewer page: the browser's own PDF viewer in a frame
+    opened at ``#page=N`` (Trello #505; @react-pdf-viewer was commercially
+    licensed).
 
     Query params:
         - db: Database name (default: skol_dev)
         - doc_id: Document ID (if not using treatment_id)
-        - page: Initial page number
+        - page: Initial page number (a positive integer; default 1)
         - treatments_db: Taxa database (default: skol_taxa_dev)
     """
-    context = {}
+    context: Dict[str, Any] = {}
+    script_name = settings.FORCE_SCRIPT_NAME or ''
+    page = _viewer_page(request.GET.get('page'))
+    pdf_url = ''
 
     if treatment_id:
-        # Use the taxa endpoint to get the PDF
         treatments_db = request.GET.get('treatments_db', 'skol_taxa_dev')
-        context['pdf_url'] = f"{settings.FORCE_SCRIPT_NAME or ''}/api/treatments/{treatment_id}/pdf/?treatments_db={treatments_db}"
+        pdf_url = (f"{script_name}/api/taxa/{quote(treatment_id, safe='')}"
+                   f"/pdf/?treatments_db={quote(treatments_db, safe='')}")
         context['title'] = f"Taxa: {treatment_id}"
-        context['initial_page'] = request.GET.get('page', 1)
     else:
-        # Direct database/document access
         db_name = request.GET.get('db', 'skol_dev')
         doc_id = request.GET.get('doc_id')
         attachment = request.GET.get('attachment', 'article.pdf')
 
         if doc_id:
-            context['pdf_url'] = f"{settings.FORCE_SCRIPT_NAME or ''}/api/pdf/{db_name}/{doc_id}/{attachment}"
+            pdf_url = (f"{script_name}/api/pdf/{quote(db_name, safe='')}/"
+                       f"{quote(doc_id, safe='')}/"
+                       f"{quote(attachment, safe='')}")
             context['title'] = f"Document: {doc_id}"
         else:
             context['error'] = "No document ID provided"
-            context['pdf_url'] = ''
             context['title'] = 'PDF Viewer'
 
-        context['initial_page'] = request.GET.get('page', 1)
+    context['pdf_url'] = pdf_url
+    context['initial_page'] = page
+    if pdf_url:
+        context['frame_url'] = f"{pdf_url}#page={page}"
+        context['download_url'] = _with_query(pdf_url, 'download=true')
 
     return render(request, 'pdf_viewer.html', context)
 
@@ -181,7 +208,7 @@ def sources_view(request):
             context['cached_at'] = data.get('created_at')
             return render(request, 'sources.html', context)
 
-    except (redis.RedisError, json.JSONDecodeError, ImportError) as e:
+    except (redis.RedisError, json.JSONDecodeError, ImportError):
         # Redis not available or data invalid, fall back to on-the-fly calculation
         pass
 
@@ -193,10 +220,12 @@ def sources_view(request):
     if ingestors_path not in sys.path:
         sys.path.insert(0, ingestors_path)
 
+    registry: Optional[Any]
     try:
         from ingestors.publications import PublicationRegistry
+        registry = PublicationRegistry
     except ImportError:
-        PublicationRegistry = None
+        registry = None
 
     couchdb_url = getattr(settings, 'COUCHDB_URL', 'http://127.0.0.1:5984')
     db_user = getattr(settings, 'COUCHDB_USERNAME', 'admin')
@@ -321,10 +350,10 @@ def sources_view(request):
                 'sanctioned_markers': stats.get('sanctioned_markers', 0),
             }
 
-            if PublicationRegistry:
+            if registry is not None:
                 # Display fields come from the JOURNALS entry — that's
                 # the canonical-name + publisher home post-phase-3.
-                journal_entry = PublicationRegistry.get_journal(journal_name)
+                journal_entry = registry.get_journal(journal_name)
                 if journal_entry:
                     source_info['name'] = journal_entry.get('name', journal_name)
                     source_info['publisher'] = (
@@ -332,12 +361,14 @@ def sources_view(request):
                     )
                     if journal_entry.get('address'):
                         source_info['website'] = journal_entry['address']
-                pub_config = PublicationRegistry.get_by_journal(journal_name)
+                pub_config = registry.get_by_journal(journal_name)
                 if pub_config and not source_info.get('website'):
                     if pub_config.get('address'):
                         source_info['website'] = pub_config['address']
                     else:
-                        for url_field in ['rss_url', 'index_url', 'archives_url', 'issues_url', 'url_prefix']:
+                        for url_field in ['rss_url', 'index_url',
+                                          'archives_url', 'issues_url',
+                                          'url_prefix']:
                             if url_field in pub_config and pub_config[url_field]:
                                 from urllib.parse import urlparse
                                 parsed = urlparse(pub_config[url_field])
@@ -363,17 +394,21 @@ def sources_view(request):
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('search.urls')),
-    path('accounts/', include('accounts.urls')),  # Custom accounts (login, register, etc.)
-    path('accounts/', include('allauth.urls')),   # allauth OAuth callbacks (github/, google/, orcid/)
+    # Custom accounts (login, register, etc.)
+    path('accounts/', include('accounts.urls')),
+    # allauth OAuth callbacks (github/, google/, orcid/)
+    path('accounts/', include('allauth.urls')),
     path('accounts/', include('inaturalist_provider.urls')),  # iNaturalist OAuth2
     path('contact/', include('contact.urls')),
     path('about/', TemplateView.as_view(template_name='about.html'), name='about'),
     path('help/', TemplateView.as_view(template_name='help.html'), name='help'),
     path('sources/', sources_view, name='sources'),
     path('pdf/', pdf_viewer, name='pdf-viewer'),
-    path('pdf/treatments/<str:treatment_id>/', pdf_viewer, name='pdf-viewer-treatments'),
+    path('pdf/treatments/<str:treatment_id>/', pdf_viewer,
+         name='pdf-viewer-treatments'),
     path('', TemplateView.as_view(template_name='index.html'), name='home'),
     path('collections/', collections_view, name='collections'),
-    path('collections/<int:collection_id>/', collection_detail_view, name='collection-detail-page'),
+    path('collections/<int:collection_id>/', collection_detail_view,
+         name='collection-detail-page'),
     path('projects/<str:username>/<slug:slug>/', project_detail_view, name='project-detail-page'),
 ]

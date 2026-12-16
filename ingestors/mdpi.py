@@ -105,19 +105,22 @@ class MdpiIngestor(Ingestor):
         Returns:
             List of dicts with 'url', 'volume', 'issue' keys
         """
-        issue_links = []
+        issue_links: List[Dict[str, Any]] = []
 
         # Find the sidebar (typically has class like 'sidebar', 'left-sidebar', etc.)
         # Look for links to volume pages
-        volume_links = []
+        volume_links: List[Dict[str, str]] = []
 
         # Try to find volume links - they typically look like /journal/jof/volume/11
         all_links = soup.find_all('a', href=re.compile(r'/journal/[^/]+/volume/\d+'))
 
         for link in all_links:
-            href = link.get('href', '')
-            if href and href not in [v['url'] for v in volume_links]:
-                full_url = urljoin(self.BASE_URL, href)
+            href = str(link.get('href', ''))
+            if not href:
+                continue
+            # Dedup on the absolute URL: hrefs may be relative or absolute.
+            full_url = urljoin(self.BASE_URL, href)
+            if full_url not in [v['url'] for v in volume_links]:
                 # Extract volume number
                 volume_match = re.search(r'/volume/(\d+)', href)
                 if volume_match:
@@ -139,10 +142,11 @@ class MdpiIngestor(Ingestor):
                 continue
 
             # Find issue links - they look like /2309-608X/11/1
-            issue_link_elements = vol_soup.find_all('a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+'))
+            issue_link_elements = vol_soup.find_all(
+                'a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+'))
 
             for link in issue_link_elements:
-                href = link.get('href', '')
+                href = str(link.get('href', ''))
                 if not href:
                     continue
 
@@ -195,26 +199,31 @@ class MdpiIngestor(Ingestor):
                 continue
 
             # Find article title and URL
-            title_link = article_container.find('a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+/\d+'))
+            title_link = article_container.find(
+                'a', href=re.compile(r'/\d{4}-\d{3,4}X?/\d+/\d+/\d+'))
             if not title_link:
                 continue
 
             title = title_link.get_text(strip=True)
-            href = title_link.get('href', '')
+            href = str(title_link.get('href', ''))
             article_url = urljoin(self.BASE_URL, href)
 
             # Extract authors - typically in a div/span with class like 'authors' or 'by'
             authors = None
-            authors_elem = article_container.find(['div', 'span', 'p'], class_=re.compile(r'author|by', re.IGNORECASE))
+            authors_elem = article_container.find(
+                ['div', 'span', 'p'], class_=re.compile(r'author|by', re.IGNORECASE))
             if authors_elem:
-                authors = authors_elem.get_text(strip=True)
+                authors = re.sub(r'^by\s+', '',
+                                 authors_elem.get_text(strip=True),
+                                 flags=re.IGNORECASE)
             else:
                 # Try to find by text pattern (often starts with "by " or contains " and ")
                 text_content = article_container.get_text()
                 # Look for author line (often has "by" or multiple names with commas)
                 lines = [line.strip() for line in text_content.split('\n') if line.strip()]
                 for line in lines:
-                    if re.search(r'^by\s+', line, re.IGNORECASE) or (', ' in line and ' and ' in line.lower()):
+                    if (re.search(r'^by\s+', line, re.IGNORECASE)
+                            or (', ' in line and ' and ' in line.lower())):
                         authors = re.sub(r'^by\s+', '', line, flags=re.IGNORECASE).strip()
                         break
 
@@ -222,14 +231,15 @@ class MdpiIngestor(Ingestor):
             doi = None
             doi_link = article_container.find('a', href=re.compile(r'doi\.org'))
             if doi_link:
-                doi_url = doi_link.get('href', '')
+                doi_url = str(doi_link.get('href', ''))
                 doi_match = re.search(r'doi\.org/(.+?)(?:\?|$)', doi_url)
                 if doi_match:
                     doi = doi_match.group(1)
 
             # Extract abstract
             abstract = None
-            abstract_section = article_container.find(string=re.compile(r'Abstract:', re.IGNORECASE))
+            abstract_section = article_container.find(
+                string=re.compile(r'Abstract:', re.IGNORECASE))
             if abstract_section:
                 # Get the parent and find the abstract text
                 abstract_parent = abstract_section.find_parent(['div', 'p'])
@@ -240,11 +250,13 @@ class MdpiIngestor(Ingestor):
 
             # Extract section - "(This article belongs to section ...)"
             section = None
-            section_match = article_container.find(string=re.compile(r'\(This article belongs to [Ss]ection', re.IGNORECASE))
+            section_match = article_container.find(string=re.compile(
+                r'\(This article belongs to [Ss]ection', re.IGNORECASE))
             if section_match:
                 section_text = section_match.strip()
                 # Extract section name from parenthetical
-                match = re.search(r'\(This article belongs to [Ss]ection\s+(.+?)\)', section_text, re.IGNORECASE)
+                match = re.search(
+                    r'\(This article belongs to [Ss]ection\s+(.+?)\)', section_text, re.IGNORECASE)
                 if match:
                     section = match.group(1).strip()
 

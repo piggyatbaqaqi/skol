@@ -25,7 +25,12 @@ import torch
 import torch.nn as nn
 from torchcrf import CRF  # type: ignore[import-untyped]
 
+from skol_classifier.label_set import check_declaration, load_label_set
 from skol_classifier.v4 import features as _features
+
+# The label set this model's outputs are indexed in (E6-0).
+LABEL_SET = load_label_set('v4')
+PROJECTION = 'treatment'
 
 
 # ---------------------------------------------------------------------------
@@ -97,9 +102,10 @@ class TreatmentCRF(nn.Module):
     ) -> torch.Tensor:
         """Mean negative log-likelihood for one batch."""
         emissions = self.emission(features)
-        return -self.crf(
+        log_likelihood: torch.Tensor = self.crf(
             emissions, tags, mask=mask, reduction='mean',
         )
+        return -log_likelihood
 
     def decode(
         self,
@@ -109,7 +115,8 @@ class TreatmentCRF(nn.Module):
         """Viterbi decode.  Returns one list of label indices per
         batch row, length equal to that row's mask sum."""
         emissions = self.emission(features)
-        return self.crf.decode(emissions, mask=mask)
+        paths: List[List[int]] = self.crf.decode(emissions, mask=mask)
+        return paths
 
 
 # ---------------------------------------------------------------------------
@@ -124,6 +131,7 @@ def _default_metadata(model: TreatmentCRF) -> Dict[str, Any]:
         'n_labels': model.n_labels,
         'label_map': dict(LABEL_TO_INDEX),
         'torch_version': torch.__version__,
+        **LABEL_SET.declaration(PROJECTION),
     }
 
 
@@ -155,6 +163,8 @@ def deserialize(
     metadata: Dict[str, Any] = json.loads(
         metadata_json_bytes.decode('utf-8'),
     )
+    # Refuse a checkpoint indexed in another label set.
+    check_declaration(metadata, LABEL_SET, PROJECTION)
     feature_dim = int(metadata.get('feature_dim', FEATURE_DIM))
     n_labels = int(metadata.get('n_labels', N_LABELS))
 

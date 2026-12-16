@@ -33,7 +33,7 @@ from io import BytesIO
 import couchdb
 
 try:
-    import fitz  # PyMuPDF
+    import pymupdf  # PyMuPDF
     PYMUPDF_AVAILABLE = True
 except ImportError:
     PYMUPDF_AVAILABLE = False
@@ -46,7 +46,8 @@ try:
 except ImportError:
     pass
 
-from constants import pdf_page_pattern
+from constants import pdf_page_pattern  # noqa: E402
+
 
 class PDFSectionExtractor:
     """
@@ -55,7 +56,7 @@ class PDFSectionExtractor:
     This class handles:
     - CouchDB authentication and connection
     - PDF attachment retrieval (directly in memory, no temp files)
-    - Text extraction using PyMuPDF (fitz)
+    - Text extraction using PyMuPDF
     - Intelligent section/paragraph parsing
     """
 
@@ -95,7 +96,7 @@ class PDFSectionExtractor:
         self.union_batch_size = union_batch_size
 
         # Storage for figure captions (populated during parsing)
-        self.figure_captions = []
+        self.figure_captions: List[Dict[str, Any]] = []
 
         # Get credentials from environment if not provided
         self.couchdb_url = couchdb_url or os.environ.get('COUCHDB_URL', 'http://localhost:5984')
@@ -152,7 +153,8 @@ class PDFSectionExtractor:
             couchdb.ResourceNotFound: If document doesn't exist
         """
         db = self.couch[database]
-        return db[doc_id]
+        doc: Dict[str, Any] = db[doc_id]
+        return doc
 
     def list_attachments(self, database: str, doc_id: str) -> Dict[str, Dict[str, Any]]:
         """
@@ -166,7 +168,8 @@ class PDFSectionExtractor:
             Dictionary mapping attachment names to their metadata
         """
         doc = self.get_document(database, doc_id)
-        return doc.get('_attachments', {})
+        attachments: Dict[str, Dict[str, Any]] = doc.get('_attachments', {})
+        return attachments
 
     def find_pdf_attachment(self, database: str, doc_id: str) -> Optional[str]:
         """
@@ -207,7 +210,7 @@ class PDFSectionExtractor:
         use_layout: bool = True
     ) -> str:
         """
-        Convert PDF to text using PyMuPDF (fitz).
+        Convert PDF to text using PyMuPDF.
 
         This uses the same approach as jupyter/ist769_skol.ipynb:pdf_to_text,
         working directly with PDF bytes without creating temporary files.
@@ -224,20 +227,22 @@ class PDFSectionExtractor:
         """
         if not PYMUPDF_AVAILABLE:
             raise ImportError(
-                "PyMuPDF (fitz) is required for PDF extraction. "
+                "PyMuPDF is required for PDF extraction. "
                 "Install with: pip install PyMuPDF"
             )
 
         # Open PDF document from bytes
-        doc = fitz.open(stream=BytesIO(pdf_data), filetype="pdf")
+        doc = pymupdf.open(stream=BytesIO(pdf_data), filetype="pdf")
 
         full_text = ''
         for page_num in range(len(doc)):
             page = doc.load_page(page_num)
-            # Extract text with whitespace preservation and dehyphenation
+            # Preserve whitespace; no TEXT_DEHYPHENATE.  It was a no-op in
+            # PyMuPDF 1.x, and 2.x would join hyphenated line breaks and
+            # delete real hyphens (plano-depressed), changing article.txt.
             text = page.get_text(
                 "text",
-                flags=fitz.TEXT_PRESERVE_WHITESPACE | fitz.TEXT_DEHYPHENATE
+                flags=pymupdf.TEXT_PRESERVE_WHITESPACE
             )
             # Get page label from PDF metadata, fall back to page number if empty.
             # Some non-standard PDFs raise AssertionError inside get_label()
@@ -274,7 +279,9 @@ class PDFSectionExtractor:
 
         Example:
             Input: "Page 1 text\\fPage 2 text\\fPage 3 text"
-            Output: "--- PDF Page 1 Label i ---\\nPage 1 text\\n--- PDF Page 2 Label ii ---\\nPage 2 text\\n--- PDF Page 3 Label iii ---\\nPage 3 text"
+            Output: "--- PDF Page 1 Label i ---\\nPage 1 text\\n"
+                    "--- PDF Page 2 Label ii ---\\nPage 2 text\\n"
+                    "--- PDF Page 3 Label iii ---\\nPage 3 text"
         """
         # Decode bytes to string
         try:
@@ -355,7 +362,8 @@ class PDFSectionExtractor:
 
             # Title case (first letter of most words capitalized)
             words = text.split()
-            if len(words) <= 10 and sum(1 for w in words if w and w[0].isupper()) >= len(words) * 0.7:
+            capitalised = sum(1 for w in words if w and w[0].isupper())
+            if len(words) <= 10 and capitalised >= len(words) * 0.7:
                 # Doesn't end with sentence-ending punctuation
                 if not text.endswith(('.', ',', ';', ':')):
                     return True
@@ -560,7 +568,7 @@ class PDFSectionExtractor:
 
         # Track annotation boundaries with labels
         # Stack of (start_line, label) tuples for nested annotations
-        annotation_stack = []
+        annotation_stack: List[Dict[str, Any]] = []
 
         # Pattern to match YEDDA annotation start: [@
         start_pattern = r'\[@'
@@ -687,8 +695,8 @@ class PDFSectionExtractor:
         # Clear figure captions from previous extraction
         self.figure_captions = []
 
-        records = []
-        current_paragraph = []
+        records: List[Dict[str, Any]] = []
+        current_paragraph: List[str] = []
         current_paragraph_start_line = None
         current_pdf_page = 1
         current_pdf_label = None
@@ -769,7 +777,8 @@ class PDFSectionExtractor:
                         'pdf_page': current_pdf_page,
                         'pdf_label': current_pdf_label,
                         'empirical_page_number': empirical_page_map.get(current_pdf_page),
-                        'section_name': section_name,  # For headers, use the section name if detected
+                        # For headers, use the section name if detected
+                        'section_name': section_name,
                     })
 
             # Blank line indicates paragraph break
@@ -867,7 +876,7 @@ class PDFSectionExtractor:
             StructField("paragraph_number", IntegerType(), False),
             StructField("line_number", IntegerType(), False),
             StructField("pdf_page", IntegerType(), False),
-            StructField("empirical_page_number", IntegerType(), True), # Nullable
+            StructField("empirical_page_number", IntegerType(), True),  # Nullable
             StructField("pdf_page", IntegerType(), True),  # Nullable
             StructField("pdf_label", StringType(), True),  # Nullable
             StructField("section_name", StringType(), True),  # Nullable
@@ -949,7 +958,7 @@ class PDFSectionExtractor:
         if self.save_text == 'eager':
             # Always convert PDF and save/replace .txt
             if self.verbosity >= 1:
-                print(f"save_text='eager': Converting PDF and will save/replace text attachment")
+                print("save_text='eager': Converting PDF and will save/replace text attachment")
             file_data = self._attachment_from_couch(
                 database, doc_id, attachment_name
             )
@@ -966,9 +975,11 @@ class PDFSectionExtractor:
                 # .txt doesn't exist, or we're not reading - convert PDF
                 if self.verbosity >= 1:
                     if txt_exists:
-                        print(f"save_text='lazy', read_text=False: Converting PDF (ignoring existing .txt)")
+                        print("save_text='lazy', read_text=False: "
+                              "Converting PDF (ignoring existing .txt)")
                     else:
-                        print(f"save_text='lazy': Text attachment doesn't exist, converting PDF and saving")
+                        print("save_text='lazy': Text attachment doesn't "
+                              "exist, converting PDF and saving")
                 file_data = self._attachment_from_couch(
                     database, doc_id, attachment_name,
                 )
@@ -1004,8 +1015,12 @@ class PDFSectionExtractor:
                         # Default to text processing
                         text = self.txt_to_text_with_pages(file_data)
 
+        if text is None:
+            raise ValueError(f"Unknown save_text mode: {self.save_text!r}")
+
         # Parse into sections DataFrame
-        sections_df = self.parse_text_to_sections(text, doc_id, attachment_name)
+        sections_df: DataFrame = self.parse_text_to_sections(
+            text, doc_id, attachment_name)
 
         return sections_df
 
@@ -1060,6 +1075,9 @@ class PDFSectionExtractor:
                 StructField("empirical_page_number", IntegerType(), True),
                 StructField("section_name", StringType(), True)
             ])
+            if self.spark is None:
+                raise ValueError("A SparkSession is required for "
+                                 "DataFrame output")
             return self.spark.createDataFrame([], schema=schema)
 
         # Union all DataFrames using batched unions to avoid deep query plans
@@ -1069,7 +1087,9 @@ class PDFSectionExtractor:
         # Batch the unions to create a balanced tree instead of a skewed one
         # This limits plan depth to ~log(N) instead of N
         if self.verbosity >= 2:
-            print(f"[PDFSectionExtractor] Unioning {len(dfs)} DataFrames in batches of {self.union_batch_size}")
+            print(
+                f"[PDFSectionExtractor] Unioning {len(dfs)} DataFrames "
+                f"in batches of {self.union_batch_size}")
 
         batch_size = self.union_batch_size
         batched_dfs = []
@@ -1098,7 +1118,10 @@ class PDFSectionExtractor:
                 if self.verbosity >= 2:
                     batch_num = (i // batch_size) + 1
                     total_batches = (len(dfs) + batch_size - 1) // batch_size
-                    print(f"[PDFSectionExtractor] Checkpointed batch {batch_num}/{total_batches}: {len(batch)} docs, {row_count} rows")
+                    print(
+                        f"[PDFSectionExtractor] Checkpointed batch "
+                        f"{batch_num}/{total_batches}: {len(batch)} docs, "
+                        f"{row_count} rows")
 
         # Union the batches
         if len(batched_dfs) == 1:
@@ -1112,7 +1135,7 @@ class PDFSectionExtractor:
             combined_df = combined_df.localCheckpoint(eager=True)
 
         if self.verbosity >= 2:
-            print(f"[PDFSectionExtractor] Union complete, checkpointed result")
+            print("[PDFSectionExtractor] Union complete, checkpointed result")
 
         return combined_df
 
@@ -1138,7 +1161,8 @@ class PDFSectionExtractor:
         # If no .pdf extension, just append .txt
         return pdf_attachment_name + '.txt'
 
-    def _text_attachment_exists(self, database: str, doc_id: str, txt_attachment_name: str) -> bool:
+    def _text_attachment_exists(self, database: str, doc_id: str,
+                                txt_attachment_name: str) -> bool:
         """
         Check if a text attachment exists in the document.
 
@@ -1281,7 +1305,7 @@ class PDFSectionExtractor:
         Returns:
             Dictionary with extracted metadata
         """
-        metadata = {
+        metadata: Dict[str, Any] = {
             'title': None,
             'authors': [],
             'abstract': None,
@@ -1366,7 +1390,8 @@ if __name__ == '__main__':
 
         # Example queries
         print("\nSections on page 1:")
-        sections_df.filter(sections_df.pdf_page == 1).select("paragraph_number", "value").show(5, truncate=60)
+        sections_df.filter(sections_df.pdf_page == 1).select(
+            "paragraph_number", "value").show(5, truncate=60)
 
     except Exception as e:
         print(f"Error: {e}")

@@ -93,6 +93,62 @@
         .footer p {
             margin-top: 15px;
         }
+        .pdf-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .pdf-header h2 {
+            color: #333;
+            margin: 0;
+            font-size: 1.5em;
+        }
+
+        .pdf-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .open-pdf {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .download-btn {
+            background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+            color: white;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .pdf-frame {
+            display: block;
+            width: 100%;
+            height: 800px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .pdf-header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+
+            .pdf-frame {
+                height: 600px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -116,15 +172,19 @@
         </div>
         {% endif %}
 
-        <!-- React PDF Viewer will mount here -->
-        <div id="pdf-viewer-root"
-             data-pdf-url="{{ pdf_url }}"
-             data-initial-page="{{ initial_page|default:1 }}"
-             data-title="{{ title|default:'PDF Viewer' }}">
-            <div style="text-align: center; padding: 40px; color: #666;">
-                Loading PDF viewer...
+        {% if frame_url %}
+        <div class="pdf-header">
+            <h2>{{ title }}</h2>
+            <div class="pdf-actions">
+                <a class="open-pdf" href="{{ frame_url }}" target="_blank" rel="noopener">Open PDF in a new tab</a>
+                <a class="download-btn" href="{{ download_url }}" download>Download PDF</a>
             </div>
         </div>
+
+        <!-- The browser's own PDF viewer (Trello #505).  Phones that do
+             not show framed PDFs use the new-tab link above. -->
+        <iframe class="pdf-frame" src="{{ frame_url }}" title="{{ title }}"></iframe>
+        {% endif %}
 
         <div class="footer">
             <a href="{{ SCRIPT_NAME }}/">Search</a>
@@ -134,13 +194,5 @@
             <p>&copy; 2019-2026 SKOL Project Contributors. Licensed under GPLv3.</p>
         </div>
     </div>
-
-    <!-- Set API base path for the React app -->
-    <script>
-        window.API_BASE = '{{ SCRIPT_NAME }}';
-    </script>
-
-    <!-- React PDF Viewer bundle -->
-    <script src="{{ SCRIPT_NAME }}/static/js/pdf-viewer.bundle.js"></script>
 </body>
 </html>

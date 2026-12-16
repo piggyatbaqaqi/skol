@@ -6,6 +6,7 @@ and ingesting journal articles from Internet Archive collections using
 the internetarchive library.
 """
 
+import re
 import tempfile
 from io import BytesIO
 from pathlib import Path
@@ -21,8 +22,19 @@ except ImportError as exc:
         "Install with: pip install internetarchive"
     ) from exc
 
+from . import xml_formats
 from .ingestor import Ingestor
+from .publications import PublicationRegistry
 from .timestamps import set_timestamps
+
+SOURCE = 'internet-archive'
+ARTICLE_PDF = 'article.pdf'
+ARTICLE_XML = 'article.xml'
+
+
+# 't.14 : no.2 (1993)': volume, number (or range) and year.
+MNHN_VOLUME = re.compile(
+    r'^\s*t\.\s*(\d+)\s*:\s*no\.\s*(\d+(?:-\d+)?)\s*\((\d{4})\)\s*$')
 
 
 class InternetArchiveIngestor(Ingestor):
@@ -45,13 +57,30 @@ class InternetArchiveIngestor(Ingestor):
         - issue
         - date (publication date)
         - identifier (Internet Archive item ID)
+
+    Fields the ingestor sets itself:
+        - source: ``internet-archive``
+        - journal: the display name of the configured journal slug
+        - xml_format, is_jats, is_taxpub, xml_available: the
+          ``_djvu.xml`` is the OCR text layer of a scan, known as such
+          from its name (``xml_formats.format_from_xml_url``);
+          ``xml_available`` is False when XML was wanted and not had.
+
+    A record that already has its attachments is not downloaded again
+    unless ``force`` is set, but its fields are still brought up to
+    date.
     """
+
+    SUPPORTS_FORCE = True
 
     def __init__(
         self,
         collection: Optional[str] = None,
-        max_items: Optional[int] = None,
+        query: Optional[str] = None,
+        limit: Optional[int] = None,
         download_xml: bool = True,
+        journal: Optional[str] = None,
+        force: bool = False,
         **kwargs: Any
     ) -> None:
         """
@@ -59,14 +88,33 @@ class InternetArchiveIngestor(Ingestor):
 
         Args:
             collection: Internet Archive collection identifier (e.g., 'pub_sydowia')
-            max_items: Maximum number of items to download (None = all)
+            query: Internet Archive search query naming the items, for
+                uploads in no collection of their own; with
+                ``collection`` it narrows the collection
+            limit: Maximum number of items to download (None = all);
+                bin/ingest.py passes --limit under this name
             download_xml: Whether to download XML files in addition to PDFs
+            journal: JOURNALS slug (or name) of the collection's journal;
+                its display name is written as ``journal``
+            force: Download again and replace attachments a record
+                already has
             **kwargs: Base class arguments (db, user_agent, robot_parser, etc.)
+
+        Raises:
+            ValueError: ``journal`` is not in the journals registry.
         """
         super().__init__(**kwargs)
         self.collection = collection
-        self.max_items = max_items
+        self.query = query
+        self.limit = limit
         self.download_xml = download_xml
+        self.force = force
+        self.journal_name: Optional[str] = None
+        if journal is not None:
+            entry = PublicationRegistry.get_journal(journal)
+            if entry is None:
+                raise ValueError(f"Unknown journal: {journal!r}")
+            self.journal_name = entry['name']
 
     def ingest(self) -> None:
         """
@@ -75,14 +123,11 @@ class InternetArchiveIngestor(Ingestor):
         Searches the Internet Archive collection and downloads all items,
         including PDFs and optionally XML files.
         """
-        if not self.collection:
-            raise ValueError("Collection identifier must be provided")
+        search_query = self.search_query()
 
         if self.verbosity >= 1:
-            print(f"Downloading from Internet Archive collection: {self.collection}")
+            print(f"Downloading from Internet Archive: {search_query}")
 
-        # Search for all items in the collection
-        search_query = f'collection:{self.collection}'
         search_results = ia.search_items(search_query)
 
         if self.verbosity >= 2:
@@ -91,9 +136,9 @@ class InternetArchiveIngestor(Ingestor):
         # Process each item
         item_count = 0
         for item_result in search_results:
-            if self.max_items and item_count >= self.max_items:
+            if self.limit and item_count >= self.limit:
                 if self.verbosity >= 1:
-                    print(f"\nReached maximum item limit: {self.max_items}")
+                    print(f"\nReached maximum item limit: {self.limit}")
                 break
 
             item_count += 1
@@ -118,6 +163,20 @@ class InternetArchiveIngestor(Ingestor):
             print(f"\n{'=' * 60}")
             print(f"Ingestion complete: {item_count} items processed")
             print(f"{'=' * 60}")
+
+    def search_query(self) -> str:
+        """The Internet Archive search naming the items to ingest.
+
+        Raises:
+            ValueError: neither a collection nor a query was given.
+        """
+        if self.collection and self.query:
+            return f'collection:{self.collection} AND ({self.query})'
+        if self.collection:
+            return f'collection:{self.collection}'
+        if self.query:
+            return self.query
+        raise ValueError("A collection or a search query must be provided")
 
     def _ingest_item(self, identifier: str) -> None:
         """
@@ -182,9 +241,18 @@ class InternetArchiveIngestor(Ingestor):
         if metadata.get('issue'):
             doc_metadata['number'] = str(metadata['issue'])
 
+        # MNHN uploads give every issue the run's first year as its
+        # date; the issue's own volume, number and year are in
+        # ``volume``, e.g. 't.14 : no.2 (1993)'.
+        mnhn = MNHN_VOLUME.match(str(metadata.get('volume') or ''))
+        if mnhn:
+            doc_metadata['volume'] = mnhn.group(1)
+            doc_metadata['number'] = mnhn.group(2)
+            doc_metadata['year'] = mnhn.group(3)
+
         # Parse and add date
         date_str = metadata.get('date')
-        if date_str:
+        if date_str and not mnhn:
             pub_date = self._parse_date(date_str)
             if pub_date:
                 doc_metadata['publication_date'] = pub_date
@@ -197,6 +265,10 @@ class InternetArchiveIngestor(Ingestor):
         # Add publisher if available
         if metadata.get('publisher'):
             doc_metadata['publisher'] = metadata['publisher']
+
+        doc_metadata['source'] = SOURCE
+        if self.journal_name:
+            doc_metadata['journal'] = self.journal_name
 
         # Add XML URL if available
         if xml_file:
@@ -228,20 +300,22 @@ class InternetArchiveIngestor(Ingestor):
             # Document exists - check what attachments it has
             existing_doc = self.db[doc_id]
             attachments = existing_doc.get('_attachments', {})
-            has_pdf = 'article.pdf' in attachments
-            has_xml = 'article.xml' in attachments
+            has_pdf = ARTICLE_PDF in attachments
+            has_xml = ARTICLE_XML in attachments
 
-            needs_pdf = not has_pdf
-            needs_xml = needs_xml and not has_xml
+            needs_pdf = self.force or not has_pdf
+            needs_xml = needs_xml and (self.force or not has_xml)
 
             if not needs_pdf and not needs_xml:
                 # Has everything we need
                 if self.verbosity >= 2:
-                    msg = "Skipping (already has PDF"
+                    msg = "Skipping download (already has PDF"
                     if self.download_xml and xml_file:
                         msg += " and XML"
                     msg += ")"
                     print(f"  {msg}")
+                self._update_fields(doc_id, xml_wanted=False,
+                                    xml_had=has_xml)
                 return
 
             # Use existing doc to preserve _rev
@@ -293,7 +367,7 @@ class InternetArchiveIngestor(Ingestor):
 
                 if not pdf_path.exists():
                     if self.verbosity >= 1:
-                        msg = f"  PDF download failed: file not found at "
+                        msg = "  PDF download failed: file not found at "
                         msg += f"{pdf_path}"
                         print(msg)
                     return
@@ -307,12 +381,14 @@ class InternetArchiveIngestor(Ingestor):
                     self.db.put_attachment(
                         doc,
                         pdf_content,
-                        'article.pdf',
+                        ARTICLE_PDF,
                         'application/pdf'
                     )
 
             # Download and attach XML if needed
+            xml_attached = False
             if needs_xml:
+                assert xml_file is not None   # needs_xml implies it
                 xml_path = temp_path / xml_file['name']
                 if self.verbosity >= 2:
                     print("  Downloading XML...")
@@ -335,9 +411,10 @@ class InternetArchiveIngestor(Ingestor):
                             self.db.put_attachment(
                                 doc,
                                 xml_content,
-                                'article.xml',
+                                ARTICLE_XML,
                                 'application/xml'
                             )
+                        xml_attached = True
                     else:
                         if self.verbosity >= 2:
                             msg = ("  Warning: XML download succeeded "
@@ -347,6 +424,41 @@ class InternetArchiveIngestor(Ingestor):
                 except Exception as e:
                     if self.verbosity >= 2:
                         print(f"  Warning: Could not download XML: {e}")
+
+        had_xml = doc_exists and ARTICLE_XML in (
+            self.db[doc_id].get('_attachments') or {})
+        self._update_fields(doc_id, xml_wanted=self.download_xml,
+                            xml_had=xml_attached or had_xml)
+
+    def _update_fields(self, doc_id: str, xml_wanted: bool,
+                       xml_had: bool) -> None:
+        """Bring a stored record's ``source``, ``journal`` and format
+        fields up to date, saving only if something changes.
+
+        Args:
+            doc_id: The record
+            xml_wanted: XML was looked for in this run; if none was had,
+                ``xml_available`` becomes False
+            xml_had: The record has an ``article.xml``
+        """
+        doc = self.db[doc_id]
+        wanted: Dict[str, Any] = {'source': SOURCE}
+        if self.journal_name and not doc.get('journal'):
+            wanted['journal'] = self.journal_name
+        fmt = xml_formats.format_from_xml_url(doc.get('xml_url'))
+        if xml_had and fmt is not None:
+            wanted.update({
+                'xml_format': fmt,
+                'is_jats': xml_formats.is_jats_family(fmt),
+                'is_taxpub': xml_formats.is_taxpub_document(fmt),
+                'xml_available': True,
+            })
+        elif xml_wanted and not xml_had:
+            wanted['xml_available'] = False
+        changes = {k: v for k, v in wanted.items() if doc.get(k) != v}
+        if changes:
+            doc.update(changes)
+            self.db.save(doc)
 
     def _parse_date(self, date_str: str) -> Optional[str]:
         """
