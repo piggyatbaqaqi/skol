@@ -590,6 +590,20 @@ The hand set is 190 YEDDA files, 160 for training and 30 for gold
    28 482 spans with these labels, a person spot-checks it, and the
    label is dropped if the residual is small.  Sample size is set for
    95 % confidence on the residual rate.
+
+   *Correction (2026-12-17, E6-0a):* the counts in this section
+   (28 482, ~40 800, 139, 5 443, 451) came from a pattern that does not
+   cross newlines, so they count single-line spans only.  The raw
+   files in `data/annotated` (190, now **hand-v1**, a frozen archive)
+   hold 78 543 spans: `Misc-exposition` 48 351, `Page-header` 5 455,
+   `Figure` 2 026, `Habitat-distribution` 590.  298 `[@` open inside
+   an open span, in 80 files (about 188 nested spans and 110 unclosed);
+   the E6-3b import sends these to review.  **hand-v2** is the
+   reviewed 18-label vocabulary of `skol_training_v2` (81 949 spans;
+   provenance in `docs/couchdbs.md`).  There `Misc-exposition` is
+   12 802 spans, `Biology` 2 085, `Page-header` 8 812 and
+   `Figure-caption` 2 196; the E6-3c sample size is recomputed from
+   these.
 4. **The `Biology` split (§8.3), approved.**  The hand set's label is
    `Habitat-distribution` (139 spans).  Claude relabels it into
    `Habitat` / `Host` / `Distribution` / `Substrate`, a person reviews
