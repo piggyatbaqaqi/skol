@@ -39,9 +39,6 @@ from ingestors.hand_transfer import (  # noqa: E402
     transfer,
 )
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='E6-3b-2: transfer not implemented yet')
-
 LABELS = frozenset({'Nomenclature', 'Description', 'Notes',
                     'Page-header', 'Index', 'Misc-exposition'})
 
