@@ -25,9 +25,6 @@ from ingestors.hand_labels import (  # noqa: E402
     read_yedda,
 )
 
-pytestmark = pytest.mark.xfail(
-    strict=True, reason='E6-3b-1: read_yedda not implemented yet')
-
 LABELS = frozenset({'Nomenclature', 'Description', 'Misc-exposition',
                     'Page-header'})
 

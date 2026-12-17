@@ -18,13 +18,16 @@ every one in the document, then raises :class:`UnknownLabelError`.
 from __future__ import annotations
 
 import dataclasses
-from typing import Collection, Tuple
+import re
+from typing import Collection, List, Optional, Tuple
 
 # Problem kinds.
 MISSING_CLOSE = 'missing-close'  # a span opens inside an open span
 UNCLOSED = 'unclosed'        # a span never closes
 STRAY_CLOSE = 'stray-close'  # a closer with no open span
 UNLABELLED = 'unlabelled'    # non-blank text outside every span
+
+_TOKEN = re.compile(r'\[@|#([A-Za-z][\w-]*)\*\]')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -71,4 +74,52 @@ def read_yedda(source: str, labels: Collection[str]) -> HandFile:
     """Read YEDDA ``source``; ``labels`` are the labels allowed.
     Raises :class:`UnknownLabelError` after reading the whole source
     if any span carries another label."""
-    raise NotImplementedError
+    allowed = frozenset(labels)
+    parts: List[str] = []
+    length = 0
+    spans: List[HandSpan] = []
+    problems: List[Problem] = []
+    unknown: List[Tuple[int, str]] = []
+    open_at: Optional[int] = None
+    last = 0
+
+    def trimmed(kind: str, start: int, piece: str) -> None:
+        """A problem over ``piece``, which begins at plain-text offset
+        ``start``, less the whitespace at either end; nothing if that
+        leaves nothing.  Between two tokens there is one piece."""
+        lead = len(piece) - len(piece.lstrip())
+        end = start + len(piece.rstrip())
+        if end > start + lead:
+            problems.append(Problem(kind, start + lead, end))
+
+    for match in _TOKEN.finditer(source):
+        before = source[last:match.start()]
+        outside_from = length
+        parts.append(before)
+        length += len(before)
+        last = match.end()
+        if open_at is None:
+            trimmed(UNLABELLED, outside_from, before)
+        if match.group(0) == '[@':
+            if open_at is not None:
+                trimmed(MISSING_CLOSE, open_at, before)
+            open_at = length
+            continue
+        label = match.group(1)
+        if open_at is None:
+            problems.append(Problem(STRAY_CLOSE, length, length, label))
+        elif label in allowed:
+            spans.append(HandSpan(open_at, length, label))
+        else:
+            unknown.append(
+                (source.count('\n', 0, match.start()) + 1, label))
+        open_at = None
+    tail = source[last:]
+    parts.append(tail)
+    if open_at is None:
+        trimmed(UNLABELLED, length, tail)
+    else:
+        trimmed(UNCLOSED, open_at, tail)
+    if unknown:
+        raise UnknownLabelError(tuple(unknown))
+    return HandFile(''.join(parts), tuple(spans), tuple(problems))
