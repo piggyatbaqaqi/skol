@@ -269,3 +269,29 @@ def test_second_pass_carries_problems() -> None:
                                       'Stipe white, lost its closer'))
     assert _outcomes(result) == [(LABELLED, 'Description'),
                                  (DAMAGED, None)]
+
+
+# ---------------------------------------------------------------------
+# A table block's text is HTML (as the JATS and olmOCR readers write
+# it); its words are its cells' words, and the tags are not words.
+# ---------------------------------------------------------------------
+
+@pytest.mark.xfail(reason='table words from cells: not yet implemented',
+                   strict=True)
+def test_a_table_blocks_words_are_its_cells_words() -> None:
+    table = Block(
+        kind=BlockKind.TABLE,
+        text=('<table><tr><th>Species</th><th>Worker</th></tr>'
+              '<tr><td>Badhamia utricularis Berk.</td><td>Lister</td>'
+              '</tr><tr><td>5 &amp; 6</td><td>x</td></tr></table>'),
+        source=SourceSpan(pages=(1,)))
+    document = Document(doc_id='d', blocks=(table,), provenance=Provenance(
+        source_kind=SourceKind.SCAN, engine='olmocr', engine_version='0',
+        reader='olmocr_reader', reader_version='2',
+        recorded_at='2026-12-17T00:00:00Z'))
+    hand = read_yedda('[@Species Worker#Table*]\n'
+                      '[@Badhamia utricularis Berk. Lister#Table*]\n'
+                      '[@5 & 6 x#Table*]', LABELS | {'Table'})
+    result = transfer(hand, document)
+    assert _outcomes(result) == [(LABELLED, 'Table')]
+    assert result.blocks[0].aligned == 1.0

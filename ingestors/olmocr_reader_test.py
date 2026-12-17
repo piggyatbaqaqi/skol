@@ -20,6 +20,7 @@ from ingestors.document_model import (  # noqa: E402
     Block,
     BlockKind,
     Document,
+    InlineSpan,
     SourceKind,
 )
 from ingestors.document_reader import ReadContext  # noqa: E402
@@ -110,10 +111,18 @@ def test_heading_levels() -> None:
         (BlockKind.HEADING, 'Key to species', 3)]
 
 
+_MARKUP = pytest.mark.xfail(
+    reason='olmOCR typography spans and table HTML: not yet implemented',
+    strict=True)
+
+
+@_MARKUP
 def test_html_table() -> None:
+    # Structure only, as the JATS reader writes tables: no whitespace
+    # between tags (operator, 2026-12-17).
     table = '<table>\n<tr><td>a</td><td>b</td></tr>\n</table>'
     assert _kinds(split_blocks(table + '\n', 1, 'en')) == [
-        (BlockKind.TABLE, table)]
+        (BlockKind.TABLE, '<table><tr><td>a</td><td>b</td></tr></table>')]
 
 
 def test_image_link_is_a_figure_with_its_alt_text() -> None:
@@ -243,3 +252,175 @@ def test_provenance(read: Document) -> None:
 
 def test_result_survives_a_round_trip(read: Document) -> None:
     assert Document.from_dict(read.to_dict()) == read
+
+
+# ---------------------------------------------------------------------
+# Markup (operator, 2026-12-17): olmOCR's typography becomes spans and
+# its tables keep their structure, as the JATS reader does; nothing
+# olmOCR marked is dropped.  LaTeX math stays as text (Trello
+# Vghq6fi4).  Spans are labelled italic, bold, sup, sub, origin olmocr, and
+# never cover surrounding whitespace.
+# ---------------------------------------------------------------------
+
+def _one(text: str) -> Block:
+    (block,) = split_blocks(text + '\n', 1, 'en')
+    return block
+
+
+def _spans(block: Block) -> List[Tuple[str, str]]:
+    """Each span's label and the text it covers, in span order."""
+    return [(s.label, block.text[s.start:s.end]) for s in block.spans]
+
+
+@_MARKUP
+def test_reader_version_marks_the_markup_change() -> None:
+    # Stored olmOCR output is read again without running olmOCR.
+    assert READER_VERSION == '2'
+
+
+@_MARKUP
+@pytest.mark.parametrize('tag, label', [
+    ('i', 'italic'), ('b', 'bold'), ('sup', 'sup'), ('sub', 'sub')])
+def test_html_typography_becomes_a_span(tag: str, label: str) -> None:
+    block = _one(f'Spores of <{tag}>Badhamia magna</{tag}> Peck.')
+    assert block.text == 'Spores of Badhamia magna Peck.'
+    assert _spans(block) == [(label, 'Badhamia magna')]
+    assert block.spans == (InlineSpan(10, 24, label, 'olmocr'),)
+
+
+@_MARKUP
+def test_nested_typography_keeps_both_spans() -> None:
+    block = _one('Area <i>x<sup>2</sup></i> only.')
+    assert block.text == 'Area x2 only.'
+    assert _spans(block) == [('italic', 'x2'), ('sup', '2')]
+
+
+@_MARKUP
+def test_spans_do_not_cover_surrounding_whitespace() -> None:
+    block = _one('A <i> Badhamia </i> here.')
+    assert _spans(block) == [('italic', 'Badhamia')]
+
+
+@_MARKUP
+@pytest.mark.parametrize('text, plain, spans', [
+    ('*Agaricus* sp. nov.', 'Agaricus sp. nov.', [('italic', 'Agaricus')]),
+    ('**Ascospores** hyaline.', 'Ascospores hyaline.',
+     [('bold', 'Ascospores')]),
+    ('_Basidiomata_ solitary.', 'Basidiomata solitary.',
+     [('italic', 'Basidiomata')]),
+    ('In *Mycena* and *Marasmius*.', 'In Mycena and Marasmius.',
+     [('italic', 'Mycena'), ('italic', 'Marasmius')]),
+])
+def test_markdown_emphasis_becomes_a_span(
+        text: str, plain: str, spans: List[Tuple[str, str]]) -> None:
+    block = _one(text)
+    assert block.text == plain
+    assert _spans(block) == spans
+
+
+@pytest.mark.parametrize('text', [
+    'Van Wyk 1*, Smith 2*',        # affiliation markers, not emphasis
+    'Spores 5 * 3 um.',             # a lone asterisk with spaces
+    'snake_case_name here',         # underscores inside a word
+    'A *dangling emphasis.',        # no closer
+    '*Agaricus\nmuscarius*',        # a pair never crosses a line
+])
+def test_asterisks_that_are_not_a_clean_pair_stay_text(text: str) -> None:
+    block = _one(text)
+    assert block.text == text
+    assert block.spans == ()
+
+
+@_MARKUP
+def test_html_typography_in_headings_and_list_items() -> None:
+    heading, item = split_blocks(
+        '# Key to <i>Mycena</i>\n\n- <i>Stipe</i> central.\n', 1, 'en')
+    assert (heading.kind, heading.text) == (BlockKind.HEADING, 'Key to Mycena')
+    assert _spans(heading) == [('italic', 'Mycena')]
+    assert (item.kind, item.text) == (BlockKind.LIST_ITEM, 'Stipe central.')
+    assert _spans(item) == [('italic', 'Stipe')]
+
+
+@_MARKUP
+@pytest.mark.parametrize('br', ['<br>', '<br/>', '<br />'])
+def test_br_is_a_line_break(br: str) -> None:
+    block = _one(f'Lancaster Press{br}Lancaster, Pa.')
+    assert block.text == 'Lancaster Press\nLancaster, Pa.'
+    assert block.spans == ()
+
+
+@pytest.mark.parametrize('text', [
+    'Write to <rkorf@innet.com> for slides.',   # an address, not a tag
+    'Spores 5 < 7 and 9 > 3 um.',
+    'Odd <u>underline</u> stays.',               # a tag olmOCR never uses
+    'Unclosed <i>Badhamia magna here.',          # no closer: no guess
+    'Stray </i> closer.',
+])
+def test_other_angle_brackets_stay_text(text: str) -> None:
+    block = _one(text)
+    assert block.text == text
+    assert block.spans == ()
+
+
+@_MARKUP
+def test_latex_math_stays_text() -> None:
+    block = _one('Spores \\(5-7 \\times 3-4\\ \\mu m\\), <i>smooth</i>.')
+    assert block.text == 'Spores \\(5-7 \\times 3-4\\ \\mu m\\), smooth.'
+    assert _spans(block) == [('italic', 'smooth')]
+
+
+@_MARKUP
+def test_table_keeps_structure_and_moves_typography_to_spans() -> None:
+    table = ('<table>\n  <tr>\n    <th>Species</th>\n    <th>Worker</th>\n'
+             '  </tr>\n  <tr>\n    <td><i>Badhamia utricularis</i> (Bull.) '
+             'Berk.</td>\n    <td>Lister</td>\n  </tr>\n</table>')
+    block = _one(table)
+    assert block.kind is BlockKind.TABLE
+    assert block.text == (
+        '<table><tr><th>Species</th><th>Worker</th></tr>'
+        '<tr><td>Badhamia utricularis (Bull.) Berk.</td>'
+        '<td>Lister</td></tr></table>')
+    assert _spans(block) == [('italic', 'Badhamia utricularis')]
+
+
+@_MARKUP
+def test_table_sub_and_sup_in_cells() -> None:
+    block = _one('<table><tr><td>(NH<sub>4</sub>)<sub>2</sub>HPO<sub>4</sub>'
+                 '</td><td>10<sup>3</sup></td></tr></table>')
+    assert block.text == ('<table><tr><td>(NH4)2HPO4</td>'
+                          '<td>103</td></tr></table>')
+    assert _spans(block) == [('sub', '4'), ('sub', '2'), ('sub', '4'),
+                             ('sup', '3')]
+
+
+@_MARKUP
+def test_table_keeps_spans_and_sections_and_drops_other_attributes() -> None:
+    block = _one('<table class="x"><thead><tr><th colspan="2" style="a">'
+                 'Spores</th></tr></thead><tbody><tr><td rowspan="2">a</td>'
+                 '<td>b</td></tr></tbody></table>')
+    assert block.text == (
+        '<table><thead><tr><th colspan="2">Spores</th></tr></thead>'
+        '<tbody><tr><td rowspan="2">a</td><td>b</td></tr></tbody></table>')
+
+
+@_MARKUP
+def test_table_cell_text_is_escaped_and_br_is_a_line_break() -> None:
+    block = _one('<table><tr><td>5 &amp; 6 &lt; 7</td>'
+                 '<td>Lancaster<br>Pa.</td></tr></table>')
+    assert block.text == ('<table><tr><td>5 &amp; 6 &lt; 7</td>'
+                          '<td>Lancaster\nPa.</td></tr></table>')
+
+
+@_MARKUP
+def test_table_span_offsets_count_escaped_text() -> None:
+    block = _one('<table><tr><td>A &amp; <i>B</i></td></tr></table>')
+    assert block.text == '<table><tr><td>A &amp; B</td></tr></table>'
+    assert _spans(block) == [('italic', 'B')]
+
+
+def test_a_cut_off_table_stays_as_olmocr_wrote_it() -> None:
+    # Unbalanced (olmOCR stopped mid-table): no guessing at structure.
+    table = '<table><tr><td><i>a</i></td><td>b'
+    block = _one(table)
+    assert (block.kind, block.text, block.spans) == (
+        BlockKind.TABLE, table, ())
