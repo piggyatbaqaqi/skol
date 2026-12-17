@@ -232,3 +232,82 @@ def test_undeclared_model_is_not_inferred_for_another_set(v4: LabelSet) -> None:
     meta = {'label_map': dict(crf_layout.LABEL_TO_INDEX)}
     with pytest.raises(LabelSetMismatch):
         check_declaration(meta, other, 'layout')
+
+
+# ---------------------------------------------------------------------
+# hand-v2 (E6-0a): the reviewed 18-label vocabulary of skol_training_v2
+# ---------------------------------------------------------------------
+
+# The labels skol_training_v2 holds (local CouchDB, 2026-12-17: 81 949
+# spans), in v4's order.  v4 minus New-combinations, which no hand
+# document uses.
+HAND_V2_TAGS = (
+    'Nomenclature', 'Description', 'Diagnosis', 'Etymology',
+    'Materials-examined', 'Materials-and-methods', 'Type-designation',
+    'Biology', 'Phylogeny', 'Notes', 'Key', 'Figure-caption',
+    'Bibliography', 'Table', 'Index', 'ToC-entry', 'Misc-exposition',
+    'Page-header',
+)
+
+_HAND_V2_XFAIL = pytest.mark.xfail(
+    strict=True, reason='E6-0a: hand-v2.json not written yet')
+
+
+@pytest.fixture
+def hand_v2() -> LabelSet:
+    return load_label_set('hand-v2')
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_is_available() -> None:
+    assert 'hand-v2' in available_label_sets()
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_names_itself(hand_v2: LabelSet) -> None:
+    assert hand_v2.version == 'hand-v2'
+    assert hand_v2.date
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_tags_are_skol_training_v2s(hand_v2: LabelSet) -> None:
+    assert hand_v2.tags == HAND_V2_TAGS
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_is_v4_without_new_combinations(
+        hand_v2: LabelSet, v4: LabelSet) -> None:
+    assert set(v4.tags) - set(hand_v2.tags) == {'New-combinations'}
+    assert set(hand_v2.tags) <= set(v4.tags)
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_projects_like_v4(hand_v2: LabelSet, v4: LabelSet) -> None:
+    """A model trained on hand-v2 projects each tag as v4 does."""
+    assert set(hand_v2.projections) == set(v4.projections)
+    for name, projection in v4.projections.items():
+        assert hand_v2.projections[name].fallback == projection.fallback
+        assert hand_v2.projections[name].members == tuple(
+            t for t in projection.members if t != 'New-combinations')
+        for tag in hand_v2.tags:
+            assert hand_v2.project(name, tag) == v4.project(name, tag)
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_keeps_v4s_fields_and_deprecations(
+        hand_v2: LabelSet, v4: LabelSet) -> None:
+    assert dict(hand_v2.deprecated) == dict(v4.deprecated)
+    assert dict(hand_v2.fields) == dict(v4.fields)
+    assert dict(hand_v2.spans_fields) == dict(v4.spans_fields)
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_emits_nothing_from_jats(hand_v2: LabelSet) -> None:
+    """Hand labels are written by people, not by the JATS converter."""
+    assert hand_v2.jats_emit == ()
+
+
+@_HAND_V2_XFAIL
+def test_hand_v2_digest_differs_from_v4(
+        hand_v2: LabelSet, v4: LabelSet) -> None:
+    assert hand_v2.digest != v4.digest
