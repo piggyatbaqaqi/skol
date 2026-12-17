@@ -101,7 +101,7 @@ def test_hyphenated_words_across_blocks() -> None:
 
 def test_block_with_two_labels_goes_to_review() -> None:
     """A run-in head: the new reader joined two hand spans."""
-    hand = _hand('[@Notes —#Notes*][@The spores are smaller than in '
+    hand = _hand('[@Notes —#Notes*]\n[@The spores are smaller than in '
                  'A. muscaria.#Description*]')
     result = transfer(hand, _document(
         'Notes — The spores are smaller than in A. muscaria.'))
@@ -112,7 +112,7 @@ def test_block_with_two_labels_goes_to_review() -> None:
 
 def test_a_minor_second_label_below_ten_percent_still_labels() -> None:
     words = ' '.join(f'w{i}' for i in range(19))
-    hand = _hand(f'[@{words}#Description*][@tail#Notes*]')
+    hand = _hand(f'[@{words}#Description*]\n[@tail#Notes*]')
     result = transfer(hand, _document(f'{words} tail'))
     assert _outcomes(result) == [(LABELLED, 'Description')]
     assert result.blocks[0].shares == (('Description', 0.95),
@@ -121,7 +121,7 @@ def test_a_minor_second_label_below_ten_percent_still_labels() -> None:
 
 def test_exactly_ninety_percent_labels_and_ten_percent_reviews() -> None:
     words = ' '.join(f'w{i}' for i in range(9))
-    hand = _hand(f'[@{words}#Description*][@tail#Notes*]')
+    hand = _hand(f'[@{words}#Description*]\n[@tail#Notes*]')
     result = transfer(hand, _document(f'{words} tail'))
     assert _outcomes(result) == [(TWO_LABELS, None)]
 
@@ -145,7 +145,7 @@ def test_exactly_eighty_percent_aligned_passes() -> None:
 
 
 def test_block_touching_a_reader_problem_goes_to_review() -> None:
-    hand = _hand('[@Pileus red#Description*]'
+    hand = _hand('[@Pileus red#Description*]\n'
                  '[@Stipe white, lost its closer\n'
                  '[@Spores 8 um#Description*]')
     result = transfer(hand, _document('Pileus red',
@@ -154,6 +154,16 @@ def test_block_touching_a_reader_problem_goes_to_review() -> None:
     assert _outcomes(result) == [(LABELLED, 'Description'),
                                  (DAMAGED, None),
                                  (LABELLED, 'Description')]
+
+
+@pytest.mark.xfail(strict=True,
+                   reason='split-word review not implemented yet')
+def test_word_split_across_a_span_edge_goes_to_review() -> None:
+    """Operator, 2026-12-17: a span edge inside a word is not a word
+    edge; the block goes to review.  (hand-v2 has none.)"""
+    hand = _hand('[@Pileus re#Description*][@d and convex#Notes*]')
+    result = transfer(hand, _document('Pileus red and convex'))
+    assert _outcomes(result) == [(DAMAGED, None)]
 
 
 def test_block_without_words() -> None:
@@ -189,7 +199,7 @@ def test_partly_placed_span_is_not_an_orphan() -> None:
 
 
 def test_blocks_are_reported_in_order_with_their_index() -> None:
-    hand = _hand('[@a b#Notes*][@c d#Description*]')
+    hand = _hand('[@a b#Notes*]\n[@c d#Description*]')
     result = transfer(hand, _document('a b', 'c d'))
     assert [b.index for b in result.blocks] == [0, 1]
 
@@ -197,3 +207,77 @@ def test_blocks_are_reported_in_order_with_their_index() -> None:
 def test_empty_hand_file_and_document() -> None:
     result = transfer(_hand(''), _document())
     assert result.blocks == () and result.orphans == ()
+
+
+_XFAIL_DASH = pytest.mark.xfail(
+    strict=True, reason='dash matching not implemented yet')
+_XFAIL_SECOND = pytest.mark.xfail(
+    strict=True, reason='second pass not implemented yet')
+
+
+@_XFAIL_DASH
+@pytest.mark.parametrize('hand_text, block_text', [
+    ('Volume 117, pp. 381\u2013404', 'Volume 117, pp. 381-404'),
+    ('July\u2014September 2011', 'July-September 2011'),
+    ('pp. 381-404', 'pp. 381\u2013404'),
+])
+def test_en_and_em_dashes_match_hyphens(hand_text: str,
+                                        block_text: str) -> None:
+    """Operator, 2026-12-17: en and em dashes match like hyphens."""
+    result = transfer(_hand(f'[@{hand_text}#Misc-exposition*]'),
+                      _document(block_text))
+    assert _outcomes(result) == [(LABELLED, 'Misc-exposition')]
+    assert result.blocks[0].aligned == 1.0
+
+
+@_XFAIL_SECOND
+def test_second_pass_ignores_whitespace_inside_words() -> None:
+    """Docling splits affiliation marks off names: ``Wyk 1* ,``."""
+    hand = _hand('[@Marelize Van Wyk1*, Brenda D. Wingfield1#'
+                 'Misc-exposition*]')
+    result = transfer(hand, _document(
+        'Marelize Van Wyk 1* , Brenda D. Wingfield 1'))
+    assert _outcomes(result) == [(LABELLED, 'Misc-exposition')]
+    assert result.blocks[0].aligned == 1.0
+
+
+@_XFAIL_SECOND
+def test_second_pass_finds_blocks_the_reader_moved() -> None:
+    """The reader put the DOI before the volume line, and the running
+    head after the body; the first pass keeps document order."""
+    hand = _hand('[@MYCOTAXON 117#Page-header*]\n'
+                 '[@Volume 117, pp. 381-404#Misc-exposition*]\n'
+                 '[@http://dx.doi.org/10.5248/117.381#Misc-exposition*]\n'
+                 '[@Pileus red, stipe white, spores smooth and hyaline.'
+                 '#Description*]')
+    result = transfer(hand, _document(
+        'http://dx.doi.org/10.5248/117.381',
+        'Volume 117, pp. 381-404',
+        'Pileus red, stipe white, spores smooth and hyaline.',
+        'MYCOTAXON 117'))
+    assert _outcomes(result) == [(LABELLED, 'Misc-exposition'),
+                                 (LABELLED, 'Misc-exposition'),
+                                 (LABELLED, 'Description'),
+                                 (LABELLED, 'Page-header')]
+    assert result.orphans == ()
+
+
+def test_second_pass_uses_each_hand_word_once() -> None:
+    """Text the first pass placed cannot label a second block."""
+    hand = _hand('[@Pileus red and convex#Description*]')
+    result = transfer(hand, _document('Pileus red and convex',
+                                      'Pileus red and convex'))
+    assert _outcomes(result) == [(LABELLED, 'Description'),
+                                 (UNALIGNED, None)]
+    assert result.blocks[1].aligned == 0.0
+
+
+@_XFAIL_SECOND
+def test_second_pass_carries_problems() -> None:
+    """A moved block touching a reader problem is still damaged."""
+    hand = _hand('[@Stipe white, lost its closer\n'
+                 '[@Pileus red and convex#Description*]')
+    result = transfer(hand, _document('Pileus red and convex',
+                                      'Stipe white, lost its closer'))
+    assert _outcomes(result) == [(LABELLED, 'Description'),
+                                 (DAMAGED, None)]

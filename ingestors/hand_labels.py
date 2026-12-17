@@ -12,6 +12,12 @@ An opener inside an open span means the open span's closer is missing
 (hand-v2 has 17 such; none is intentional nesting): that span is a
 ``missing-close`` problem and the new span starts as usual.
 
+Lines starting ``<<<<<<<`` through the next line starting ``>>>>>>>``
+are a git merge conflict left in the file (one hand-v2 file has one):
+a ``merge-conflict`` problem, wherever the spans fall.  A marker line
+without its partner is one on its own; a lone ``=======`` line is
+text.  Problems come in order of where they start.
+
 A label outside the allowed set needs a data fix.  The reader collects
 every one in the document, then raises :class:`UnknownLabelError`.
 """
@@ -26,6 +32,7 @@ MISSING_CLOSE = 'missing-close'  # a span opens inside an open span
 UNCLOSED = 'unclosed'        # a span never closes
 STRAY_CLOSE = 'stray-close'  # a closer with no open span
 UNLABELLED = 'unlabelled'    # non-blank text outside every span
+MERGE_CONFLICT = 'merge-conflict'  # a git conflict left in the file
 
 _TOKEN = re.compile(r'\[@|#([A-Za-z][\w-]*)\*\]')
 

@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestors.hand_labels import (  # noqa: E402
+    MERGE_CONFLICT,
     MISSING_CLOSE,
     STRAY_CLOSE,
     UNCLOSED,
@@ -121,4 +122,42 @@ def test_hand_v2_labels_are_accepted() -> None:
     source = ''.join(f'[@x#{tag}*]' for tag in tags)
     result = read_yedda(source, tags)
     assert [s.label for s in result.spans] == list(tags)
+    assert result.problems == ()
+
+
+_XFAIL_CONFLICT = pytest.mark.xfail(
+    strict=True, reason='merge-conflict detection not implemented yet')
+
+
+@_XFAIL_CONFLICT
+def test_merge_conflict_region_is_a_problem() -> None:
+    """As in 78a6d38b…: the conflict straddles a span's edge."""
+    source = ('[@A#Description*]\n'
+              '<<<<<<< annotation\n'
+              '[@B old\n'
+              '=======\n'
+              'B new\n'
+              '>>>>>>> new_ocr tail#Description*]\n'
+              '[@C#Description*]')
+    result = read_yedda(source, LABELS)
+    start = result.text.index('<<<<<<<')
+    end = result.text.index('tail') + len('tail')
+    assert Problem(MERGE_CONFLICT, start, end) in result.problems
+    assert ('A', 'Description') in _labelled(result)
+    assert ('C', 'Description') in _labelled(result)
+
+
+@_XFAIL_CONFLICT
+@pytest.mark.parametrize('marker', ['<<<<<<< ours', '>>>>>>> theirs'])
+def test_unpaired_conflict_marker_is_a_problem(marker: str) -> None:
+    source = f'[@A\n{marker}\nB#Description*]'
+    result = read_yedda(source, LABELS)
+    start = result.text.index(marker)
+    assert result.problems == (
+        Problem(MERGE_CONFLICT, start, start + len(marker)),)
+
+
+def test_lone_equals_line_and_mid_line_markers_are_text() -> None:
+    source = '[@Table\n=======\nrow a <<<<<<< b >>>>>>> c#Description*]'
+    result = read_yedda(source, LABELS)
     assert result.problems == ()
