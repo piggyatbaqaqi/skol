@@ -1,0 +1,113 @@
+{
+  "version": "hand-v2",
+  "date": "2026-12-17",
+  "description": "The reviewed 18-label vocabulary of skol_training_v2 (190 hand-labelled documents, 81 949 spans): v4 without New-combinations, which no hand document uses. The raw data/annotated files are hand-v1, a frozen archive (E6-0a, operator 2026-12-17; provenance in docs/couchdbs.md).",
+  "tags": [
+    "Nomenclature",
+    "Description",
+    "Diagnosis",
+    "Etymology",
+    "Materials-examined",
+    "Materials-and-methods",
+    "Type-designation",
+    "Biology",
+    "Phylogeny",
+    "Notes",
+    "Key",
+    "Figure-caption",
+    "Bibliography",
+    "Table",
+    "Index",
+    "ToC-entry",
+    "Misc-exposition",
+    "Page-header"
+  ],
+  "deprecated": {
+    "Holotype": "Type-designation",
+    "Distribution": "Biology",
+    "FIX": null
+  },
+  "fields": {
+    "Description": "description",
+    "Diagnosis": "diagnosis",
+    "Etymology": "etymology",
+    "Distribution": "distribution",
+    "Materials-examined": "materials_examined",
+    "Type-designation": "type_designation",
+    "Biology": "biology",
+    "Notes": "notes",
+    "Key": "key",
+    "Figure-caption": "figure_captions",
+    "Phylogeny": "phylogeny"
+  },
+  "spans_fields": {
+    "Nomenclature": "nomenclature_spans",
+    "Description": "description_spans",
+    "Diagnosis": "diagnosis_spans",
+    "Etymology": "etymology_spans",
+    "Distribution": "distribution_spans",
+    "Materials-examined": "materials_examined_spans",
+    "Type-designation": "type_designation_spans",
+    "Biology": "biology_spans",
+    "Notes": "notes_spans",
+    "Figure-caption": "figure_caption_spans",
+    "Phylogeny": "phylogeny_spans"
+  },
+  "projections": {
+    "layout": {
+      "members": [
+        "Page-header",
+        "Figure-caption",
+        "Table",
+        "Key",
+        "Bibliography",
+        "Index",
+        "ToC-entry"
+      ],
+      "fallback": "Other"
+    },
+    "treatment": {
+      "members": [
+        "Nomenclature",
+        "Description",
+        "Diagnosis",
+        "Etymology",
+        "Materials-examined",
+        "Materials-and-methods",
+        "Type-designation",
+        "Biology",
+        "Phylogeny",
+        "Notes",
+        "Misc-exposition"
+      ],
+      "fallback": "Misc-exposition"
+    },
+    "active": {
+      "members": [
+        "Nomenclature",
+        "Description",
+        "Diagnosis",
+        "Etymology",
+        "Materials-examined",
+        "Materials-and-methods",
+        "Type-designation",
+        "Biology",
+        "Phylogeny",
+        "Notes",
+        "Key",
+        "Figure-caption",
+        "Bibliography",
+        "Table",
+        "Index",
+        "ToC-entry",
+        "Misc-exposition",
+        "Page-header"
+      ],
+      "fallback": "Misc-exposition"
+    }
+  },
+  "jats": {
+    "emit": [],
+    "sec_type": "jats_v4"
+  }
+}

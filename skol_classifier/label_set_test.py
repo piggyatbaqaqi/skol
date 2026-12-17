@@ -249,39 +249,31 @@ HAND_V2_TAGS = (
     'Page-header',
 )
 
-_HAND_V2_XFAIL = pytest.mark.xfail(
-    strict=True, reason='E6-0a: hand-v2.json not written yet')
-
 
 @pytest.fixture
 def hand_v2() -> LabelSet:
     return load_label_set('hand-v2')
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_is_available() -> None:
     assert 'hand-v2' in available_label_sets()
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_names_itself(hand_v2: LabelSet) -> None:
     assert hand_v2.version == 'hand-v2'
     assert hand_v2.date
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_tags_are_skol_training_v2s(hand_v2: LabelSet) -> None:
     assert hand_v2.tags == HAND_V2_TAGS
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_is_v4_without_new_combinations(
         hand_v2: LabelSet, v4: LabelSet) -> None:
     assert set(v4.tags) - set(hand_v2.tags) == {'New-combinations'}
     assert set(hand_v2.tags) <= set(v4.tags)
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_projects_like_v4(hand_v2: LabelSet, v4: LabelSet) -> None:
     """A model trained on hand-v2 projects each tag as v4 does."""
     assert set(hand_v2.projections) == set(v4.projections)
@@ -293,7 +285,6 @@ def test_hand_v2_projects_like_v4(hand_v2: LabelSet, v4: LabelSet) -> None:
             assert hand_v2.project(name, tag) == v4.project(name, tag)
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_keeps_v4s_fields_and_deprecations(
         hand_v2: LabelSet, v4: LabelSet) -> None:
     assert dict(hand_v2.deprecated) == dict(v4.deprecated)
@@ -301,13 +292,11 @@ def test_hand_v2_keeps_v4s_fields_and_deprecations(
     assert dict(hand_v2.spans_fields) == dict(v4.spans_fields)
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_emits_nothing_from_jats(hand_v2: LabelSet) -> None:
     """Hand labels are written by people, not by the JATS converter."""
     assert hand_v2.jats_emit == ()
 
 
-@_HAND_V2_XFAIL
 def test_hand_v2_digest_differs_from_v4(
         hand_v2: LabelSet, v4: LabelSet) -> None:
     assert hand_v2.digest != v4.digest
