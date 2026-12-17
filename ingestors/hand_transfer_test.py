@@ -293,3 +293,112 @@ def test_a_table_blocks_words_are_its_cells_words() -> None:
     result = transfer(hand, document)
     assert _outcomes(result) == [(LABELLED, 'Table')]
     assert result.blocks[0].aligned == 1.0
+
+
+# ---------------------------------------------------------------------
+# Order-free table pass (operator, 2026-12-17).  Hand text may read a
+# table column by column where the OCR reads it row by row, so a
+# table block still under MIN_ALIGNED after both ordered passes matches
+# its cell words as a multiset against the free hand words between its
+# aligned neighbours.  As with the second pass, the result is kept only
+# when it reaches MIN_ALIGNED.  Only tables: prose keeps its order.
+# ---------------------------------------------------------------------
+
+_TABLE_PASS = pytest.mark.xfail(
+    reason='order-free table pass: not yet implemented', strict=True)
+
+TABLE_LABELS = LABELS | {'Table'}
+
+# Row by row, as olmOCR reads it; "Smart" twice.
+ROWS = ('<table><tr><th>Species</th><th>Worker</th></tr>'
+        '<tr><td>Badhamia</td><td>Lister</td></tr>'
+        '<tr><td>Fuligo</td><td>Smart</td></tr>'
+        '<tr><td>Physarum</td><td>Smart</td></tr></table>')
+# Column by column, as the hand text reads it.
+COLUMNS = ('[@Species#Table*]\n[@Badhamia#Table*]\n[@Fuligo#Table*]\n'
+           '[@Physarum#Table*]\n[@Worker#Table*]\n[@Lister#Table*]\n'
+           '[@Smart#Table*]\n[@Smart#Table*]\n')
+
+
+def _blocks(*blocks: Block) -> Document:
+    return Document(doc_id='d', blocks=blocks, provenance=Provenance(
+        source_kind=SourceKind.SCAN, engine='olmocr', engine_version='0',
+        reader='olmocr_reader', reader_version='2',
+        recorded_at='2026-12-17T00:00:00Z'))
+
+
+def _paragraph(text: str) -> Block:
+    return Block(kind=BlockKind.PARAGRAPH, text=text,
+                 source=SourceSpan(pages=(1,)))
+
+
+def _table(text: str) -> Block:
+    return Block(kind=BlockKind.TABLE, text=text,
+                 source=SourceSpan(pages=(1,)))
+
+
+@_TABLE_PASS
+def test_a_table_read_by_columns_aligns_with_one_read_by_rows() -> None:
+    hand = read_yedda('[@Results follow here.#Misc-exposition*]\n'
+                      + COLUMNS
+                      + '[@Discussion comes next.#Misc-exposition*]',
+                      TABLE_LABELS)
+    result = transfer(hand, _blocks(_paragraph('Results follow here.'),
+                                    _table(ROWS),
+                                    _paragraph('Discussion comes next.')))
+    assert _outcomes(result) == [(LABELLED, 'Misc-exposition'),
+                                 (LABELLED, 'Table'),
+                                 (LABELLED, 'Misc-exposition')]
+    assert result.blocks[1].aligned == 1.0    # both "Smart"s count
+    assert result.orphans == ()
+
+
+@_TABLE_PASS
+def test_a_table_at_the_document_edge_has_an_open_region() -> None:
+    hand = read_yedda(COLUMNS + '[@Discussion comes next.#Notes*]',
+                      TABLE_LABELS)
+    result = transfer(hand, _blocks(_table(ROWS),
+                                    _paragraph('Discussion comes next.')))
+    assert _outcomes(result) == [(LABELLED, 'Table'), (LABELLED, 'Notes')]
+
+
+@_TABLE_PASS
+def test_the_table_pass_takes_no_words_outside_its_region() -> None:
+    # The same words earlier in the hand text, in a span no block holds,
+    # stay there: the table takes only words between its neighbours.
+    hand = read_yedda('[@Lister Smart Smart Badhamia Fuligo#Notes*]\n'
+                      '[@Results follow here.#Misc-exposition*]\n'
+                      + COLUMNS
+                      + '[@Discussion comes next.#Misc-exposition*]',
+                      TABLE_LABELS)
+    result = transfer(hand, _blocks(_paragraph('Results follow here.'),
+                                    _table(ROWS),
+                                    _paragraph('Discussion comes next.')))
+    assert result.blocks[1].outcome == LABELLED
+    assert result.blocks[1].shares == (('Table', 1.0),)
+    assert [s.label for s in result.orphans] == ['Notes']
+
+
+def test_prose_keeps_its_order() -> None:
+    # A paragraph with its words reversed is not rescued by the table
+    # pass: order matters outside tables.
+    hand = read_yedda('[@Results follow here.#Misc-exposition*]\n'
+                      '[@alpha beta gamma delta epsilon zeta#Notes*]\n'
+                      '[@Discussion comes next.#Misc-exposition*]',
+                      TABLE_LABELS)
+    result = transfer(hand, _blocks(
+        _paragraph('Results follow here.'),
+        _paragraph('zeta epsilon delta gamma beta alpha'),
+        _paragraph('Discussion comes next.')))
+    assert result.blocks[1].outcome == UNALIGNED
+
+
+def test_a_table_mostly_missing_from_the_hand_text_stays_unaligned() -> None:
+    hand = read_yedda('[@Results follow here.#Misc-exposition*]\n'
+                      '[@Species#Table*]\n[@Worker#Table*]\n'
+                      '[@Discussion comes next.#Misc-exposition*]',
+                      TABLE_LABELS)
+    result = transfer(hand, _blocks(_paragraph('Results follow here.'),
+                                    _table(ROWS),
+                                    _paragraph('Discussion comes next.')))
+    assert result.blocks[1].outcome == UNALIGNED
