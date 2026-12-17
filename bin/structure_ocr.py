@@ -13,7 +13,8 @@ Two passes:
   ``error`` from ``ingestors/pdf_kind.py``.
 * ``--route docling|olmocr [--shard K/N]`` runs the engine over that
   route's documents in shard K of N (``sha256(doc_id) mod N``), in
-  batches of ``--batch-size``, reads each output with the route's reader
+  batches of ``--batch-size`` documents and ``--batch-pages`` pages
+  (``plan_batches``), reads each output with the route's reader
   and stores the model and the raw output.
 * ``--route jats [--shard K/N]`` reads each JATS document's
   ``article.xml`` with the JATS reader and stores the model only
@@ -88,12 +89,15 @@ ENGINE_ROUTES = (Route.DOCLING, Route.OLMOCR)
 # vLLM to 37 GiB of host RAM on 2026-12-12.
 BATCH_SIZES: Dict[Route, int] = {Route.DOCLING: 50, Route.OLMOCR: 5}
 # Host-memory cap per engine run (a systemd scope's MemoryMax).  Docling
-# peaked at about 4.4 GiB a process on 2026-12-12.
+# peaked at about 4.4 GiB a process on 2026-12-12.  olmOCR grows about
+# 30 MiB a page over about 8 GiB (18 Persoonia volumes, 2026-12-17):
+# 64 GiB holds skol_dev's largest olmOCR document (1,082 pages) whole.
 MEMORY_MAX_GIB: Dict[Route, float] = {Route.DOCLING: 8.0,
-                                      Route.OLMOCR: 40.0}
-# Pages per engine run, besides BATCH_SIZES (Trello 64BSSYB9).
-# Skeleton: the values arrive with the implementation.
-BATCH_PAGES: Dict[Route, Optional[int]] = {}
+                                      Route.OLMOCR: 64.0}
+# Pages per engine run, besides BATCH_SIZES (Trello 64BSSYB9).  None:
+# no page budget.  1,500 olmOCR pages stay under the 64 GiB cap.
+BATCH_PAGES: Dict[Route, Optional[int]] = {Route.DOCLING: None,
+                                           Route.OLMOCR: 1500}
 
 # Runs one engine over a batch: (route, entries, output directory).
 # Docling writes ``<out>/<stem>.docling.json``; olmOCR writes its results
@@ -307,8 +311,39 @@ def _read(route: Route, reader: Any, out_dir: Path, entry: Entry,
 def plan_batches(pages: Sequence[Optional[int]], batch_size: int,
                  batch_pages: Optional[int]) -> List[List[int]]:
     """Group the queue (each document's page count, in queue order)
-    into engine runs: indices, in order.  Skeleton."""
-    raise NotImplementedError
+    into engine runs: indices, in order.
+
+    A run holds at most ``batch_size`` documents and, with a
+    ``batch_pages`` budget, closes before the next document would pass
+    it.  A document over the budget, or with no page count, runs alone.
+
+    Raises:
+        ValueError: For a batch size or page budget below 1.
+    """
+    if batch_size < 1:
+        raise ValueError(f'batch size {batch_size}: need at least 1')
+    if batch_pages is not None and batch_pages < 1:
+        raise ValueError(f'page budget {batch_pages}: need at least 1')
+    batches: List[List[int]] = []
+    current: List[int] = []
+    total = 0
+    for index, count in enumerate(pages):
+        alone = batch_pages is not None and (
+            count is None or count > batch_pages)
+        full = len(current) >= batch_size or (
+            batch_pages is not None and count is not None
+            and total + count > batch_pages)
+        if current and (alone or full):
+            batches.append(current)
+            current, total = [], 0
+        current.append(index)
+        total += count or 0
+        if alone:
+            batches.append(current)
+            current, total = [], 0
+    if current:
+        batches.append(current)
+    return batches
 
 
 def engine_pass(ingest: Any, store: Any, *, route: Route,
@@ -316,12 +351,14 @@ def engine_pass(ingest: Any, store: Any, *, route: Route,
                 run_engine: EngineRunner,
                 engine_version: Optional[str] = None,
                 batch_size: Optional[int] = None,
+                batch_pages: Optional[int] = None,
                 doc_ids: Optional[Sequence[str]] = None,
                 limit: Optional[int] = None,
                 force: bool = False) -> collections.Counter:
     """Run ``route``'s engine over its documents in ``shard`` and store
     the results, ``batch_size`` documents per engine run (default
-    ``BATCH_SIZES[route]``).
+    ``BATCH_SIZES[route]``) and at most ``batch_pages`` pages (None: no
+    page budget; see ``plan_batches``).
 
     Returns counts of ``read``, ``reread``, ``skipped`` and ``error``,
     and ``stale`` for documents whose PDF changed since classification
@@ -386,9 +423,11 @@ def engine_pass(ingest: Any, store: Any, *, route: Route,
         else:
             queue.append((record, digest))
 
-    for start in range(0, len(queue), batch_size):
-        batch = queue[start:start + batch_size]
-        batch_dir = work_dir / f'{tag}-batch{start // batch_size + 1}'
+    runs = plan_batches([record.get('pages') for record, _digest in queue],
+                        batch_size, batch_pages)
+    for number, indices in enumerate(runs, 1):
+        batch = [queue[i] for i in indices]
+        batch_dir = work_dir / f'{tag}-batch{number}'
         pdf_dir, out_dir = batch_dir / 'pdfs', batch_dir / 'out'
         pdf_dir.mkdir(parents=True, exist_ok=True)
         try:
@@ -572,6 +611,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help='documents per engine run (default: '
                              + ', '.join(f'{r.value} {n}' for r, n
                                          in BATCH_SIZES.items()) + ')')
+    parser.add_argument('--batch-pages', type=int, default=None,
+                        help='page budget per engine run; a larger '
+                             'document runs alone; 0 for none (default: '
+                             + ', '.join(f'{r.value} {n or "none"}'
+                                         for r, n in BATCH_PAGES.items())
+                             + ')')
     parser.add_argument('--documents-db', default=DOCUMENTS_DB,
                         help=f'results database (default {DOCUMENTS_DB})')
     parser.add_argument('--docling-device', choices=['cuda', 'cpu'],
@@ -635,7 +680,10 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
                 memory_max_gib=memory or None),
             engine_version=(docling_version(run)
                             if route is Route.DOCLING else None),
-            batch_size=args.batch_size, doc_ids=doc_ids, limit=args.limit,
+            batch_size=args.batch_size,
+            batch_pages=(BATCH_PAGES[route] if args.batch_pages is None
+                         else args.batch_pages or None),
+            doc_ids=doc_ids, limit=args.limit,
             force=bool(args.force))
     print(json.dumps(dict(sorted(counts.items()))))
     return 0

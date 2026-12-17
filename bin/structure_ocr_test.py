@@ -644,12 +644,6 @@ def _scan_ingest(n: int) -> FakeDatabase:
     return db
 
 
-_BATCH_PAGES = pytest.mark.xfail(
-    reason='--batch-pages and the 64 GiB olmOCR cap: not yet implemented',
-    strict=True)
-
-
-@_BATCH_PAGES
 def test_route_defaults() -> None:
     assert structure_ocr.BATCH_SIZES == {Route.DOCLING: 50, Route.OLMOCR: 5}
     # olmOCR's host memory grows about 30 MiB a page over about 8 GiB
@@ -692,7 +686,6 @@ def test_main_batch_size_flag_overrides_the_route_default(
 # olmOCR's memory grows with the pages in the run, not the documents.
 # ---------------------------------------------------------------------
 
-@_BATCH_PAGES
 @pytest.mark.parametrize('pages, size, budget, batches', [
     # No page budget: only the document count limits a run.
     ([3, 3, 3], 5, None, [[0, 1, 2]]),
@@ -717,7 +710,6 @@ def test_plan_batches(pages: List[Optional[int]], size: int,
     assert plan_batches(pages, size, budget) == batches
 
 
-@_BATCH_PAGES
 @pytest.mark.parametrize('size, budget', [(0, 250), (5, 0), (5, -1)])
 def test_plan_batches_refuses_empty_limits(size: int, budget: int) -> None:
     with pytest.raises(ValueError):
@@ -733,7 +725,6 @@ def _set_pages(store: FakeDatabase, pages: Dict[str, Optional[int]]) -> None:
         store.save(record)
 
 
-@_BATCH_PAGES
 def test_engine_pass_batches_by_pages(tmp_path: Path) -> None:
     ingest = _scan_ingest(4)
     store = _classified(ingest)
@@ -747,12 +738,11 @@ def test_engine_pass_batches_by_pages(tmp_path: Path) -> None:
     assert not work.exists() or not any(work.iterdir())
 
 
-@_BATCH_PAGES
 def test_engine_pass_runs_an_oversized_document_alone(
         tmp_path: Path) -> None:
     ingest = _scan_ingest(3)
     store = _classified(ingest)
-    _set_pages(store, {'s0': 10, 's1': 1082, 's2': 10})
+    _set_pages(store, {'s0': 10, 's1': 1700, 's2': 10})
     engine = FakeEngine()
     counts = _engine(ingest, store, Route.OLMOCR, tmp_path, engine,
                      batch_size=5, batch_pages=1500)
@@ -760,7 +750,6 @@ def test_engine_pass_runs_an_oversized_document_alone(
     assert counts['read'] == 3
 
 
-@_BATCH_PAGES
 def test_engine_pass_without_a_page_budget_counts_documents(
         tmp_path: Path) -> None:
     ingest = _scan_ingest(3)
@@ -786,13 +775,11 @@ def _olmocr_main(tmp_path: Path, pages: Dict[str, Optional[int]],
     return engine
 
 
-@_BATCH_PAGES
 def test_main_olmocr_uses_its_own_page_budget(tmp_path: Path) -> None:
     engine = _olmocr_main(tmp_path, {'s0': 1000, 's1': 1000}, [])
     assert engine.batches == [['s0'], ['s1']]
 
 
-@_BATCH_PAGES
 def test_main_olmocr_runs_a_1600_page_document_by_itself(
         tmp_path: Path) -> None:
     # Over olmOCR's 1,500-page default: alone, between small neighbours.
@@ -800,7 +787,6 @@ def test_main_olmocr_runs_a_1600_page_document_by_itself(
     assert engine.batches == [['s0'], ['s1'], ['s2']]
 
 
-@_BATCH_PAGES
 def test_main_batch_pages_flag_overrides_the_route_default(
         tmp_path: Path) -> None:
     engine = _olmocr_main(tmp_path, {'s0': 1000, 's1': 1000},
@@ -808,14 +794,12 @@ def test_main_batch_pages_flag_overrides_the_route_default(
     assert engine.batches == [['s0', 's1']]
 
 
-@_BATCH_PAGES
 def test_main_batch_pages_zero_means_no_page_budget(tmp_path: Path) -> None:
     engine = _olmocr_main(tmp_path, {'s0': 1000, 's1': 1000},
                           ['--batch-pages', '0'])
     assert engine.batches == [['s0', 's1']]
 
 
-@_BATCH_PAGES
 def test_parser_batch_pages_default() -> None:
     # None: the route's own BATCH_PAGES applies.
     args = build_parser().parse_args(['--route', 'olmocr'])
@@ -840,7 +824,7 @@ def _version(command: List[str], **kwargs: Any) -> Any:
 
 @pytest.mark.parametrize('route, flags, cap', [
     ('docling', [], 8.0),
-    pytest.param('olmocr', [], 64.0, marks=_BATCH_PAGES),
+    ('olmocr', [], 64.0),
     ('olmocr', ['--memory-max-gib', '12'], 12.0),
     ('olmocr', ['--memory-max-gib', '0'], None),     # no cap
 ])
