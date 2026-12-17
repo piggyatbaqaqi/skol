@@ -91,6 +91,9 @@ BATCH_SIZES: Dict[Route, int] = {Route.DOCLING: 50, Route.OLMOCR: 5}
 # peaked at about 4.4 GiB a process on 2026-12-12.
 MEMORY_MAX_GIB: Dict[Route, float] = {Route.DOCLING: 8.0,
                                       Route.OLMOCR: 40.0}
+# Pages per engine run, besides BATCH_SIZES (Trello 64BSSYB9).
+# Skeleton: the values arrive with the implementation.
+BATCH_PAGES: Dict[Route, Optional[int]] = {}
 
 # Runs one engine over a batch: (route, entries, output directory).
 # Docling writes ``<out>/<stem>.docling.json``; olmOCR writes its results
@@ -299,6 +302,13 @@ def _read(route: Route, reader: Any, out_dir: Path, entry: Entry,
         raise ValueError(
             f'olmOCR wrote no output for {entry.stem}: {error}') from error
     return reader.read(combined, context), json.dumps(record).encode()
+
+
+def plan_batches(pages: Sequence[Optional[int]], batch_size: int,
+                 batch_pages: Optional[int]) -> List[List[int]]:
+    """Group the queue (each document's page count, in queue order)
+    into engine runs: indices, in order.  Skeleton."""
+    raise NotImplementedError
 
 
 def engine_pass(ingest: Any, store: Any, *, route: Route,
