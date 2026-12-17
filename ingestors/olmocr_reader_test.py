@@ -111,12 +111,6 @@ def test_heading_levels() -> None:
         (BlockKind.HEADING, 'Key to species', 3)]
 
 
-_MARKUP = pytest.mark.xfail(
-    reason='olmOCR typography spans and table HTML: not yet implemented',
-    strict=True)
-
-
-@_MARKUP
 def test_html_table() -> None:
     # Structure only, as the JATS reader writes tables: no whitespace
     # between tags (operator, 2026-12-17).
@@ -272,13 +266,11 @@ def _spans(block: Block) -> List[Tuple[str, str]]:
     return [(s.label, block.text[s.start:s.end]) for s in block.spans]
 
 
-@_MARKUP
 def test_reader_version_marks_the_markup_change() -> None:
     # Stored olmOCR output is read again without running olmOCR.
     assert READER_VERSION == '2'
 
 
-@_MARKUP
 @pytest.mark.parametrize('tag, label', [
     ('i', 'italic'), ('b', 'bold'), ('sup', 'sup'), ('sub', 'sub')])
 def test_html_typography_becomes_a_span(tag: str, label: str) -> None:
@@ -288,20 +280,17 @@ def test_html_typography_becomes_a_span(tag: str, label: str) -> None:
     assert block.spans == (InlineSpan(10, 24, label, 'olmocr'),)
 
 
-@_MARKUP
 def test_nested_typography_keeps_both_spans() -> None:
     block = _one('Area <i>x<sup>2</sup></i> only.')
     assert block.text == 'Area x2 only.'
     assert _spans(block) == [('italic', 'x2'), ('sup', '2')]
 
 
-@_MARKUP
 def test_spans_do_not_cover_surrounding_whitespace() -> None:
     block = _one('A <i> Badhamia </i> here.')
     assert _spans(block) == [('italic', 'Badhamia')]
 
 
-@_MARKUP
 @pytest.mark.parametrize('text, plain, spans', [
     ('*Agaricus* sp. nov.', 'Agaricus sp. nov.', [('italic', 'Agaricus')]),
     ('**Ascospores** hyaline.', 'Ascospores hyaline.',
@@ -331,7 +320,6 @@ def test_asterisks_that_are_not_a_clean_pair_stay_text(text: str) -> None:
     assert block.spans == ()
 
 
-@_MARKUP
 def test_html_typography_in_headings_and_list_items() -> None:
     heading, item = split_blocks(
         '# Key to <i>Mycena</i>\n\n- <i>Stipe</i> central.\n', 1, 'en')
@@ -341,7 +329,6 @@ def test_html_typography_in_headings_and_list_items() -> None:
     assert _spans(item) == [('italic', 'Stipe')]
 
 
-@_MARKUP
 @pytest.mark.parametrize('br', ['<br>', '<br/>', '<br />'])
 def test_br_is_a_line_break(br: str) -> None:
     block = _one(f'Lancaster Press{br}Lancaster, Pa.')
@@ -362,14 +349,12 @@ def test_other_angle_brackets_stay_text(text: str) -> None:
     assert block.spans == ()
 
 
-@_MARKUP
 def test_latex_math_stays_text() -> None:
     block = _one('Spores \\(5-7 \\times 3-4\\ \\mu m\\), <i>smooth</i>.')
     assert block.text == 'Spores \\(5-7 \\times 3-4\\ \\mu m\\), smooth.'
     assert _spans(block) == [('italic', 'smooth')]
 
 
-@_MARKUP
 def test_table_keeps_structure_and_moves_typography_to_spans() -> None:
     table = ('<table>\n  <tr>\n    <th>Species</th>\n    <th>Worker</th>\n'
              '  </tr>\n  <tr>\n    <td><i>Badhamia utricularis</i> (Bull.) '
@@ -383,7 +368,6 @@ def test_table_keeps_structure_and_moves_typography_to_spans() -> None:
     assert _spans(block) == [('italic', 'Badhamia utricularis')]
 
 
-@_MARKUP
 def test_table_sub_and_sup_in_cells() -> None:
     block = _one('<table><tr><td>(NH<sub>4</sub>)<sub>2</sub>HPO<sub>4</sub>'
                  '</td><td>10<sup>3</sup></td></tr></table>')
@@ -393,7 +377,6 @@ def test_table_sub_and_sup_in_cells() -> None:
                              ('sup', '3')]
 
 
-@_MARKUP
 def test_table_keeps_spans_and_sections_and_drops_other_attributes() -> None:
     block = _one('<table class="x"><thead><tr><th colspan="2" style="a">'
                  'Spores</th></tr></thead><tbody><tr><td rowspan="2">a</td>'
@@ -403,7 +386,6 @@ def test_table_keeps_spans_and_sections_and_drops_other_attributes() -> None:
         '<tbody><tr><td rowspan="2">a</td><td>b</td></tr></tbody></table>')
 
 
-@_MARKUP
 def test_table_cell_text_is_escaped_and_br_is_a_line_break() -> None:
     block = _one('<table><tr><td>5 &amp; 6 &lt; 7</td>'
                  '<td>Lancaster<br>Pa.</td></tr></table>')
@@ -411,7 +393,6 @@ def test_table_cell_text_is_escaped_and_br_is_a_line_break() -> None:
                           '<td>Lancaster\nPa.</td></tr></table>')
 
 
-@_MARKUP
 def test_table_span_offsets_count_escaped_text() -> None:
     block = _one('<table><tr><td>A &amp; <i>B</i></td></tr></table>')
     assert block.text == '<table><tr><td>A &amp; B</td></tr></table>'

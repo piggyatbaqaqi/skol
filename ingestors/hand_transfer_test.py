@@ -276,8 +276,6 @@ def test_second_pass_carries_problems() -> None:
 # it); its words are its cells' words, and the tags are not words.
 # ---------------------------------------------------------------------
 
-@pytest.mark.xfail(reason='table words from cells: not yet implemented',
-                   strict=True)
 def test_a_table_blocks_words_are_its_cells_words() -> None:
     table = Block(
         kind=BlockKind.TABLE,

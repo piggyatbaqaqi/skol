@@ -46,10 +46,11 @@ import bisect
 import collections
 import dataclasses
 import difflib
+import html
 import re
 from typing import Collection, Dict, List, Optional, Sequence, Tuple
 
-from ingestors.document_model import Document
+from ingestors.document_model import Block, BlockKind, Document
 from ingestors.hand_labels import HandFile, HandSpan
 
 LABEL_SHARE = 0.9
@@ -62,6 +63,7 @@ MIN_RUN = 4
 PAGE_MARKER = re.compile(r'--- PDF Page \d+ Label \S+ ---')
 
 _WORD = re.compile(r'\S+')
+_TAG = re.compile(r'<[^>]*>')
 _HYPHENS = re.compile('[-\u2010\u00ad\u2013\u2014]')
 
 # Block outcomes.
@@ -112,7 +114,7 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
     block_words: List[Tuple[int, str]] = []
     sizes: List[int] = []
     for index, block in enumerate(document.blocks):
-        words = _words(block.text)
+        words = _words(_block_text(block))
         sizes.append(len(words))
         block_words.extend((index, key) for _s, _e, key in words)
 
@@ -131,7 +133,7 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
         result = _result(index, sizes[index], mine, owner, damaged,
                          hand.spans)
         if sizes[index] and result.aligned < MIN_ALIGNED:
-            second = _second_pass(index, block.text, hand.text,
+            second = _second_pass(index, _block_text(block), hand.text,
                                   hand_words, used, mine, owner,
                                   damaged, hand.spans)
             if second is not None and second[0].aligned >= MIN_ALIGNED:
@@ -169,6 +171,15 @@ def _hand_words(hand: HandFile, markers: Sequence[Tuple[int, int]]
         if not _inside(start, markers):
             words.extend(_words(hand.text, start, end))
     return words
+
+
+def _block_text(block: Block) -> str:
+    """The block's words as text.  A table's text is HTML (the JATS
+    and olmOCR readers): its words are its cells', so each tag is a
+    word break and entities are read."""
+    if block.kind is not BlockKind.TABLE:
+        return block.text
+    return html.unescape(_TAG.sub(' ', block.text))
 
 
 def _words(text: str, begin: int = 0, stop: Optional[int] = None
