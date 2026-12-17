@@ -28,6 +28,13 @@ blocks the reader moved (running heads, a DOI before the volume line).
 The second pass stands only when it reaches MIN_ALIGNED; otherwise the
 first pass's word counts are reported.  Hand text is used once.
 
+A table still under MIN_ALIGNED gets a third, order-free pass
+(operator, 2026-12-17): hand text may read a table column by column
+where the OCR reads it row by row.  Its cell words (a table's text is
+HTML; tags are word breaks) match as a multiset against the free hand
+words between its aligned neighbours, and the result stands only when
+it reaches MIN_ALIGNED.  Prose keeps its order.
+
 A span edge is not a word edge: a word that runs across one sends its
 block to review as ``damaged`` (operator, 2026-12-17).  En and em
 dashes match like hyphens.
@@ -48,7 +55,8 @@ import dataclasses
 import difflib
 import html
 import re
-from typing import Collection, Dict, List, Optional, Sequence, Tuple
+from typing import (
+    Collection, Dict, List, Mapping, Optional, Sequence, Tuple)
 
 from ingestors.document_model import Block, BlockKind, Document
 from ingestors.hand_labels import HandFile, HandSpan
@@ -113,9 +121,11 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
 
     block_words: List[Tuple[int, str]] = []
     sizes: List[int] = []
+    keys_of: List[List[str]] = []
     for index, block in enumerate(document.blocks):
         words = _words(_block_text(block))
         sizes.append(len(words))
+        keys_of.append([key for _s, _e, key in words])
         block_words.extend((index, key) for _s, _e, key in words)
 
     matched: Dict[int, List[int]] = collections.defaultdict(list)
@@ -141,6 +151,18 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
                 used.difference_update(mine)
                 used.update(taken)
                 matched[index] = sorted(taken)
+        if (block.kind is BlockKind.TABLE and sizes[index]
+                and result.aligned < MIN_ALIGNED):
+            mine = matched.get(index, [])
+            bag = _table_pass(keys_of[index], hand_words, used, mine,
+                              _region(index, matched, len(hand_words)))
+            third = _result(index, sizes[index], bag, owner, damaged,
+                            hand.spans)
+            if third.aligned >= MIN_ALIGNED:
+                result = third
+                used.difference_update(mine)
+                used.update(bag)
+                matched[index] = sorted(bag)
         results.append(result)
 
     placed = {owner[w] for ws in matched.values() for w in ws}
@@ -171,6 +193,38 @@ def _hand_words(hand: HandFile, markers: Sequence[Tuple[int, int]]
         if not _inside(start, markers):
             words.extend(_words(hand.text, start, end))
     return words
+
+
+def _region(index: int, matched: Mapping[int, Sequence[int]],
+            count: int) -> Tuple[int, int]:
+    """The hand words between block ``index``'s nearest aligned
+    neighbours, as ``(first, stop)``: after the last word the block
+    before holds and before the first the block after holds."""
+    before = [i for i, ws in matched.items() if i < index and ws]
+    after = [i for i, ws in matched.items() if i > index and ws]
+    first = max(matched[max(before)]) + 1 if before else 0
+    stop = min(matched[min(after)]) if after else count
+    return first, stop
+
+
+def _table_pass(keys: Sequence[str],
+                hand_words: Sequence[Tuple[int, int, str]],
+                used: Collection[int], mine: Sequence[int],
+                region: Tuple[int, int]) -> List[int]:
+    """A table's words matched as a multiset, ignoring order, against
+    the free hand words (no other block's, plus its own) in
+    ``region``: each key takes the earliest such word not yet taken."""
+    own = set(mine)
+    free: Dict[str, List[int]] = collections.defaultdict(list)
+    for number in range(*region):
+        if number in used and number not in own:
+            continue
+        free[hand_words[number][2]].append(number)
+    taken: List[int] = []
+    for key in keys:
+        if free.get(key):
+            taken.append(free[key].pop(0))
+    return taken
 
 
 def _block_text(block: Block) -> str:

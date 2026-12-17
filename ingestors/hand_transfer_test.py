@@ -304,9 +304,6 @@ def test_a_table_blocks_words_are_its_cells_words() -> None:
 # when it reaches MIN_ALIGNED.  Only tables: prose keeps its order.
 # ---------------------------------------------------------------------
 
-_TABLE_PASS = pytest.mark.xfail(
-    reason='order-free table pass: not yet implemented', strict=True)
-
 TABLE_LABELS = LABELS | {'Table'}
 
 # Row by row, as olmOCR reads it; "Smart" twice.
@@ -337,7 +334,6 @@ def _table(text: str) -> Block:
                  source=SourceSpan(pages=(1,)))
 
 
-@_TABLE_PASS
 def test_a_table_read_by_columns_aligns_with_one_read_by_rows() -> None:
     hand = read_yedda('[@Results follow here.#Misc-exposition*]\n'
                       + COLUMNS
@@ -353,7 +349,6 @@ def test_a_table_read_by_columns_aligns_with_one_read_by_rows() -> None:
     assert result.orphans == ()
 
 
-@_TABLE_PASS
 def test_a_table_at_the_document_edge_has_an_open_region() -> None:
     hand = read_yedda(COLUMNS + '[@Discussion comes next.#Notes*]',
                       TABLE_LABELS)
@@ -362,7 +357,6 @@ def test_a_table_at_the_document_edge_has_an_open_region() -> None:
     assert _outcomes(result) == [(LABELLED, 'Table'), (LABELLED, 'Notes')]
 
 
-@_TABLE_PASS
 def test_the_table_pass_takes_no_words_outside_its_region() -> None:
     # The same words earlier in the hand text, in a span no block holds,
     # stay there: the table takes only words between its neighbours.
