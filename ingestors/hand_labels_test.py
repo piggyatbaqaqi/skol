@@ -125,11 +125,6 @@ def test_hand_v2_labels_are_accepted() -> None:
     assert result.problems == ()
 
 
-_XFAIL_CONFLICT = pytest.mark.xfail(
-    strict=True, reason='merge-conflict detection not implemented yet')
-
-
-@_XFAIL_CONFLICT
 def test_merge_conflict_region_is_a_problem() -> None:
     """As in 78a6d38b…: the conflict straddles a span's edge."""
     source = ('[@A#Description*]\n'
@@ -147,7 +142,6 @@ def test_merge_conflict_region_is_a_problem() -> None:
     assert ('C', 'Description') in _labelled(result)
 
 
-@_XFAIL_CONFLICT
 @pytest.mark.parametrize('marker', ['<<<<<<< ours', '>>>>>>> theirs'])
 def test_unpaired_conflict_marker_is_a_problem(marker: str) -> None:
     source = f'[@A\n{marker}\nB#Description*]'

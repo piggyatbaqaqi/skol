@@ -34,6 +34,7 @@ STRAY_CLOSE = 'stray-close'  # a closer with no open span
 UNLABELLED = 'unlabelled'    # non-blank text outside every span
 MERGE_CONFLICT = 'merge-conflict'  # a git conflict left in the file
 
+_CONFLICT = re.compile(r'^(<{7}|>{7})[^\n]*', re.MULTILINE)
 _TOKEN = re.compile(r'\[@|#([A-Za-z][\w-]*)\*\]')
 
 
@@ -129,4 +130,28 @@ def read_yedda(source: str, labels: Collection[str]) -> HandFile:
         trimmed(UNCLOSED, open_at, tail)
     if unknown:
         raise UnknownLabelError(tuple(unknown))
-    return HandFile(''.join(parts), tuple(spans), tuple(problems))
+    text = ''.join(parts)
+    problems.extend(_conflicts(text))
+    problems.sort(key=lambda problem: problem.start)
+    return HandFile(text, tuple(spans), tuple(problems))
+
+
+def _conflicts(text: str) -> List[Problem]:
+    """Each ``<<<<<<<`` line through the next ``>>>>>>>`` line, and
+    each marker line left without its partner."""
+    found: List[Problem] = []
+    opened: Optional[Tuple[int, int]] = None
+    for match in _CONFLICT.finditer(text):
+        end = match.start() + len(match.group().rstrip())
+        if match.group(1).startswith('<'):
+            if opened is not None:
+                found.append(Problem(MERGE_CONFLICT, *opened))
+            opened = (match.start(), end)
+        elif opened is not None:
+            found.append(Problem(MERGE_CONFLICT, opened[0], end))
+            opened = None
+        else:
+            found.append(Problem(MERGE_CONFLICT, match.start(), end))
+    if opened is not None:
+        found.append(Problem(MERGE_CONFLICT, *opened))
+    return found

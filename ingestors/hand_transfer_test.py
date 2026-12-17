@@ -156,8 +156,6 @@ def test_block_touching_a_reader_problem_goes_to_review() -> None:
                                  (LABELLED, 'Description')]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='split-word review not implemented yet')
 def test_word_split_across_a_span_edge_goes_to_review() -> None:
     """Operator, 2026-12-17: a span edge inside a word is not a word
     edge; the block goes to review.  (hand-v2 has none.)"""
@@ -209,13 +207,6 @@ def test_empty_hand_file_and_document() -> None:
     assert result.blocks == () and result.orphans == ()
 
 
-_XFAIL_DASH = pytest.mark.xfail(
-    strict=True, reason='dash matching not implemented yet')
-_XFAIL_SECOND = pytest.mark.xfail(
-    strict=True, reason='second pass not implemented yet')
-
-
-@_XFAIL_DASH
 @pytest.mark.parametrize('hand_text, block_text', [
     ('Volume 117, pp. 381\u2013404', 'Volume 117, pp. 381-404'),
     ('July\u2014September 2011', 'July-September 2011'),
@@ -230,7 +221,6 @@ def test_en_and_em_dashes_match_hyphens(hand_text: str,
     assert result.blocks[0].aligned == 1.0
 
 
-@_XFAIL_SECOND
 def test_second_pass_ignores_whitespace_inside_words() -> None:
     """Docling splits affiliation marks off names: ``Wyk 1* ,``."""
     hand = _hand('[@Marelize Van Wyk1*, Brenda D. Wingfield1#'
@@ -241,7 +231,6 @@ def test_second_pass_ignores_whitespace_inside_words() -> None:
     assert result.blocks[0].aligned == 1.0
 
 
-@_XFAIL_SECOND
 def test_second_pass_finds_blocks_the_reader_moved() -> None:
     """The reader put the DOI before the volume line, and the running
     head after the body; the first pass keeps document order."""
@@ -272,7 +261,6 @@ def test_second_pass_uses_each_hand_word_once() -> None:
     assert result.blocks[1].aligned == 0.0
 
 
-@_XFAIL_SECOND
 def test_second_pass_carries_problems() -> None:
     """A moved block touching a reader problem is still damaged."""
     hand = _hand('[@Stipe white, lost its closer\n'

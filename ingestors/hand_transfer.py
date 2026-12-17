@@ -20,6 +20,18 @@ outcome (operator, 2026-12-17):
   (review);
 * ``no-text``: the block has no words.
 
+A block the first pass left under MIN_ALIGNED gets a second pass
+(operator, 2026-12-17): its characters, whitespace ignored, against the
+hand text no other block has taken, anywhere in the document.  That
+catches words the reader split (``Wyk 1* ,`` for ``Wyk1*,``) and
+blocks the reader moved (running heads, a DOI before the volume line).
+The second pass stands only when it reaches MIN_ALIGNED; otherwise the
+first pass's word counts are reported.  Hand text is used once.
+
+A span edge is not a word edge: a word that runs across one sends its
+block to review as ``damaged`` (operator, 2026-12-17).  En and em
+dashes match like hyphens.
+
 Hand spans no block took are reported, never dropped.  Spans made only
 of the page markers the old extraction wrote
 (``--- PDF Page N Label N ---``) are expected to land nowhere and are
@@ -35,7 +47,7 @@ import collections
 import dataclasses
 import difflib
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Collection, Dict, List, Optional, Sequence, Tuple
 
 from ingestors.document_model import Document
 from ingestors.hand_labels import HandFile, HandSpan
@@ -43,11 +55,14 @@ from ingestors.hand_labels import HandFile, HandSpan
 LABEL_SHARE = 0.9
 SECOND_SHARE = 0.1
 MIN_ALIGNED = 0.8
+# The second pass keeps only runs of at least this many characters, so
+# stray letters do not count as alignment.
+MIN_RUN = 4
 
 PAGE_MARKER = re.compile(r'--- PDF Page \d+ Label \S+ ---')
 
 _WORD = re.compile(r'\S+')
-_HYPHENS = re.compile('[-\u2010\u00ad]')
+_HYPHENS = re.compile('[-\u2010\u00ad\u2013\u2014]')
 
 # Block outcomes.
 LABELLED = 'labelled'
@@ -91,6 +106,7 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
         _containing(span_starts, hand.spans, start)
         for start, _end, _key in hand_words]
     damaged = [_overlaps(start, end, problems)
+               or _split(start, end, hand.spans)
                for start, end, _key in hand_words]
 
     block_words: List[Tuple[int, str]] = []
@@ -108,10 +124,22 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
         for k in range(size):
             matched[block_words[b + k][0]].append(a + k)
 
-    results = tuple(
-        _result(index, sizes[index], matched.get(index, []), owner,
-                damaged, hand.spans)
-        for index in range(len(document.blocks)))
+    used = {w for ws in matched.values() for w in ws}
+    results: List[BlockResult] = []
+    for index, block in enumerate(document.blocks):
+        mine = matched.get(index, [])
+        result = _result(index, sizes[index], mine, owner, damaged,
+                         hand.spans)
+        if sizes[index] and result.aligned < MIN_ALIGNED:
+            second = _second_pass(index, block.text, hand.text,
+                                  hand_words, used, mine, owner,
+                                  damaged, hand.spans)
+            if second is not None and second[0].aligned >= MIN_ALIGNED:
+                result, taken = second
+                used.difference_update(mine)
+                used.update(taken)
+                matched[index] = sorted(taken)
+        results.append(result)
 
     placed = {owner[w] for ws in matched.values() for w in ws}
     has_words = {o for o in owner}
@@ -125,17 +153,14 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
         elif any(span.start <= start and end <= span.end
                  for start, end in markers):
             page_markers.append(span)
-    return Transfer(results, tuple(page_markers), tuple(orphans))
+    return Transfer(tuple(results), tuple(page_markers), tuple(orphans))
 
 
 def _hand_words(hand: HandFile, markers: Sequence[Tuple[int, int]]
                 ) -> List[Tuple[int, int, str]]:
-    """The hand text's words.  Span edges and page markers are word
-    edges: spans that touch in the markup are not one word.  Marker
-    text is left out."""
+    """The hand text's words, marker text left out.  Page markers are
+    word edges; span edges are not (see :func:`_split`)."""
     cuts = {0, len(hand.text)}
-    for span in hand.spans:
-        cuts.update((span.start, span.end))
     for start, end in markers:
         cuts.update((start, end))
     edges = sorted(cuts)
@@ -176,6 +201,12 @@ def _next_word(text: str, end: int, stop: int) -> int:
     return match.start() if match else stop
 
 
+def _split(start: int, end: int, spans: Sequence[HandSpan]) -> bool:
+    """Whether a span edge falls strictly inside ``[start, end)``."""
+    return any(start < edge < end
+               for span in spans for edge in (span.start, span.end))
+
+
 def _inside(position: int, ranges: Sequence[Tuple[int, int]]) -> bool:
     return any(start <= position < end for start, end in ranges)
 
@@ -194,9 +225,47 @@ def _overlaps(start: int, end: int,
     return any(a < end and start < b for a, b in ranges)
 
 
+def _letters(text: str) -> str:
+    """``text`` without whitespace or hyphens and dashes."""
+    return _HYPHENS.sub('', ''.join(text.split()))
+
+
+def _second_pass(index: int, block_text: str, hand_text: str,
+                 hand_words: Sequence[Tuple[int, int, str]],
+                 used: Collection[int], mine: Sequence[int],
+                 owner: Sequence[Optional[int]],
+                 damaged: Sequence[bool], spans: Sequence[HandSpan]
+                 ) -> Optional[Tuple[BlockResult, List[int]]]:
+    """Align the block's letters with the free hand text (words no
+    other block holds, plus this block's own), in hand order.  The
+    result counts letters, and the hand words whose letters it used."""
+    target = _letters(block_text)
+    if not target:
+        return None
+    own = set(mine)
+    pool: List[str] = []
+    word_of: List[int] = []
+    for number, (start, end, _key) in enumerate(hand_words):
+        if number in used and number not in own:
+            continue
+        letters = _letters(hand_text[start:end])
+        pool.append(letters)
+        word_of.extend([number] * len(letters))
+    matcher = difflib.SequenceMatcher(None, target, ''.join(pool),
+                                      autojunk=False)
+    taken: List[int] = []
+    for _a, b, size in matcher.get_matching_blocks():
+        if size >= MIN_RUN:
+            taken.extend(word_of[b:b + size])
+    result = _result(index, len(target), taken, owner, damaged, spans)
+    return result, sorted(set(taken))
+
+
 def _result(index: int, size: int, matched: Sequence[int],
             owner: Sequence[Optional[int]], damaged: Sequence[bool],
             spans: Sequence[HandSpan]) -> BlockResult:
+    """``matched`` holds the hand word behind each matched unit (word,
+    or letter in the second pass) of a block of ``size`` units."""
     if size == 0:
         return BlockResult(index, NO_TEXT, None, (), 0.0)
     aligned = len(matched) / size
