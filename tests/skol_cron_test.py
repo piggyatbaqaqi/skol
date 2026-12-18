@@ -234,3 +234,53 @@ class TestStaticSourceSweep:
         job = self._sweeps()[0]
         assert 'flock /var/lock/skol-static.lock' in job.command
         assert '${LOGDIR}/ingest-static.log' in job.command
+
+
+class TestPublicationJobs:
+    """``ingest --publication <key>`` lines run dynamic sources: keys in
+    ingestors/publications.py SOURCES that are not ``'static'`` (static
+    sources are swept by ``ingest --static`` instead)."""
+
+    @staticmethod
+    def _jobs() -> List[Tuple[CronLine, str]]:
+        jobs = []
+        for job in cron_lines():
+            match = re.search(
+                r'/opt/skol/bin/ingest --publication (\S+)', job.command)
+            if match:
+                jobs.append((job, match.group(1)))
+        return jobs
+
+    @staticmethod
+    def _sources() -> Dict[str, Dict[str, object]]:
+        from ingestors.publications import PublicationRegistry
+        return PublicationRegistry.SOURCES
+
+    def test_publication_lines_found(self) -> None:
+        assert len(self._jobs()) > 10
+
+    def test_each_names_a_dynamic_source(self) -> None:
+        sources = self._sources()
+        for job, key in self._jobs():
+            assert key in sources, f"line {job.lineno}: unknown {key!r}"
+            assert not sources[key].get('static'), (
+                f"line {job.lineno}: {key!r} is static; "
+                f"ingest --static sweeps it")
+
+    def test_each_logs_to_its_own_file(self) -> None:
+        for job, key in self._jobs():
+            assert f'> ${{LOGDIR}}/ingest-{key}.log 2>&1' in job.command, \
+                f"line {job.lineno}"
+
+    @pytest.mark.xfail(strict=True,
+                       reason='ascomycete-org cron line not yet')
+    def test_ascomycete_org_runs_weekly(self) -> None:
+        """Trello 703uNmmA: a dynamic source; embargoed articles open
+        a year after publication, so a weekly run picks them up."""
+        jobs = [job for job, key in self._jobs() if key == 'ascomycete-org']
+        assert len(jobs) == 1
+        job = jobs[0]
+        minute, hour, dom, month, dow = job.schedule.split()
+        assert (dom, month) == ('*', '*')
+        assert dow != '*' and ',' not in dow
+        assert job.user == 'skol'
