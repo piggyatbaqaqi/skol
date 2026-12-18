@@ -45,6 +45,7 @@ from skol_share import share_file
 
 # Support both direct execution and module execution
 try:
+    from .ascomycete_org import AscomyceteOrgIngestor
     from .bhl import BhlIngestor
     from .user_agent import skol_user_agent
     from .static_sources import StaticSourceState
@@ -65,6 +66,7 @@ try:
     from .taylor_francis import TaylorFrancisIngestor
     from .publications import PublicationRegistry
 except ImportError:
+    from ingestors.ascomycete_org import AscomyceteOrgIngestor
     from ingestors.bhl import BhlIngestor
     from ingestors.user_agent import skol_user_agent
     from ingestors.static_sources import StaticSourceState
@@ -99,6 +101,7 @@ INGESTOR_CLASSES = {
     'MedwinPublishersIngestor': MedwinPublishersIngestor,
     'MycosphereIngestor': MycosphereIngestor,
     'NaturalisIngestor': NaturalisIngestor,
+    'AscomyceteOrgIngestor': AscomyceteOrgIngestor,
     'OpenLibraryIngestor': OpenLibraryIngestor,
     'PensoftIngestor': PensoftIngestor,
     'PmcIngestor': PmcIngestor,

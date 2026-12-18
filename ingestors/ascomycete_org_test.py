@@ -285,7 +285,6 @@ class TestConstruction:
 
 
 class TestArticleUrl:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('number,url', [
         (1, 'https://ascomycete.org/Journal/Article/art-0001'),
         (300, URL_300),
@@ -294,14 +293,12 @@ class TestArticleUrl:
     def test_zero_padded_to_four(self, number: int, url: str) -> None:
         assert _make().article_url(number) == url
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_base_url(self) -> None:
         assert _make(base_url='https://example.org/').article_url(7) == \
             'https://example.org/Journal/Article/art-0007'
 
 
 class TestParseVolumeLine:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('text,expected', [
         ('Vol. 12 (3) – 15 June 2020', ('12', '3', '2020-06-15')),
         # The current volume is published as articles appear.
@@ -316,7 +313,6 @@ class TestParseVolumeLine:
 
 
 class TestParseArticlePage:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_open_article(self) -> None:
         article = _make().parse_article_page(_soup(PAGE_300), URL_300)
         assert article is not None
@@ -344,7 +340,6 @@ class TestParseArticlePage:
             'Donadinia helvelloides is recorded for the first time in Italy')
         assert 'Abstract:' not in article['abstract']
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_embargoed_article(self) -> None:
         article = _make().parse_article_page(_soup(PAGE_449), URL_449)
         assert article is not None
@@ -355,7 +350,6 @@ class TestParseArticlePage:
         assert article['author'] == 'Mombert A.; Moreau P.A.'
         assert 'pages' not in article
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_missing_article_is_none(self) -> None:
         assert _make().parse_article_page(
             _soup(PAGE_MISSING),
@@ -363,28 +357,23 @@ class TestParseArticlePage:
 
 
 class TestPdfLink:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_open_article(self) -> None:
         assert AscomyceteOrgIngestor.pdf_link(_soup(PAGE_300)) == (
             PDF_TARGET, 'AscomyceteOrg 12-03 67-73.pdf')
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_embargoed_article_has_none(self) -> None:
         # Its first link is the .bib at ctl00: never post it as the PDF.
         assert AscomyceteOrgIngestor.pdf_link(_soup(PAGE_449)) is None
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_missing_page_has_none(self) -> None:
         assert AscomyceteOrgIngestor.pdf_link(_soup(PAGE_MISSING)) is None
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_pdf_need_not_be_first(self) -> None:
         page = _attached([('t$bib', 'Citation BibTex format (.bib)'),
                           ('t$pdf', 'AscomyceteOrg 1-01 1-10.PDF')])
         assert AscomyceteOrgIngestor.pdf_link(_soup(page)) == (
             't$pdf', 'AscomyceteOrg 1-01 1-10.PDF')
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('name,pages', [
         ('AscomyceteOrg 12-03 67-73.pdf', '67–73'),
         ('AscomyceteOrg 18-01 5-5.pdf', '5'),
@@ -397,7 +386,6 @@ class TestPdfLink:
 
 
 class TestPostbackForm:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_replays_every_hidden_input(self) -> None:
         action, data = _make().postback_form(_soup(PAGE_300), PDF_TARGET)
         assert action == URL_300
@@ -413,7 +401,6 @@ class TestPostbackForm:
 
 
 class TestDatacite:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_fetch_negotiates_datacite_json(self) -> None:
         http = FakeHttp(_site())
         assert _make(http).fetch_datacite('10.25664/art-0300') == \
@@ -424,7 +411,6 @@ class TestDatacite:
             'application/vnd.datacite.datacite+json'
         assert kwargs['headers']['User-Agent'] == 'test-agent'
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('reply', [
         FakeResponse(404),
         FakeResponse(500),
@@ -434,13 +420,11 @@ class TestDatacite:
         http = FakeHttp(_site({DOI_URL_300: reply}))
         assert _make(http).fetch_datacite('10.25664/art-0300') is None
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_fetch_transport_error_is_none(self) -> None:
         http = FakeHttp(_site())
         http.get_error = ConnectionError('down')
         assert _make(http).fetch_datacite('10.25664/art-0300') is None
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_metadata(self) -> None:
         assert AscomyceteOrgIngestor.datacite_metadata(DATACITE_300) == {
             'author': 'Saitta, Salvatore; Carbone, Matteo',
@@ -453,7 +437,6 @@ class TestDatacite:
             ],
         }
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_metadata_of_a_sparse_record(self) -> None:
         assert AscomyceteOrgIngestor.datacite_metadata(
             {'creators': [], 'titles': [{'title': 'T'}]}) == {
@@ -461,7 +444,6 @@ class TestDatacite:
 
 
 class TestLicenseVerdict:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_by_nc_nd_approved_by_the_grant(self) -> None:
         license_id, raw, approved, grant = _make().license_verdict(
             DATACITE_300)
@@ -471,7 +453,6 @@ class TestLicenseVerdict:
         assert grant is not None
         assert grant['id'] == 'ascomycete-org-2026-12-15'
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_rejected_without_the_grant(self) -> None:
         ing = _make(license_policy=LicensePolicy(NO_GRANT))
         assert ing.license_verdict(DATACITE_300) == (
@@ -479,7 +460,6 @@ class TestLicenseVerdict:
             'https://creativecommons.org/licenses/by-nc-nd/3.0/fr',
             False, None)
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_an_approved_licence_needs_no_grant(self) -> None:
         record = copy.deepcopy(DATACITE_300)
         record['rightsList'] = [{
@@ -489,14 +469,12 @@ class TestLicenseVerdict:
             'CC-BY-4.0', 'https://creativecommons.org/licenses/by/4.0/',
             True, None)
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_no_rights_is_unspecified(self) -> None:
         record = {k: v for k, v in DATACITE_300.items()
                   if k != 'rightsList'}
         assert _make().license_verdict(record) == (
             'unspecified', None, False, None)
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_another_licence_is_not_covered_by_the_grant(self) -> None:
         record = copy.deepcopy(DATACITE_300)
         record['rightsList'] = [{
@@ -507,7 +485,6 @@ class TestLicenseVerdict:
 
 
 class TestIngestArticle:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_stores_an_open_article(self) -> None:
         http = FakeHttp(_site())
         db = FakeDatabase('skol_dev')
@@ -535,10 +512,11 @@ class TestIngestArticle:
         assert grant['date'] == '2026-12-15'
         assert grant['evidence'].startswith('docs/permissions/')
         assert 'license_raws' not in doc
-        assert 'created_at' in doc
-        assert db.get_attachment(doc['_id'], 'article.pdf') == PDF_BYTES
+        assert 'create_time' in doc
+        attachment = db.get_attachment(doc['_id'], 'article.pdf')
+        assert attachment is not None
+        assert attachment.read() == PDF_BYTES
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_posts_the_pdf_postback_as_a_form(self) -> None:
         http = FakeHttp(_site())
         _make(http).ingest_article(300)
@@ -551,7 +529,6 @@ class TestIngestArticle:
         assert 'json' not in kwargs
         assert kwargs['headers']['User-Agent'] == 'test-agent'
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_missing_article(self) -> None:
         url = 'https://ascomycete.org/Journal/Article/art-0451'
         http = FakeHttp({url: _html(PAGE_MISSING)})
@@ -562,7 +539,6 @@ class TestIngestArticle:
         assert len(db) == 0
         assert ing.failures == []
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_embargoed_article_is_left_for_later(self) -> None:
         http = FakeHttp(_site())
         db = FakeDatabase('skol_dev')
@@ -572,7 +548,6 @@ class TestIngestArticle:
         assert len(db) == 0
         assert ing.failures == []
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_rejected_licence_downloads_nothing(self) -> None:
         http = FakeHttp(_site())
         db = FakeDatabase('skol_dev')
@@ -582,7 +557,6 @@ class TestIngestArticle:
         assert len(db) == 0
         assert ing.failures == []
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_datacite_failure_is_retried_later(self) -> None:
         http = FakeHttp(_site({DOI_URL_300: FakeResponse(503)}))
         db = FakeDatabase('skol_dev')
@@ -593,7 +567,6 @@ class TestIngestArticle:
         assert len(ing.failures) == 1
         assert 'art-0300' in ing.failures[0]
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('reply', [
         FakeResponse(200, b'<!DOCTYPE html><html>Error</html>',
                      {'Content-Type': 'text/html'}),
@@ -609,14 +582,12 @@ class TestIngestArticle:
         assert len(db) == 0
         assert len(ing.failures) == 1
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_page_fetch_failure(self) -> None:
         http = FakeHttp({URL_300: FakeResponse(500)})
         ing = _make(http)
         assert ing.ingest_article(300) == 'failed'
         assert len(ing.failures) == 1
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_already_stored_is_skipped_without_a_request(self) -> None:
         db = FakeDatabase('skol_dev')
         doc: Dict[str, Any] = {'_id': _doc_id(URL_300), 'pdf_url': URL_300}
@@ -627,7 +598,6 @@ class TestIngestArticle:
         assert _make(http, db).ingest_article(300) == 'skipped'
         assert http.calls == []
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_robots_denial(self) -> None:
         robots = MagicMock()
         robots.can_fetch.return_value = False
@@ -636,7 +606,6 @@ class TestIngestArticle:
         assert ing.ingest_article(300) == 'blocked'
         assert http.calls == []
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_dry_run_reads_the_licence_but_downloads_nothing(self) -> None:
         http = FakeHttp(_site())
         db = FakeDatabase('skol_dev')
@@ -661,21 +630,18 @@ class TestIngestWalk:
         ing.ingest()
         return ing, tried
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_stops_after_a_run_of_missing(self) -> None:
         _, tried = self._run({1: 'stored', 2: 'embargoed', 4: 'stored'},
                              max_missing=3)
         # 3 is a gap; 5, 6, 7 are the run that stops the walk.
         assert tried == [1, 2, 3, 4, 5, 6, 7]
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_failures_count_toward_the_run(self) -> None:
         # A site that is down stops the walk instead of looping on.
         _, tried = self._run({1: 'stored', 2: 'failed', 3: 'failed',
                               4: 'failed', 5: 'stored'}, max_missing=3)
         assert tried == [1, 2, 3, 4]
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('outcome', [
         'skipped', 'embargoed', 'rejected', 'blocked', 'dry-run'])
     def test_other_outcomes_end_a_run(self, outcome: str) -> None:
@@ -683,19 +649,16 @@ class TestIngestWalk:
                               4: 'missing', 5: 'missing'}, max_missing=3)
         assert tried == [1, 2, 3, 4, 5, 6]
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_starts_at_first(self) -> None:
         _, tried = self._run({440: 'stored'}, first=440, max_missing=2)
         assert tried == [440, 441, 442]
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     @pytest.mark.parametrize('outcome', ['stored', 'dry-run'])
     def test_limit_counts_stored_articles(self, outcome: str) -> None:
         _, tried = self._run({1: outcome, 2: 'embargoed', 3: outcome,
                               4: outcome}, limit=2, max_missing=5)
         assert tried == [1, 2, 3]
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_counts_outcomes(self) -> None:
         ing, _ = self._run({1: 'stored', 2: 'embargoed', 3: 'stored'},
                            max_missing=2)
@@ -703,7 +666,6 @@ class TestIngestWalk:
 
 
 class TestRegistry:
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_sources_row(self) -> None:
         row = PublicationRegistry.SOURCES['ascomycete-org']
         assert row['ingestor_class'] == 'AscomyceteOrgIngestor'
@@ -712,21 +674,21 @@ class TestRegistry:
         assert row['eissn'] == '2100-0840'
         assert not row.get('static')
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_journal_row(self) -> None:
         journal = PublicationRegistry.JOURNALS['ascomycete-org']
         assert journal['name'] == 'Ascomycete.org'
         assert journal['eissn'] == '2100-0840'
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_robots(self) -> None:
         assert PublicationRegistry.get_robots_url('ascomycete-org') == \
             'https://ascomycete.org/robots.txt'
 
-    @pytest.mark.xfail(strict=True, reason=NOT_YET)
     def test_bin_ingest_knows_the_class(self) -> None:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent
                                / 'bin'))
         import ingest  # type: ignore[import-not-found]
-        assert ingest.INGESTOR_CLASSES['AscomyceteOrgIngestor'] \
-            is AscomyceteOrgIngestor
+        cls = ingest.INGESTOR_CLASSES['AscomyceteOrgIngestor']
+        # pytest may load this module under another package path, so
+        # compare by name rather than identity.
+        assert (cls.__module__.rsplit('.', 1)[-1], cls.__name__) == (
+            'ascomycete_org', 'AscomyceteOrgIngestor')

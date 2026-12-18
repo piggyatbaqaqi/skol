@@ -329,6 +329,12 @@ class PublicationRegistry:
             'issn':      '1340-3540',
             'eissn':     '1618-2545',
         },
+        'ascomycete-org': {
+            'name':      'Ascomycete.org',
+            'address':   'https://ascomycete.org/Journal',
+            'publisher': 'Ascomycete.org',
+            'eissn':     '2100-0840',
+        },
         'mycosphere': {
             'name':      'Mycosphere',
             'address':   'https://www.mycosphere.org/',
@@ -521,6 +527,7 @@ class PublicationRegistry:
         'openlibrary': 'https://openlibrary.org/robots.txt',
         'mycosphere': 'https://mycosphere.org/robots.txt',
         'naturalis': 'https://repository.naturalis.nl/robots.txt',
+        'ascomycete-org': 'https://ascomycete.org/robots.txt',
         'pensoft': 'https://pensoft.net/robots.txt',
         'mycology-taylor-francis': 'https://www.tandfonline.com/robots.txt',
         'internet-archive': 'https://archive.org/robots.txt',
@@ -1010,6 +1017,22 @@ class PublicationRegistry:
             # robots.txt: Crawl-delay: 2
             'rate_limit_min_ms': 2000,
             'rate_limit_max_ms': 4000,
+        },
+        'ascomycete-org': {
+            # Open access after a one-year embargo.  CC BY-NC-ND 3.0 FR,
+            # ingested under the publisher's grant of 2026-12-15
+            # (permissions in data/approved_licenses.json; Trello
+            # 703uNmmA).  Walks /Journal/Article/art-NNNN.
+            'name': 'Ascomycete.org',
+            'journal': 'ascomycete-org',
+            'address': 'https://ascomycete.org/Journal',
+            'source': 'ascomycete-org',
+            'ingestor_class': 'AscomyceteOrgIngestor',
+            'mode': 'web',
+            'eissn': '2100-0840',
+            # robots.txt sets no Crawl-delay; stay polite.
+            'rate_limit_min_ms': 2000,
+            'rate_limit_max_ms': 5000,
         },
         'ingenta-local': {
             'name': 'Ingenta Local BibTeX Files',
