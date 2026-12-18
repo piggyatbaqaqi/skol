@@ -63,5 +63,16 @@
     "by-nc-sa": true,
     "by-nd": false,
     "by-nc-nd": false
-  }
+  },
+  "permissions": [
+    {
+      "id": "ascomycete-org-2026-12-15",
+      "source": "ascomycete-org",
+      "licenses": ["CC-BY-NC-ND-*"],
+      "granted_by": "Nicolas Van Vooren, technical director, Ascomycete.org",
+      "date": "2026-12-15",
+      "scope": "Use of its published articles, including extraction of treatments for synoptickeyof.life. Non-commercial use and attribution still apply. Every version and port of CC BY-NC-ND (operator, 2026-12-18).",
+      "evidence": "docs/permissions/Gmail - Seeking permission to derive treatments for https___synoptickeyof.life.pdf"
+    }
+  ]
 }

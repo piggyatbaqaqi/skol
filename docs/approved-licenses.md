@@ -23,6 +23,9 @@ SKOL is a non-commercial, permanently free-access GPL-3.0 project
 | Blank, "Not specified", "Other" | **no** | not positive evidence, although BHL counts them as public domain |
 | Anything unrecognised | **no** | recorded on the document so it can be added |
 
+"Any version" includes jurisdiction ports: `creativecommons.org/licenses/by-nc-nd/3.0/fr/`
+is `CC-BY-NC-ND-3.0-FR` and has the verdict of CC BY-NC-ND.
+
 **Public domain by date** (operator, 2026-11-23): a work *published*
 before the current year minus 95 (the US term for published works) is
 approved as `public-domain-by-date` when its stated rights are blank,
@@ -61,7 +64,7 @@ licence.  Each grant is recorded here, with the evidence filed under
 
 | Publisher | Published licence | Permission | Granted by | Date |
 |---|---|---|---|---|
-| Ascomycete.org (https://ascomycete.org) | CC BY-NC-ND 3.0 FR | Use of its published articles, given in reply to SKOL's request to extract taxonomic treatments for synoptickeyof.life: "I have no objection for using our published articles." | Nicolas Van Vooren, technical director | 2026-12-15 |
+| Ascomycete.org (https://ascomycete.org) | CC BY-NC-ND 3.0 FR (grant covers every version and port of CC BY-NC-ND: operator, 2026-12-18) | Use of its published articles, given in reply to SKOL's request to extract taxonomic treatments for synoptickeyof.life: "I have no objection for using our published articles." | Nicolas Van Vooren, technical director | 2026-12-15 |
 
 What the Ascomycete.org grant covers:
 
@@ -73,11 +76,22 @@ What the Ascomycete.org grant covers:
   No Derivatives term would otherwise forbid) is permitted.
 - **The rest of the licence still binds:** non-commercial use and
   attribution, as for any CC BY-NC article.
-- **No ingestor exists yet.**  Neither `license_assertion` nor
-  `LicensePolicy` can apply this grant: an assertion never overrides a
-  positive licence such as CC BY-NC-ND.  An Ascomycete.org ingestor
-  needs a per-source permission that approves CC BY-NC-ND for that
-  source only, and records the grant on each document.
+
+**How a grant is applied** (Trello 703uNmmA): each grant is an entry
+in `permissions` in `approved_licenses.json`, with `id`, `source` (the
+`SOURCES` key in `ingestors/publications.py`), `licenses`, `granted_by`,
+`date`, `scope` and `evidence` (its file under `docs/permissions/`).
+`licenses` holds fnmatch patterns over licence ids, matched
+case-sensitively: Ascomycete.org's is `CC-BY-NC-ND-*`.
+
+- **Not `license_assertion`:** an assertion never overrides a positive
+  licence such as CC BY-NC-ND; a grant applies to that source only.
+- **The verdict stays honest:** `LicensePolicy.evaluate` and
+  `is_approved` ignore grants, so CC BY-NC-ND is still rejected.  An
+  ingestor asks `LicensePolicy.permission(source, license_id)` for a
+  rejected licence, ingests the document if a grant applies, and
+  records both: the published licence (`license_id`, `license_raw`) and
+  the grant.
 
 ## Takedown (operator, 2026-12-12)
 

@@ -8,11 +8,13 @@ A licence is identified by a stable id (SPDX where one exists), never
 by the raw statement.
 """
 
+import copy
 import datetime
+import fnmatch
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from skol_share import share_file
 
@@ -25,10 +27,16 @@ POLICY_FILE = 'approved_licenses.json'
 # states the scanning institution's due diligence (operator, 2026-12-12).
 UNESTABLISHED = frozenset({'unspecified'})
 
-# creativecommons.org/licenses/<family>/<version>
-_CC_URL = re.compile(r'^creativecommons\.org/licenses/([a-z-]+)/(\d+(?:\.\d+)?)$')
-# SPDX-style CC id: CC-BY-NC-SA-4.0
-_CC_SPDX = re.compile(r'^cc-((?:by)(?:-(?:nc|sa|nd))*)-(\d+(?:\.\d+)?)$')
+# creativecommons.org/licenses/<family>/<version>[/<jurisdiction>]
+_CC_URL = re.compile(
+    r'^creativecommons\.org/licenses/([a-z-]+)/(\d+(?:\.\d+)?)'
+    r'(?:/([a-z]+))?$')
+# SPDX-style CC id: CC-BY-NC-SA-4.0, or a port such as CC-BY-NC-ND-3.0-FR
+_CC_SPDX = re.compile(
+    r'^cc-((?:by)(?:-(?:nc|sa|nd))*)-(\d+(?:\.\d+)?)(?:-([a-z]+))?$')
+# Fields every rightsholder permission must carry.
+_PERMISSION_FIELDS = (
+    'id', 'source', 'licenses', 'granted_by', 'date', 'evidence')
 # Trailing parts of a CC URL that do not change the licence.
 _URL_SUFFIX = re.compile(r'/(legalcode|deed)(\.[a-z_-]+)?$')
 
@@ -41,6 +49,7 @@ class LicensePolicy:
     _urls: Dict[str, str]
     _cc_families: Dict[str, bool]
     _by_date: Optional[Dict[str, Any]]
+    _permissions: List[Dict[str, Any]]
 
     def __init__(self, policy: Dict[str, Any]) -> None:
         """Build the matcher tables from a parsed policy document."""
@@ -59,6 +68,25 @@ class LicensePolicy:
             family.lower(): bool(ok)
             for family, ok in policy.get('creative_commons', {}).items()}
         self._by_date = policy.get('public_domain_by_date')
+        self._permissions = self._check_permissions(
+            policy.get('permissions', []))
+
+    @staticmethod
+    def _check_permissions(
+            grants: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Refuse a grant missing a field, with no licences, or whose
+        id repeats another's."""
+        seen = set()
+        for grant in grants:
+            missing = [f for f in _PERMISSION_FIELDS if not grant.get(f)]
+            if missing:
+                raise ValueError(
+                    f"permission {grant.get('id')!r} needs "
+                    f"{', '.join(missing)}")
+            if grant['id'] in seen:
+                raise ValueError(f"duplicate permission id {grant['id']!r}")
+            seen.add(grant['id'])
+        return copy.deepcopy(grants)
 
     @classmethod
     def from_file(cls, path: Path) -> 'LicensePolicy':
@@ -93,18 +121,23 @@ class LicensePolicy:
         text = ' '.join(raw.split()).lower()
         return text[:-1].rstrip() if text.endswith('.') else text
 
-    def _cc_id(self, family: str, version: str) -> Optional[str]:
-        """``CC-<FAMILY>-<version>`` for a family the policy lists."""
+    def _cc_id(self, family: str, version: str,
+               port: Optional[str] = None) -> Optional[str]:
+        """``CC-<FAMILY>-<version>[-<PORT>]`` for a family the policy
+        lists."""
         if family not in self._cc_families:
             return None
-        return f'CC-{family.upper()}-{version}'
+        suffix = f'-{port.upper()}' if port else ''
+        return f'CC-{family.upper()}-{version}{suffix}'
 
     def classify(self, raw: Optional[str]) -> Optional[str]:
         """
         Return the licence id for a rights statement.
 
         Blank or None is ``'unspecified'``.  Creative Commons URLs and
-        SPDX-style CC ids map to ``CC-<FAMILY>-<version>``.  Returns None
+        SPDX-style CC ids map to ``CC-<FAMILY>-<version>``, or
+        ``CC-<FAMILY>-<version>-<PORT>`` for a jurisdiction port such as
+        ``by-nc-nd/3.0/fr``, which keeps its family's verdict.  Returns None
         for a statement the policy does not recognise.
         """
         if raw is None or not raw.strip():
@@ -118,11 +151,11 @@ class LicensePolicy:
                 return self._urls[url]
             cc = _CC_URL.match(url)
             if cc:
-                return self._cc_id(cc.group(1), cc.group(2))
+                return self._cc_id(cc.group(1), cc.group(2), cc.group(3))
             return None
         spdx = _CC_SPDX.match(text)
         if spdx:
-            return self._cc_id(spdx.group(1), spdx.group(2))
+            return self._cc_id(spdx.group(1), spdx.group(2), spdx.group(3))
         return None
 
     @staticmethod
@@ -144,7 +177,14 @@ class LicensePolicy:
         Returns:
             A copy of the grant, or None if no grant covers the pair.
         """
-        raise NotImplementedError('licence permissions')
+        if license_id is None:
+            return None
+        for grant in self._permissions:
+            if grant['source'] == source and any(
+                    fnmatch.fnmatchcase(license_id, pattern)
+                    for pattern in grant['licenses']):
+                return copy.deepcopy(grant)
+        return None
 
     def is_approved(self, license_id: Optional[str]) -> bool:
         """True only for a recognised, approved licence id."""
