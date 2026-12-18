@@ -272,8 +272,6 @@ class TestPublicationJobs:
             assert f'> ${{LOGDIR}}/ingest-{key}.log 2>&1' in job.command, \
                 f"line {job.lineno}"
 
-    @pytest.mark.xfail(strict=True,
-                       reason='ascomycete-org cron line not yet')
     def test_ascomycete_org_runs_weekly(self) -> None:
         """Trello 703uNmmA: a dynamic source; embargoed articles open
         a year after publication, so a weekly run picks them up."""

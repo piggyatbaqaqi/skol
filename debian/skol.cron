@@ -53,6 +53,13 @@ SKIP_EXISTING=1
 # re-read all ~1,060 landing pages (~35-45 min) because the PDF URL is
 # only known after fetching each page.  SKIP_EXISTING is not consulted.
 0 14 * * 0 skol time /opt/skol/bin/ingest --publication persoonia-naturalis > ${LOGDIR}/ingest-persoonia-naturalis.log 2>&1
+# Ascomycete.org (Trello 703uNmmA): walks /Journal/Article/art-NNNN.
+# Embargoed articles open a year after publication, and a weekly run
+# picks them up.  The first run takes a few hours (~3 requests per open
+# article, 2-5 s apart).  Later runs skip stored articles without a
+# request: they read only new or embargoed pages and the 10 missing
+# numbers that end the walk, so they take minutes.
+0 15 * * 0 skol time /opt/skol/bin/ingest --publication ascomycete-org > ${LOGDIR}/ingest-ascomycete-org.log 2>&1
 # Static sources ('static': True in ingestors/publications.py: single
 # works, ceased journals) have no line of their own.  This sweep runs
 # each one this database has not finished (record: _local/static-sources
