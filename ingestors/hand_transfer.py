@@ -98,11 +98,13 @@ class BlockResult:
 @dataclasses.dataclass(frozen=True)
 class Transfer:
     """Every block's result in order; hand spans that reached no
-    block, split into page markers and other orphans."""
+    block, split into page markers and other orphans; the hand file's
+    plain text, which the spans' offsets index."""
 
     blocks: Tuple[BlockResult, ...]
     page_markers: Tuple[HandSpan, ...]
     orphans: Tuple[HandSpan, ...]
+    hand_text: str = ''
 
 
 def transfer(hand: HandFile, document: Document) -> Transfer:
@@ -177,7 +179,8 @@ def transfer(hand: HandFile, document: Document) -> Transfer:
         elif any(span.start <= start and end <= span.end
                  for start, end in markers):
             page_markers.append(span)
-    return Transfer(tuple(results), tuple(page_markers), tuple(orphans))
+    return Transfer(tuple(results), tuple(page_markers), tuple(orphans),
+                    hand.text)
 
 
 def _hand_words(hand: HandFile, markers: Sequence[Tuple[int, int]]

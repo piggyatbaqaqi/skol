@@ -28,8 +28,6 @@ from ingestors.structure_store import (  # noqa: E402
     save_outcome,
 )
 
-xfail = pytest.mark.xfail(strict=True, reason='E6-3b-3 not implemented')
-
 NOW = '2026-12-18T00:00:00Z'
 STORE = 'skol_label_store'
 GOOD = ('[@Mycotaxon 118#Page-header*]\n'
@@ -97,7 +95,6 @@ def _records(server: FakeServer) -> List[Dict[str, Any]]:
     return [db[doc_id] for doc_id in sorted(db)]
 
 
-@xfail
 def test_default_is_a_dry_run(tmp_path: Path,
                               capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1')
@@ -109,7 +106,6 @@ def test_default_is_a_dry_run(tmp_path: Path,
     assert _records(server) == []
 
 
-@xfail
 def test_write_stores_a_record_per_layer_and_review(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', 't2')
@@ -124,7 +120,6 @@ def test_write_stores_a_record_per_layer_and_review(
         'dev2:hand-v2:hand-v2:treatment']
 
 
-@xfail
 def test_report_counts_block_outcomes(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, report, _ = _run(_server('t1'), _hand_dir(tmp_path, t1=GOOD),
@@ -134,7 +129,6 @@ def test_report_counts_block_outcomes(
     assert report['page_markers'] == 0
 
 
-@xfail
 def test_source_digest_is_the_files_sha256(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1')
@@ -144,7 +138,6 @@ def test_source_digest_is_the_files_sha256(
     assert {r['training_id'] for r in _records(server)} == {'t1'}
 
 
-@xfail
 def test_golden_comes_from_the_golden_db(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', 't2', golden=('t2',))
@@ -154,7 +147,6 @@ def test_golden_comes_from_the_golden_db(
     assert golden == {'t1': False, 't2': True}
 
 
-@xfail
 def test_unknown_labels_stop_the_run_after_reading_every_file(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', 't2', 't3')
@@ -168,7 +160,6 @@ def test_unknown_labels_stop_the_run_after_reading_every_file(
     assert _records(server) == []
 
 
-@xfail
 def test_a_document_not_yet_read_is_reported_and_left(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', 't2', no_document=('t2',))
@@ -180,7 +171,6 @@ def test_a_document_not_yet_read_is_reported_and_left(
         {'training_id': 't2', 'reason': 'no structure record'}]
 
 
-@xfail
 def test_a_failed_structure_record_counts_as_missing(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', no_document=('t1',))
@@ -193,7 +183,6 @@ def test_a_failed_structure_record_counts_as_missing(
         {'training_id': 't1', 'reason': 'no document (route error)'}]
 
 
-@xfail
 def test_a_training_id_without_an_ingest_id_is_missing(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', no_dev_id=('t1',))
@@ -204,7 +193,6 @@ def test_a_training_id_without_an_ingest_id_is_missing(
         {'training_id': 't9', 'reason': 'not in skol_training'}]
 
 
-@xfail
 def test_a_second_run_skips_what_is_imported(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1')
@@ -217,7 +205,6 @@ def test_a_second_run_skips_what_is_imported(
     assert server[STORE].writes == writes
 
 
-@xfail
 def test_a_changed_source_file_is_a_conflict_and_not_written(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1')
@@ -232,7 +219,6 @@ def test_a_changed_source_file_is_a_conflict_and_not_written(
     assert _records(server) == before
 
 
-@xfail
 def test_hand_dir_comes_from_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -242,7 +228,6 @@ def test_hand_dir_comes_from_the_environment(
     assert json.loads(capsys.readouterr().out)['files'] == 1
 
 
-@xfail
 def test_the_command_line_beats_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:

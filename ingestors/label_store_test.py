@@ -41,8 +41,6 @@ from ingestors.label_store import (  # noqa: E402
 )
 from skol_classifier.label_set import Projection, load_label_set  # noqa: E402
 
-xfail = pytest.mark.xfail(strict=True, reason='E6-3b-3 not implemented')
-
 HAND = load_label_set('hand-v2')
 DOCUMENT_RECORD: Dict[str, Any] = {
     '_id': 'dev1', 'route': 'docling', 'pdf_digest': 'pdf-sha',
@@ -79,12 +77,10 @@ def test_store_name() -> None:
     assert HAND_V2 == 'hand-v2'
 
 
-@xfail
 def test_hand_v2_layers_are_its_projections_but_active() -> None:
     assert layers(HAND) == ['layout', 'treatment']
 
 
-@xfail
 def test_each_hand_v2_tag_has_one_layer() -> None:
     assert layer_of(HAND, 'Page-header') == 'layout'
     assert layer_of(HAND, 'Nomenclature') == 'treatment'
@@ -92,13 +88,11 @@ def test_each_hand_v2_tag_has_one_layer() -> None:
         'layout', 'treatment'}
 
 
-@xfail
 def test_a_tag_in_no_layer_is_an_error() -> None:
     with pytest.raises(ValueError, match='Holotype'):
         layer_of(HAND, 'Holotype')
 
 
-@xfail
 def test_a_tag_in_two_layers_is_an_error() -> None:
     twice = dataclasses.replace(HAND, projections=dict(
         HAND.projections, extra=Projection(
@@ -108,20 +102,17 @@ def test_a_tag_in_two_layers_is_an_error() -> None:
         layer_of(twice, 'Nomenclature')
 
 
-@xfail
 def test_text_digest_is_stable_and_short() -> None:
     assert text_digest('Pileus red.') == text_digest('Pileus red.')
     assert text_digest('Pileus red.') != text_digest('Pileus red')
     assert len(text_digest('x')) == 16
 
 
-@xfail
 def test_record_id() -> None:
     assert record_id('dev1', 'hand-v2', 'hand-v2', 'layout') == (
         'dev1:hand-v2:hand-v2:layout')
 
 
-@xfail
 def test_one_record_per_layer_then_review() -> None:
     records = _records(
         '[@Mycotaxon 118#Page-header*]\n'
@@ -134,7 +125,6 @@ def test_one_record_per_layer_then_review() -> None:
         'dev1:hand-v2:hand-v2:review']
 
 
-@xfail
 def test_labels_go_to_their_layer_with_block_identity() -> None:
     layer = _by_layer(_records(
         '[@Mycotaxon 118#Page-header*]\n'
@@ -148,7 +138,6 @@ def test_labels_go_to_their_layer_with_block_identity() -> None:
          'label': 'Nomenclature'}]
 
 
-@xfail
 def test_every_record_carries_origin_and_provenance() -> None:
     for record in _records('[@Amanita nova#Nomenclature*]',
                            'Amanita nova', golden=True):
@@ -165,14 +154,12 @@ def test_every_record_carries_origin_and_provenance() -> None:
         assert record['recorded_at'] == '2026-12-18T00:00:00Z'
 
 
-@xfail
 def test_a_layer_with_no_labels_still_gets_its_record() -> None:
     layer = _by_layer(_records('[@Amanita nova#Nomenclature*]',
                                'Amanita nova'))
     assert layer['layout']['labels'] == []
 
 
-@xfail
 def test_blocks_to_review_go_to_the_review_record() -> None:
     review = _by_layer(_records(
         '[@Amanita nova#Nomenclature*] [@Pileus red, with white warts '
@@ -189,7 +176,6 @@ def test_blocks_to_review_go_to_the_review_record() -> None:
     assert 'labels' not in review
 
 
-@xfail
 def test_review_record_lists_orphans_and_counts_page_markers() -> None:
     review = _by_layer(_records(
         '[@--- PDF Page 3 Label 3 ---#Page-header*]\n'
@@ -202,27 +188,23 @@ def test_review_record_lists_orphans_and_counts_page_markers() -> None:
     assert review['page_markers'] == 1
 
 
-@xfail
 def test_plan_writes_a_new_record() -> None:
     record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
     assert plan_import(None, record) == WRITE
 
 
-@xfail
 def test_plan_skips_the_same_source_on_the_same_document() -> None:
     record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
     stored = dict(record, _rev='1-a', labels=[{'edited': True}])
     assert plan_import(stored, record) == SKIP
 
 
-@xfail
 def test_plan_refuses_a_changed_source_file() -> None:
     record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
     stored = dict(record, _rev='1-a', source_digest='older')
     assert plan_import(stored, record) == CONFLICT
 
 
-@xfail
 def test_plan_refuses_a_changed_document() -> None:
     record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
     stored = dict(record, _rev='1-a',

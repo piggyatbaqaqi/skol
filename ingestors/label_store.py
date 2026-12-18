@@ -22,10 +22,11 @@ tag belongs to exactly one.
 """
 from __future__ import annotations
 
+import hashlib
 from typing import Any, Dict, List, Mapping, Optional
 
 from ingestors.document_model import Document
-from ingestors.hand_transfer import Transfer
+from ingestors.hand_transfer import LABELLED, NO_TEXT, Transfer
 from skol_classifier.label_set import LabelSet
 
 LABEL_STORE_DB = 'skol_label_store'
@@ -39,10 +40,13 @@ WRITE = 'write'
 SKIP = 'skip'
 CONFLICT = 'conflict'
 
+# Characters of a text digest kept in a label.
+DIGEST_LENGTH = 16
+
 
 def layers(label_set: LabelSet) -> List[str]:
     """The label set's layers, in its projection order."""
-    raise NotImplementedError
+    return [name for name in label_set.projections if name != ALL_LAYERS]
 
 
 def layer_of(label_set: LabelSet, tag: str) -> str:
@@ -51,18 +55,25 @@ def layer_of(label_set: LabelSet, tag: str) -> str:
     Raises:
         ValueError: when ``tag`` is in no layer, or in more than one.
     """
-    raise NotImplementedError
+    found = [name for name in layers(label_set)
+             if tag in label_set.projections[name].members]
+    if len(found) != 1:
+        raise ValueError(
+            f'{tag!r} is in {len(found)} layers of label set '
+            f'{label_set.version} ({", ".join(found) or "none"}); '
+            'it needs exactly one')
+    return found[0]
 
 
 def text_digest(text: str) -> str:
     """The digest that names a block's text in a label."""
-    raise NotImplementedError
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:DIGEST_LENGTH]
 
 
 def record_id(ingest_id: str, origin: str, label_set: str,
               layer: str) -> str:
     """The id of one layer's record."""
-    raise NotImplementedError
+    return f'{ingest_id}:{origin}:{label_set}:{layer}'
 
 
 def hand_records(ingest_id: str, document: Document,
@@ -73,7 +84,56 @@ def hand_records(ingest_id: str, document: Document,
     """One record per layer, then the review record, for one hand
     file transferred onto ``document``.  ``document_record`` is the
     document's structure-store record."""
-    raise NotImplementedError
+    provenance = document_record.get('provenance') or {}
+    common: Dict[str, Any] = {
+        'origin': HAND_V2,
+        'label_set': label_set.version,
+        'label_set_digest': label_set.digest,
+        'ingest_id': ingest_id,
+        'training_id': training_id,
+        'source_digest': source_digest,
+        'document': {
+            'pdf_digest': document_record.get('pdf_digest'),
+            'route': document_record.get('route'),
+            'reader': provenance.get('reader'),
+            'reader_version': provenance.get('reader_version'),
+        },
+        'golden': golden,
+        'recorded_at': recorded_at,
+    }
+
+    def digest(index: int) -> str:
+        return text_digest(document.blocks[index].text)
+
+    names = layers(label_set)
+    labels: Dict[str, List[Dict[str, Any]]] = {name: [] for name in names}
+    review: List[Dict[str, Any]] = []
+    for block in result.blocks:
+        if block.outcome == LABELLED:
+            assert block.label is not None
+            labels[layer_of(label_set, block.label)].append(
+                {'block': block.index, 'text_digest': digest(block.index),
+                 'label': block.label})
+        elif block.outcome != NO_TEXT:
+            review.append({
+                'block': block.index, 'text_digest': digest(block.index),
+                'outcome': block.outcome,
+                'shares': [[label, share] for label, share in block.shares],
+                'aligned': block.aligned})
+    records = [dict(common, _id=record_id(ingest_id, HAND_V2,
+                                          label_set.version, name),
+                    layer=name, labels=labels[name])
+               for name in names]
+    records.append(dict(
+        common,
+        _id=record_id(ingest_id, HAND_V2, label_set.version, REVIEW_LAYER),
+        layer=REVIEW_LAYER, blocks=review,
+        orphans=[{'start': span.start, 'end': span.end,
+                  'label': span.label,
+                  'text': result.hand_text[span.start:span.end]}
+                 for span in result.orphans],
+        page_markers=len(result.page_markers)))
+    return records
 
 
 def plan_import(existing: Optional[Mapping[str, Any]],
@@ -82,4 +142,9 @@ def plan_import(existing: Optional[Mapping[str, Any]],
     source file onto the same document, CONFLICT otherwise: after the
     import the store holds the edits, so a changed source never
     overwrites it."""
-    raise NotImplementedError
+    if existing is None:
+        return WRITE
+    if (existing.get('source_digest') == record.get('source_digest')
+            and existing.get('document') == record.get('document')):
+        return SKIP
+    return CONFLICT
