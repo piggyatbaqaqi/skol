@@ -131,6 +131,21 @@ class LicensePolicy:
         UNESTABLISHED), including None (unrecognised)."""
         return license_id is None or license_id in UNESTABLISHED
 
+    def permission(
+        self, source: str, license_id: Optional[str]
+    ) -> Optional[Dict[str, Any]]:
+        """
+        The rightsholder's grant that lets ``source`` ingest
+        ``license_id`` though the licence itself is not approved
+        (``permissions`` in the policy; Trello 703uNmmA).  A grant's
+        ``licenses`` entries are fnmatch patterns over licence ids,
+        matched case-sensitively (``CC-BY-NC-ND-*``).
+
+        Returns:
+            A copy of the grant, or None if no grant covers the pair.
+        """
+        raise NotImplementedError('licence permissions')
+
     def is_approved(self, license_id: Optional[str]) -> bool:
         """True only for a recognised, approved licence id."""
         if license_id is None:

@@ -458,3 +458,175 @@ class TestShippedComponentList:
             'LicenseRef-AI-Pubs-OpenRAIL-M-modified']
         assert entry['decided_by'] == 'operator'
         assert entry['date'] == '2026-11-27'
+
+
+class TestPortedCreativeCommons:
+    """Jurisdiction ports such as by-nc-nd/3.0/fr (Trello 703uNmmA).
+
+    A port keeps its family's verdict; its id adds the jurisdiction in
+    SPDX style (CC-BY-NC-ND-3.0-FR)."""
+
+    @pytest.fixture
+    def policy(self) -> LicensePolicy:
+        return LicensePolicy.from_file(SHIPPED)
+
+    @pytest.mark.xfail(strict=True, reason='ported CC licences not yet')
+    @pytest.mark.parametrize('raw', [
+        # Ascomycete.org's DataCite rightsUri.
+        'https://creativecommons.org/licenses/by-nc-nd/3.0/fr/',
+        'http://creativecommons.org/licenses/by-nc-nd/3.0/fr',
+        'https://creativecommons.org/licenses/by-nc-nd/3.0/fr/legalcode',
+        'https://creativecommons.org/licenses/by-nc-nd/3.0/fr/deed.fr',
+        'CC-BY-NC-ND-3.0-FR',
+        'cc-by-nc-nd-3.0-fr',
+    ])
+    def test_classify_port(self, policy: LicensePolicy, raw: str) -> None:
+        assert policy.classify(raw) == 'CC-BY-NC-ND-3.0-FR'
+
+    @pytest.mark.xfail(strict=True, reason='ported CC licences not yet')
+    def test_approved_family_port_is_approved(
+            self, policy: LicensePolicy) -> None:
+        assert policy.classify(
+            'https://creativecommons.org/licenses/by/3.0/de/') == 'CC-BY-3.0-DE'
+        assert policy.is_approved('CC-BY-3.0-DE')
+
+    def test_nd_port_is_not_approved(self, policy: LicensePolicy) -> None:
+        assert not policy.is_approved('CC-BY-NC-ND-3.0-FR')
+
+    def test_port_of_a_family_missing_from_policy_is_unrecognised(
+            self) -> None:
+        assert LicensePolicy(MINI).classify(
+            'https://creativecommons.org/licenses/by-sa/3.0/fr/') is None
+
+
+ASCO_GRANT: Dict[str, Any] = {
+    'id': 'ascomycete-org-2026-12-15',
+    'source': 'ascomycete-org',
+    'licenses': ['CC-BY-NC-ND-*'],
+    'granted_by': 'Nicolas Van Vooren, technical director, Ascomycete.org',
+    'date': '2026-12-15',
+    'scope': 'Use of its published articles, including extraction of '
+             'treatments; non-commercial use and attribution still apply.',
+    'evidence': 'docs/permissions/grant.pdf',
+}
+
+
+def _with_permissions(*grants: Dict[str, Any]) -> Dict[str, Any]:
+    return {**MINI,
+            'creative_commons': {**MINI['creative_commons'],
+                                 'by-nc-nd': False},
+            'permissions': [dict(g) for g in grants]}
+
+
+class TestPermissions:
+    """A rightsholder's grant for one source (Trello 703uNmmA).
+
+    It approves the licences it lists for that source only.  An entry
+    may be an fnmatch pattern over licence ids: Ascomycete.org's
+    ``CC-BY-NC-ND-*`` covers every version and port of BY-NC-ND
+    (operator, 2026-12-18).  The licence
+    verdict itself stays honest: evaluate and is_approved ignore it,
+    and the caller records the grant beside the licence."""
+
+    @pytest.fixture
+    def policy(self) -> LicensePolicy:
+        return LicensePolicy(_with_permissions(ASCO_GRANT))
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    @pytest.mark.parametrize('license_id', [
+        'CC-BY-NC-ND-3.0-FR', 'CC-BY-NC-ND-3.0', 'CC-BY-NC-ND-4.0',
+        'CC-BY-NC-ND-2.0-FR'])
+    def test_grant_for_source_and_licence(
+            self, policy: LicensePolicy, license_id: str) -> None:
+        assert policy.permission('ascomycete-org', license_id) == ASCO_GRANT
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_returns_a_copy(self, policy: LicensePolicy) -> None:
+        grant = policy.permission('ascomycete-org', 'CC-BY-NC-ND-3.0-FR')
+        assert grant is not None
+        grant['licenses'].append('*')
+        assert policy.permission('ascomycete-org', 'CC-BY-ND-4.0') is None
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    @pytest.mark.parametrize('source,license_id', [
+        ('other-journal', 'CC-BY-NC-ND-3.0-FR'),  # another source
+        ('ascomycete-org', 'CC-BY-ND-4.0'),        # another family
+        ('ascomycete-org', 'CC-BY-NC-4.0'),
+        ('ascomycete-org', 'cc-by-nc-nd-4.0'),     # ids are exact case
+        ('ascomycete-org', 'unspecified'),
+        ('ascomycete-org', None),                  # unrecognised
+    ])
+    def test_no_grant(self, policy: LicensePolicy, source: str,
+                      license_id: Any) -> None:
+        assert policy.permission(source, license_id) is None
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_policy_without_permissions_grants_nothing(self) -> None:
+        assert LicensePolicy(MINI).permission(
+            'ascomycete-org', 'CC-BY-NC-ND-3.0-FR') is None
+
+    def test_verdict_stays_honest(self, policy: LicensePolicy) -> None:
+        assert not policy.is_approved('CC-BY-NC-ND-3.0-FR')
+        assert policy.evaluate(['CC-BY-NC-ND-4.0'])[2] is False
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    @pytest.mark.parametrize('field', [
+        'id', 'source', 'licenses', 'granted_by', 'date', 'evidence'])
+    def test_missing_field_is_refused(self, field: str) -> None:
+        grant = {k: v for k, v in ASCO_GRANT.items() if k != field}
+        with pytest.raises(ValueError, match=field):
+            LicensePolicy(_with_permissions(grant))
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_empty_licence_list_is_refused(self) -> None:
+        with pytest.raises(ValueError, match='licenses'):
+            LicensePolicy(_with_permissions({**ASCO_GRANT, 'licenses': []}))
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_duplicate_ids_are_refused(self) -> None:
+        with pytest.raises(ValueError, match='ascomycete-org-2026-12-15'):
+            LicensePolicy(_with_permissions(ASCO_GRANT, ASCO_GRANT))
+
+
+class TestShippedPermissions:
+    """Pins the Ascomycete.org grant of 2026-12-15
+    (docs/approved-licenses.md, Rightsholder permissions)."""
+
+    @pytest.fixture
+    def policy(self) -> LicensePolicy:
+        return LicensePolicy.from_file(SHIPPED)
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    @pytest.mark.parametrize('license_id', [
+        'CC-BY-NC-ND-3.0-FR', 'CC-BY-NC-ND-4.0'])
+    def test_any_by_nc_nd_is_granted(self, policy: LicensePolicy,
+                                     license_id: str) -> None:
+        assert policy.permission('ascomycete-org', license_id) is not None
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_no_other_licence_is_granted(
+            self, policy: LicensePolicy) -> None:
+        assert policy.permission('ascomycete-org', 'CC-BY-ND-4.0') is None
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_ascomycete_org_datacite_licence_is_granted(
+            self, policy: LicensePolicy) -> None:
+        raw = 'https://creativecommons.org/licenses/by-nc-nd/3.0/fr/'
+        license_id, used, approved = policy.evaluate([raw])
+        assert (license_id, used, approved) == (
+            'CC-BY-NC-ND-3.0-FR', raw, False)
+        grant = policy.permission('ascomycete-org', license_id)
+        assert grant is not None
+        assert grant['date'] == '2026-12-15'
+        assert grant['granted_by'].startswith('Nicolas Van Vooren')
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_evidence_is_filed(self) -> None:
+        checkout = SHIPPED.parent.parent
+        for grant in json.loads(SHIPPED.read_text())['permissions']:
+            assert (checkout / grant['evidence']).is_file(), grant['id']
+
+    @pytest.mark.xfail(strict=True, reason='permissions not yet')
+    def test_other_sources_get_no_grant(self,
+                                        policy: LicensePolicy) -> None:
+        assert policy.permission('mycologia', 'CC-BY-NC-ND-3.0-FR') is None
