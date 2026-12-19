@@ -157,7 +157,16 @@ from the split before E6-6b lands.  The leak's size is recorded above.
    (c) cross-validate within the hand set, with folds by journal volume
    so that one volume's running heads don't appear in both training and
    test.
+   (d) give the hand set its real DOIs.  164 of the 190 (all Mycotaxon)
+   print their DOI on the first page, and the operator found DOIs for
+   all six DOI-less documents in a sample (2026-12-19).  The DOI cards
+   (DOI-1 to DOI-4 on the ingestors list: https://trello.com/c/DiuxRliu,
+   https://trello.com/c/4M5hoYRI, https://trello.com/c/pUj6uGvB,
+   https://trello.com/c/kcxW9mmw) would do this.  The split rule is
+   unchanged, but documents move from training into test and
+   development, so the version changes all the same.
    Suggested: (a) for reported numbers, with (c) for model selection.
+   With (d), the hand set's own test share replaces (a).
    Thirty documents are thousands of blocks, but blocks in one document
    aren't independent, so the confidence intervals should be computed
    over documents (a bootstrap over documents, say), not over blocks.
