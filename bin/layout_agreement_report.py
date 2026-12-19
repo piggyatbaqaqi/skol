@@ -18,9 +18,11 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import collections
+import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, DefaultDict, Dict, List, Optional
 
 # Allow running as a script: the repo root and bin/.
 if __name__ == '__main__' and __package__ is None:
@@ -29,13 +31,40 @@ if __name__ == '__main__' and __package__ is None:
         if str(_path) not in sys.path:
             sys.path.insert(0, str(_path))
 
-from env_config import common_parser  # noqa: E402
-from ingestors.label_store import HAND_V2, LABEL_STORE_DB  # noqa: E402
-from ingestors.structure_store import DOCUMENTS_DB  # noqa: E402
-from skol_classifier.label_set import LabelSet  # noqa: E402
+from env_config import common_parser, get_env_config  # noqa: E402
+from eval_split import SPLIT_VERSION, split_for  # noqa: E402
+from ingestors.label_store import (  # noqa: E402
+    HAND_V2, LABEL_STORE_DB, REVIEW_LAYER)
+from ingestors.layout_agreement import (  # noqa: E402
+    Comparison, compare, merge, scores)
+from ingestors.structure_store import (  # noqa: E402
+    DOCUMENTS_DB, load_document)
+from skol_classifier.label_set import LabelSet, load_label_set  # noqa: E402
 
 # How many disagreements the report lists by default.
 EXAMPLES = 20
+# The label set's projection whose tags are measured.
+LAYOUT_LAYER = 'layout'
+
+
+def _gather(store: Any, label_set: LabelSet,
+            origin: str) -> Dict[str, Dict[str, Any]]:
+    """Per ingest id, the labels of every layer and the review
+    record, from ``origin`` in ``label_set``."""
+    found: Dict[str, Dict[str, Any]] = {}
+    for row in store.view('_all_docs', include_docs=True):
+        doc = row.doc
+        if (doc is None or doc['_id'].startswith('_design/')
+                or doc.get('origin') != origin
+                or doc.get('label_set') != label_set.version):
+            continue
+        entry = found.setdefault(doc['ingest_id'],
+                                 {'labels': [], 'review': None})
+        if doc.get('layer') == REVIEW_LAYER:
+            entry['review'] = doc
+        else:
+            entry['labels'].extend(doc.get('labels') or [])
+    return found
 
 
 def report(store: Any, documents: Any, ingest: Any, *,
@@ -44,7 +73,59 @@ def report(store: Any, documents: Any, ingest: Any, *,
     """The agreement report.  ``store``, ``documents`` and ``ingest``
     (the label store, the structure store and the ingest database) are
     only read."""
-    raise NotImplementedError
+    tags = list(label_set.projections[LAYOUT_LAYER].members)
+    stale: List[str] = []
+    missing: List[str] = []
+    splits: collections.Counter = collections.Counter()
+    by_route: DefaultDict[str, List[Comparison]] = (
+        collections.defaultdict(list))
+    by_split: DefaultDict[str, DefaultDict[str, List[Comparison]]] = (
+        collections.defaultdict(lambda: collections.defaultdict(list)))
+    shown: List[Dict[str, Any]] = []
+    gathered = _gather(store, label_set, origin)
+    for ingest_id in sorted(gathered):
+        entry = gathered[ingest_id]
+        record = documents.get(ingest_id)
+        document = (None if record is None
+                    else load_document(documents, ingest_id))
+        if record is None or document is None:
+            missing.append(ingest_id)
+            continue
+        result = compare(document, entry['labels'], entry['review'], tags)
+        if result.stale:
+            stale.append(ingest_id)
+            continue
+        route = record.get('route') or '?'
+        ingest_doc = ingest.get(ingest_id) or {}
+        split = split_for(ingest_doc.get('doi')).value
+        splits[split] += 1
+        by_route[route].append(result)
+        by_split[route][split].append(result)
+        for disagreement in result.disagreements:
+            if len(shown) >= examples:
+                break
+            shown.append(dict(disagreement, ingest_id=ingest_id,
+                              route=route))
+    return {
+        'label_set': label_set.version,
+        'origin': origin,
+        'split_version': SPLIT_VERSION,
+        'tags': tags,
+        'documents': sum(splits.values()),
+        'splits': dict(splits),
+        'stale': stale,
+        'missing': missing,
+        'routes': {
+            route: {
+                'documents': len(results),
+                'scores': scores(merge(results), tags),
+                'by_split': {
+                    split: scores(merge(part), tags)
+                    for split, part in sorted(by_split[route].items())},
+            }
+            for route, results in sorted(by_route.items())},
+        'examples': shown,
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,7 +151,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None, server: Any = None) -> int:
     """Print the report.  ``server`` (a couchdb.Server) is replaced in
     tests."""
-    raise NotImplementedError
+    args = build_parser().parse_args(argv)
+    config = get_env_config(cli_args=args)
+    if server is None:
+        import couchdb
+
+        server = couchdb.Server(config['couchdb_url'])
+        server.resource.credentials = (config['couchdb_username'],
+                                       config['couchdb_password'])
+    result = report(server[args.label_store_db], server[args.documents_db],
+                    server[config['ingest_db_name']],
+                    label_set=load_label_set(args.label_set),
+                    origin=args.origin, examples=args.examples)
+    print(json.dumps(result, indent=2))
+    return 0
 
 
 if __name__ == '__main__':

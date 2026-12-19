@@ -29,9 +29,6 @@ from ingestors.layout_agreement import (  # noqa: E402
     scores,
 )
 
-XFAIL = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                          reason='E6-2 agreement report not written')
-
 TAGS = ('Page-header', 'Figure-caption', 'Table')
 
 
@@ -61,19 +58,16 @@ def _labels(document: Document,
             for index, label in pairs]
 
 
-@XFAIL
 def test_engine_role_is_the_layout_assertion() -> None:
     assert engine_role(_block('Mycotaxon 118', role='page_header')) == (
         'page_header')
 
 
-@XFAIL
 def test_engine_role_falls_back_to_the_kind() -> None:
     assert engine_role(_block('Fig. 1.', BlockKind.CAPTION)) == 'caption'
     assert engine_role(_block('Spores')) == 'paragraph'
 
 
-@XFAIL
 def test_assertions_from_other_origins_are_not_roles() -> None:
     block = Block(kind=BlockKind.PARAGRAPH, text='x',
                   source=SourceSpan(pages=(1,)),
@@ -82,7 +76,6 @@ def test_assertions_from_other_origins_are_not_roles() -> None:
     assert engine_role(block) == 'paragraph'
 
 
-@XFAIL
 def test_predicted_tag_maps_roles_to_layout_tags() -> None:
     assert predicted_tag(_block('x', role='page_footer')) == 'Page-header'
     assert predicted_tag(_block('x', BlockKind.TABLE)) == 'Table'
@@ -96,7 +89,6 @@ def test_role_table_names_only_hand_v2_tags() -> None:
     assert set(ROLE_TAGS.values()) <= set(layout)
 
 
-@XFAIL
 def test_compare_counts_pairs_and_roles() -> None:
     doc = _document(_block('Mycotaxon 118', role='page_header'),
                     _block('Persoonia 12'),
@@ -113,7 +105,6 @@ def test_compare_counts_pairs_and_roles() -> None:
     assert result.roles[('Page-header', 'paragraph')] == 1
 
 
-@XFAIL
 def test_compare_takes_roles_from_another_source() -> None:
     doc = _document(_block('Mycotaxon 118', role='page_header'),
                     _block('Persoonia 12'))
@@ -126,14 +117,12 @@ def test_compare_takes_roles_from_another_source() -> None:
     assert result.roles[('Page-header', 'headnote')] == 1
 
 
-@XFAIL
 def test_compare_needs_one_role_per_block() -> None:
     doc = _document(_block('Mycotaxon 118'), _block('Persoonia 12'))
     with pytest.raises(ValueError):
         compare(doc, [], None, TAGS, roles=['paragraph'])
 
 
-@XFAIL
 def test_compare_lists_disagreements_on_measured_tags_only() -> None:
     doc = _document(_block('Persoonia 12'),
                     _block('Amanita nova', role='page_header'),
@@ -147,7 +136,6 @@ def test_compare_lists_disagreements_on_measured_tags_only() -> None:
     assert result.disagreements[0]['text'] == 'Persoonia 12'
 
 
-@XFAIL
 def test_compare_counts_dropped_and_mixed_from_the_review_record() -> None:
     doc = _document(_block('Persoonia 12 Amanita nova'), _block('x'))
     review = {
@@ -165,7 +153,6 @@ def test_compare_counts_dropped_and_mixed_from_the_review_record() -> None:
     assert ('Page-header', None) not in result.pairs
 
 
-@XFAIL
 def test_a_changed_block_makes_the_document_stale() -> None:
     doc = _document(_block('Mycotaxon 118'))
     labels = [{'block': 0, 'text_digest': text_digest('Mycotaxon 117'),
@@ -175,14 +162,12 @@ def test_a_changed_block_makes_the_document_stale() -> None:
     assert sum(result.pairs.values()) == 0
 
 
-@XFAIL
 def test_a_label_past_the_last_block_makes_the_document_stale() -> None:
     doc = _document(_block('Mycotaxon 118'))
     labels = [{'block': 3, 'text_digest': 'x', 'label': 'Page-header'}]
     assert compare(doc, labels, None, TAGS).stale
 
 
-@XFAIL
 def test_merge_adds_and_skips_stale() -> None:
     one = Comparison()
     one.pairs[('Table', 'Table')] = 2
@@ -197,7 +182,6 @@ def test_merge_adds_and_skips_stale() -> None:
     assert not total.stale
 
 
-@XFAIL
 def test_scores_precision_and_recall() -> None:
     c = Comparison()
     c.pairs.update({('Page-header', 'Page-header'): 8,
@@ -217,7 +201,6 @@ def test_scores_precision_and_recall() -> None:
     assert s['missed_as'] == [['paragraph', 1], ['section_header', 1]]
 
 
-@XFAIL
 def test_scores_are_none_when_undefined() -> None:
     c = Comparison()
     c.dropped['Page-header'] = 7

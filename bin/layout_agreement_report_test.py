@@ -34,9 +34,6 @@ from ingestors.structure_store import (  # noqa: E402
     save_outcome,
 )
 
-XFAIL = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                          reason='E6-2 agreement report not written')
-
 NOW = '2026-12-19T00:00:00Z'
 # (text, kind, Docling role or None, hand label)
 DOCLING_BLOCKS: Tuple[Tuple[str, BlockKind, Optional[str], str], ...] = (
@@ -135,7 +132,6 @@ def test_parser_defaults() -> None:
     assert args.examples == 20
 
 
-@XFAIL
 def test_scores_each_route_separately(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -158,25 +154,24 @@ def test_scores_each_route_separately(
     assert report['routes']['olmocr']['documents'] == 1
 
 
-@XFAIL
 def test_splits_by_the_ingest_documents_doi(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
-    doi = '10.3897/mycokeys.1.1'
+    # The first DOI of this form that lands outside training.
+    doi = next(f'10.3897/mycokeys.1.{n}' for n in range(1000)
+               if split_for(f'10.3897/mycokeys.1.{n}').value != 'train')
     _add(server, 'dev1', Route.DOCLING, DOCLING_BLOCKS, doi=doi)
     _add(server, 'dev2', Route.DOCLING, DOCLING_BLOCKS)
     _, report = _run(server, capsys=capsys)
     assert report['split_version'] == SPLIT_VERSION
     split = split_for(doi).value
-    expected = {split: 1}
-    expected['train'] = expected.get('train', 0) + 1
+    expected = {split: 1, 'train': 1}
     assert report['splits'] == expected
     by_split = report['routes']['docling']['by_split']
     assert by_split[split]['Page-header']['hand'] == 2
     assert set(by_split) == set(expected)
 
 
-@XFAIL
 def test_a_document_missing_from_the_ingest_db_is_training(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -185,7 +180,6 @@ def test_a_document_missing_from_the_ingest_db_is_training(
     assert report['splits'] == {'train': 1}
 
 
-@XFAIL
 def test_stale_documents_are_listed_and_not_counted(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -198,7 +192,6 @@ def test_stale_documents_are_listed_and_not_counted(
         'hand'] == 2
 
 
-@XFAIL
 def test_documents_without_a_structure_record_are_missing(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -209,7 +202,6 @@ def test_documents_without_a_structure_record_are_missing(
     assert report['documents'] == 1
 
 
-@XFAIL
 def test_other_origins_and_label_sets_are_ignored(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -224,7 +216,6 @@ def test_other_origins_and_label_sets_are_ignored(
     assert report['origin'] == 'claude'
 
 
-@XFAIL
 def test_examples_are_capped_and_name_their_document(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -238,7 +229,6 @@ def test_examples_are_capped_and_name_their_document(
     assert (first['hand'], first['role']) == ('Page-header', 'paragraph')
 
 
-@XFAIL
 def test_the_report_writes_nothing(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
