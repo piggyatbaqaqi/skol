@@ -21,6 +21,14 @@ The goal of Experiment 6 is to decompose this into independently trainable layer
 - **Algorithm**: lightweight per-line classifier (logistic regression or small MLP) on positional and repetition features. Supplemented by an unsupervised signal: near-identical text recurring at the same page position across consecutive pages is a strong header/footer indicator independent of any label.  
 - **Training data**: reusable from the existing CRF training set — page headers, figure captions, and tables are already first-class labels there.  
 - **Complexity estimate**: **2 units**
+- **Measured 2026-12-19** (E6-2, `bin/layout_agreement_report.py`;
+  data/experiment6/layout_agreement/hand-v2_2026-12-19.json): Docling
+  already finds page headers (recall 0.97) and captions (precision
+  0.96), and olmOCR leaves page headers out of its text.  So the
+  repetition signal isn't needed yet.  The work is tables, captions on
+  olmOCR, and the back-matter tags (Bibliography, Index, Key, ToC),
+  which need section context rather than position.  Split into
+  E6-2a–d, 10 cu in all.
 
 ### 3.2 Article segmenter
 
@@ -690,6 +698,7 @@ extraction list exists).
 
 ## Change log
 
+* **2026-12-19** — §3.1: layout filter measured against the engines' own block roles; scope moved from page headers to tables, olmOCR captions and back matter (E6-2a–d).
 * **2026-11-24** — §8.5: the versioned label set landed (E6-0); its scope is v4 models onward.
 * **2026-09-10** — §§8–9 added from the planning session: structural
   OCR with provenance, the Plazi-pattern pipeline, the `Biology` split
