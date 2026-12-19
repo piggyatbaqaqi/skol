@@ -1,0 +1,1290 @@
+{
+  "label_set": "hand-v2",
+  "origin": "hand-v2",
+  "split_version": "split-1",
+  "tags": [
+    "Page-header",
+    "Figure-caption",
+    "Table",
+    "Key",
+    "Bibliography",
+    "Index",
+    "ToC-entry"
+  ],
+  "documents": 190,
+  "splits": {
+    "train": 190
+  },
+  "stale": [],
+  "missing": [],
+  "routes": {
+    "docling": {
+      "documents": 172,
+      "scores": {
+        "Page-header": {
+          "hand": 1406,
+          "predicted": 1917,
+          "agreed": 1363,
+          "precision": 0.7110067814293166,
+          "recall": 0.9694167852062588,
+          "dropped": 22,
+          "mixed": 7,
+          "missed_as": [
+            [
+              "heading",
+              18
+            ],
+            [
+              "paragraph",
+              12
+            ],
+            [
+              "caption",
+              10
+            ],
+            [
+              "footnote",
+              2
+            ],
+            [
+              "list_item",
+              1
+            ]
+          ]
+        },
+        "Figure-caption": {
+          "hand": 630,
+          "predicted": 584,
+          "agreed": 563,
+          "precision": 0.964041095890411,
+          "recall": 0.8936507936507937,
+          "dropped": 6,
+          "mixed": 10,
+          "missed_as": [
+            [
+              "paragraph",
+              43
+            ],
+            [
+              "list_item",
+              11
+            ],
+            [
+              "page_footer",
+              7
+            ],
+            [
+              "footnote",
+              6
+            ]
+          ]
+        },
+        "Table": {
+          "hand": 161,
+          "predicted": 52,
+          "agreed": 49,
+          "precision": 0.9423076923076923,
+          "recall": 0.30434782608695654,
+          "dropped": 2,
+          "mixed": 11,
+          "missed_as": [
+            [
+              "paragraph",
+              99
+            ],
+            [
+              "caption",
+              5
+            ],
+            [
+              "heading",
+              3
+            ],
+            [
+              "footnote",
+              2
+            ],
+            [
+              "page_header",
+              2
+            ],
+            [
+              "list_item",
+              1
+            ]
+          ]
+        },
+        "Key": {
+          "hand": 182,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 2,
+          "mixed": 11,
+          "missed_as": [
+            [
+              "paragraph",
+              88
+            ],
+            [
+              "list_item",
+              45
+            ],
+            [
+              "heading",
+              23
+            ],
+            [
+              "document_index",
+              21
+            ],
+            [
+              "table",
+              2
+            ],
+            [
+              "code",
+              1
+            ],
+            [
+              "footnote",
+              1
+            ],
+            [
+              "page_header",
+              1
+            ]
+          ]
+        },
+        "Bibliography": {
+          "hand": 3204,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 0,
+          "mixed": 3,
+          "missed_as": [
+            [
+              "list_item",
+              2956
+            ],
+            [
+              "paragraph",
+              155
+            ],
+            [
+              "heading",
+              76
+            ],
+            [
+              "page_header",
+              16
+            ],
+            [
+              "page_footer",
+              1
+            ]
+          ]
+        },
+        "Index": {
+          "hand": 86,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 1,
+          "mixed": 0,
+          "missed_as": [
+            [
+              "paragraph",
+              84
+            ],
+            [
+              "heading",
+              2
+            ]
+          ]
+        },
+        "ToC-entry": {
+          "hand": 65,
+          "predicted": 28,
+          "agreed": 3,
+          "precision": 0.10714285714285714,
+          "recall": 0.046153846153846156,
+          "dropped": 1,
+          "mixed": 0,
+          "missed_as": [
+            [
+              "paragraph",
+              59
+            ],
+            [
+              "heading",
+              1
+            ],
+            [
+              "list_item",
+              1
+            ],
+            [
+              "page_footer",
+              1
+            ]
+          ]
+        }
+      },
+      "by_split": {
+        "train": {
+          "Page-header": {
+            "hand": 1406,
+            "predicted": 1917,
+            "agreed": 1363,
+            "precision": 0.7110067814293166,
+            "recall": 0.9694167852062588,
+            "dropped": 22,
+            "mixed": 7,
+            "missed_as": [
+              [
+                "heading",
+                18
+              ],
+              [
+                "paragraph",
+                12
+              ],
+              [
+                "caption",
+                10
+              ],
+              [
+                "footnote",
+                2
+              ],
+              [
+                "list_item",
+                1
+              ]
+            ]
+          },
+          "Figure-caption": {
+            "hand": 630,
+            "predicted": 584,
+            "agreed": 563,
+            "precision": 0.964041095890411,
+            "recall": 0.8936507936507937,
+            "dropped": 6,
+            "mixed": 10,
+            "missed_as": [
+              [
+                "paragraph",
+                43
+              ],
+              [
+                "list_item",
+                11
+              ],
+              [
+                "page_footer",
+                7
+              ],
+              [
+                "footnote",
+                6
+              ]
+            ]
+          },
+          "Table": {
+            "hand": 161,
+            "predicted": 52,
+            "agreed": 49,
+            "precision": 0.9423076923076923,
+            "recall": 0.30434782608695654,
+            "dropped": 2,
+            "mixed": 11,
+            "missed_as": [
+              [
+                "paragraph",
+                99
+              ],
+              [
+                "caption",
+                5
+              ],
+              [
+                "heading",
+                3
+              ],
+              [
+                "footnote",
+                2
+              ],
+              [
+                "page_header",
+                2
+              ],
+              [
+                "list_item",
+                1
+              ]
+            ]
+          },
+          "Key": {
+            "hand": 182,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 2,
+            "mixed": 11,
+            "missed_as": [
+              [
+                "paragraph",
+                88
+              ],
+              [
+                "list_item",
+                45
+              ],
+              [
+                "heading",
+                23
+              ],
+              [
+                "document_index",
+                21
+              ],
+              [
+                "table",
+                2
+              ],
+              [
+                "code",
+                1
+              ],
+              [
+                "footnote",
+                1
+              ],
+              [
+                "page_header",
+                1
+              ]
+            ]
+          },
+          "Bibliography": {
+            "hand": 3204,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 0,
+            "mixed": 3,
+            "missed_as": [
+              [
+                "list_item",
+                2956
+              ],
+              [
+                "paragraph",
+                155
+              ],
+              [
+                "heading",
+                76
+              ],
+              [
+                "page_header",
+                16
+              ],
+              [
+                "page_footer",
+                1
+              ]
+            ]
+          },
+          "Index": {
+            "hand": 86,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 1,
+            "mixed": 0,
+            "missed_as": [
+              [
+                "paragraph",
+                84
+              ],
+              [
+                "heading",
+                2
+              ]
+            ]
+          },
+          "ToC-entry": {
+            "hand": 65,
+            "predicted": 28,
+            "agreed": 3,
+            "precision": 0.10714285714285714,
+            "recall": 0.046153846153846156,
+            "dropped": 1,
+            "mixed": 0,
+            "missed_as": [
+              [
+                "paragraph",
+                59
+              ],
+              [
+                "heading",
+                1
+              ],
+              [
+                "list_item",
+                1
+              ],
+              [
+                "page_footer",
+                1
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "olmocr": {
+      "documents": 18,
+      "scores": {
+        "Page-header": {
+          "hand": 46,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 2194,
+          "mixed": 65,
+          "missed_as": [
+            [
+              "paragraph",
+              40
+            ],
+            [
+              "list_item",
+              6
+            ]
+          ]
+        },
+        "Figure-caption": {
+          "hand": 1270,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 188,
+          "mixed": 152,
+          "missed_as": [
+            [
+              "paragraph",
+              1256
+            ],
+            [
+              "figure",
+              8
+            ],
+            [
+              "list_item",
+              6
+            ]
+          ]
+        },
+        "Table": {
+          "hand": 1125,
+          "predicted": 97,
+          "agreed": 85,
+          "precision": 0.8762886597938144,
+          "recall": 0.07555555555555556,
+          "dropped": 292,
+          "mixed": 115,
+          "missed_as": [
+            [
+              "paragraph",
+              775
+            ],
+            [
+              "list_item",
+              265
+            ]
+          ]
+        },
+        "Key": {
+          "hand": 950,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 14,
+          "mixed": 239,
+          "missed_as": [
+            [
+              "list_item",
+              551
+            ],
+            [
+              "paragraph",
+              398
+            ],
+            [
+              "table",
+              1
+            ]
+          ]
+        },
+        "Bibliography": {
+          "hand": 3396,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 274,
+          "mixed": 161,
+          "missed_as": [
+            [
+              "paragraph",
+              2738
+            ],
+            [
+              "list_item",
+              658
+            ]
+          ]
+        },
+        "Index": {
+          "hand": 362,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 331,
+          "mixed": 77,
+          "missed_as": [
+            [
+              "paragraph",
+              341
+            ],
+            [
+              "list_item",
+              21
+            ]
+          ]
+        },
+        "ToC-entry": {
+          "hand": 22,
+          "predicted": 0,
+          "agreed": 0,
+          "precision": null,
+          "recall": 0.0,
+          "dropped": 12,
+          "mixed": 17,
+          "missed_as": [
+            [
+              "paragraph",
+              21
+            ],
+            [
+              "list_item",
+              1
+            ]
+          ]
+        }
+      },
+      "by_split": {
+        "train": {
+          "Page-header": {
+            "hand": 46,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 2194,
+            "mixed": 65,
+            "missed_as": [
+              [
+                "paragraph",
+                40
+              ],
+              [
+                "list_item",
+                6
+              ]
+            ]
+          },
+          "Figure-caption": {
+            "hand": 1270,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 188,
+            "mixed": 152,
+            "missed_as": [
+              [
+                "paragraph",
+                1256
+              ],
+              [
+                "figure",
+                8
+              ],
+              [
+                "list_item",
+                6
+              ]
+            ]
+          },
+          "Table": {
+            "hand": 1125,
+            "predicted": 97,
+            "agreed": 85,
+            "precision": 0.8762886597938144,
+            "recall": 0.07555555555555556,
+            "dropped": 292,
+            "mixed": 115,
+            "missed_as": [
+              [
+                "paragraph",
+                775
+              ],
+              [
+                "list_item",
+                265
+              ]
+            ]
+          },
+          "Key": {
+            "hand": 950,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 14,
+            "mixed": 239,
+            "missed_as": [
+              [
+                "list_item",
+                551
+              ],
+              [
+                "paragraph",
+                398
+              ],
+              [
+                "table",
+                1
+              ]
+            ]
+          },
+          "Bibliography": {
+            "hand": 3396,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 274,
+            "mixed": 161,
+            "missed_as": [
+              [
+                "paragraph",
+                2738
+              ],
+              [
+                "list_item",
+                658
+              ]
+            ]
+          },
+          "Index": {
+            "hand": 362,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 331,
+            "mixed": 77,
+            "missed_as": [
+              [
+                "paragraph",
+                341
+              ],
+              [
+                "list_item",
+                21
+              ]
+            ]
+          },
+          "ToC-entry": {
+            "hand": 22,
+            "predicted": 0,
+            "agreed": 0,
+            "precision": null,
+            "recall": 0.0,
+            "dropped": 12,
+            "mixed": 17,
+            "missed_as": [
+              [
+                "paragraph",
+                21
+              ],
+              [
+                "list_item",
+                1
+              ]
+            ]
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "block": 0,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "ISSN (print) 0093-4666",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 1,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "\u00a9 2011. Mycotaxon, Ltd.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 2,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "ISSN (online) 2154-8889",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 36,
+      "hand": "Page-header",
+      "role": "heading",
+      "predicted": null,
+      "text": "152 ... Vizzini & al.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 109,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Barla JB. 1886. Liste des champignons observ\u00e9s dans le D\u00e9partement des Alpes Maritimes. Bull. Soc. Mycol. France 2(3): 112-119.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 110,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Barla JB. 1888. Flore mycologique illustr\u00e9e. Les champignons des Alpes maritimes avec l'indication de leur propri\u00e9t\u00e9s utiles ou nuisibles. A. Gilletta, Nice. 80 p., 69 pl.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 111,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Bell\u00f9 F, Lanzoni G. 1987. Betrachtungen \u00fcber die Gattung Macrolepiota Singer in Europa. Beitr\u00e4ge zur Kenntnis der Pilze Mitteleuropas 3: 189-204.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 112,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Bon M. 1993. Flore mycologique d'Europe 3. Les L\u00e9piotes. Docum. Mycol. M\u00e9m. Hors-S\u00e9rie 3: 1-153.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 113,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Breitenbach J, Kr\u00e4nzlin F. 1995. Champignons de Suisse, Tome 4: Champignons \u00e0 lames, 2\u00e8me partie: Entolomataceae, Pluteaceae, Amanitaceae, Agaricaceae, Coprinaceae, Bolbitiaceae, Strophariaceae. Ed. M",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 114,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Candusso M, Lanzoni G. 1990. Lepiota s.l. Fungi Europaei 4. Giovanna Biella, Saronno.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 115,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Gardes M, Bruns TD. 1993. ITS primers with enhanced specificity for basidiomycetes - application to the identification of mycorrhizae and rusts. Mol. Ecol. 2(2): 113-118. http://dx.doi.org/10.1111/j.1",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 116,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Ge ZW, Yang ZL, Vellinga EC. 2010. The genus Macrolepiota (Agaricaceae, Basidiomycota) in China. Fungal Diversity 45: 81-98. http://dx.doi.org/10.1007/s13225-010-0062-0",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 117,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Gordon D, Abajian C, Green P. 1998. Consed: a graphical tool for sequence finishing. Genome Res. 8: 195-202.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 118,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Heinemann P, Meijer AAR de 1996. The status of Volvolepiota Sing. Bull. Jard. Bot. Natl. Belg. 65: 405-412. http://dx.doi.org/10.2307/3668462",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 119,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Huelsenbeck JP, Ronquist F. 2001. MrBayes: Bayesian inference of phylogeny. Bioinformatics 17: 754-755. http://dx.doi.org/10.1093/bioinformatics/17.8.754",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 120,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Katoh K, Misawa K, Kuma K, Miyata T. 2002. MAFFT: a novel method for rapid multiple sequence alignment based on fast Fourier transform. Nucl. Acids Res. 30: 3059-3066. http://dx.doi.org/10.1093/nar/gk",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 121,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Katoh K, Toh H. 2008. Recent developments in the MAFFT multiple sequence alignment program. Briefings in Bioinformatics 9: 286-298. http://dx.doi.org/10.1093/bib/bbn013",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 122,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Lange C. 2008. Macrolepiota Singer. 554-557, in: H. Knudsen, J Vesterholt (eds). Funga Nordica - Agaricoid, boletoid and cyphelloid genera. Nordsvamp, Copenhagen, Denmark.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 123,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Lange C, Vellinga EC. 2004. Rabarber-parasolhat holder flyttedag - molekyl\u00e6r-genetiske studier omkring sl\u00e6gten Macrolepiota. Svampe 50: 23-42.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 124,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Migliozzi V. 1995. Un genere alla volta. Introduzione allo studio del genere Macrolepiota Singer. Boll. Gr. Micol. G. Bresadola 38(5-6): 131-148.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 125,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Migliozzi V. 1997. Note introduttive allo studio delle Lepiotaceae. Pagine di Micologia 8: 1-64.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 126,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Pacioni G. 1979. Flora micologica della Sardegna: un contributo. Micol. Ital. 8(3): 11-16.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 127,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "P\u00e1zm\u00e1ny D. 1985. A Macrolepiota nemzets\u00e9g eur\u00f2pai fajainak hat\u00e0roz\u00f2kulcsa. Mikol. K\u00f6zlem. 3: 115-136.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 128,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "P\u00e1zm\u00e1ny D. 1989 (\"1988\"). \u00dcber den Formenkreis der Macrolepiota procera. Art. Not. Bot. Horti Agrobot. Cluj-Napoca 18-19: 5-22.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 129,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Posada D, Crandall KA. 1998. Modeltest: testing the model of DNA substitution. Bioinformatics 14(9): 817-818. http://dx.doi.org/10.1093/bioinformatics/14.9.817",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 130,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Quadraccia L, Lunghini D. 1990. Contributo alla conoscenza dei macromiceti della Tenuta",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 131,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Presidenziale di Castelporziano (micoflora del Lazio II). Quad. Acc. Naz. Lincei 264: 49-120. Rick J. 1938. Agarici Riograndenses II. Lilloa 2: 251-316.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 132,
+      "hand": "Page-header",
+      "role": "heading",
+      "predicted": null,
+      "text": "164 ... Vizzini & al.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 133,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "S\u00e9guy E. 1936. Code universel des couleurs. Paul Chevalier, Paris.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 134,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Singer R. 1959. Dos g\u00e9neros de hongos nuevos para Argentina. Bol. Soc. Argent. Bot. 8: 9-13.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 135,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Singer R. 1986. The Agaricales in modern taxonomy. 4 th ed. Koeltz Scientific Books, Koenigstein.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 136,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Stamatakis A, Hoover P, Rougemont J. 2008. A rapid bootstrap algorithm for the RAxML webservers. Syst. Biol. 75: 758-771. http://dx.doi.org/10.1080/10635150802429642",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 137,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Thiers B. 2011. (continuously updated). Index Herbariorum: A global directory of public herbaria and associated staff. New York Botanical Garden's Virtual Herbarium. http://sweetgum.nybg.org/ih/",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 138,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Trimbach J. 1996. Barla et la Mycologie. 179-256, in: G Thomel (ed.). Jean-Baptiste Barla 1817-1896. Volume publi\u00e9 \u00e0 l'occasion du centenaire de sa mort. Annales du Museum d'Histoire Naturelle de Nice",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 139,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Vellinga EC. 2001. Macrolepiota. 64-73, in: ME Noordeloos et al. (eds). Flora Agaricina Neerlandica 5. A.A. Balkema Publishers, Lisse, Abingdon, Exton (PA), Tokyo.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 140,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Vellinga EC. 2003. Chlorophyllum and Macrolepiota (Agaricaceae) in Australia. Aust. Syst. Bot. 16: 361-370. http://dx.doi.org/10.1071/SB02013",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 141,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Vellinga EC, Yang ZL. 2003. Volvolepiota and Macrolepiota - Macrolepiota velosa, a new species from China. Mycotaxon 85: 183-186.",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 142,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Vellinga EC, de Kok RPJ, Bruns TD. 2003. Phylogeny and taxonomy of Macrolepiota (Agaricaceae). Mycologia 95: 442-456. http://dx.doi.org/10.2307/3761886",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 143,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "White TJ, Bruns TD, Lee S, Taylor J. 1990. Amplification and direct sequencing of fungal ribosomal RNA genes for phylogenetics. 315-322, in: MA Innis et al. (eds). PCR Protocols. Academic Press, Londo",
+      "ingest_id": "010faec9c84e5171af1a1cd9a401e9f1",
+      "route": "docling"
+    },
+    {
+      "block": 0,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "ISSN (print) 0093-4666",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 1,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "\u00a9 2011 Mycotaxon, Ltd.",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 2,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "ISSN (online) 2154-8889",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 85,
+      "hand": "Bibliography",
+      "role": "heading",
+      "predicted": null,
+      "text": "Literature cited",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 86,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Chapman AD, Turland NJ, Watson MF (eds.). 2010. Report of the Special Committee on Electronic Publication. Taxon 59: 1853-1862.",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 87,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Johnson RK, Luther J. 2007. The E-only tipping point for journals: what's ahead in the print-toelectronic transition zone. Association of Research Librarians, Washington DC.",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 88,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Knapp S, Wright D. 2010. E-publish or perish? Pp. 83-93 in: A. Polaszek (ed.), Systema Naturae 250 - the Linnaean Ark. Taylor and Francis, London.",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 89,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "McNeill J, Turland NJ, Monro A, Lepschi BJ. 2011. XVIII International Botanical Congress: preliminary mail vote and report of Congress action on nomenclature proposals. Taxon 60, in press.",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 90,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Miller JS, Funk VA, Wagner WL, Barrie F, Hoch PC, Herendeen P. 2011. Outcomes of the 2011 Botanical Nomenclature Section at the XVIII International Botanical Congress. PhytoKeys 5: 1-3.",
+      "ingest_id": "02bd1aabd76c5464b37a7f3f04f66280",
+      "route": "docling"
+    },
+    {
+      "block": 0,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "\u00a9 2011. Mycotaxon, Ltd.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 1,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "ISSN (online) 2154-8889",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 2,
+      "hand": "Misc-exposition",
+      "role": "page_header",
+      "predicted": "Page-header",
+      "text": "ISSN (print) 0093-4666",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 38,
+      "hand": "Bibliography",
+      "role": "heading",
+      "predicted": null,
+      "text": "Literature cited",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 39,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Eriksson B. 1970. On Ascomycetes on Diapensales and Ericales in Fennoscandia. Symb. Bot. Upsal. 19: 1-71.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 40,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Fr\u00f6hlich J, Hyde KD. 2000. Palm microfungi. Fungal Diversity Press. Hong Kong. 364 p.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 41,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "H\u00f6hnel F. von. 1917. System der Phacidiales v. H. Ber. Deutsch. Bot. Ges. 35: 416-422.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 42,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Johnston PR. 1988. An undescribed pattern of ascocarp development in some non-coniferous Lophodermium species. Mycotaxon 31: 383-394.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 43,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Johnston PR. 1989a. Lophodermium (Rhytismataceae) on Clusia. Sydowia 41: 170-179.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 44,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Johnston PR. 1989b. Rhytismataceae in New Zealand 2. The genus Lophodermium on indigenous plants. New Zealand J. Bot. 27: 243-274.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 45,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Johnston PR. 2001. Monograph of the monocotyledon-inhabiting species of Lophodermium. Mycol. Pap. 176: 1-239.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    },
+    {
+      "block": 46,
+      "hand": "Bibliography",
+      "role": "list_item",
+      "predicted": null,
+      "text": "Kirk PM, Cannon PF, Minter DW, Stalpers JA. 2008. Ainsworth & Bisby's dictionary of the fungi 10 th ed. CAB International. Wallingford. 771 p.",
+      "ingest_id": "02e53120ccd65689b1a5f1d3fbcbaf5d",
+      "route": "docling"
+    }
+  ]
+}

@@ -140,3 +140,24 @@ from the split before E6-6b lands.  The leak's size is recorded above.
    TaxPub documents with a PDF (about 900, so roughly 135 in test),
    and at 95% confidence they are about ±8%, against about ±2% for
    document-level numbers.  Report them with that width.
+3. **Held-out documents for the layer measurements built on the hand
+   set** (raised 2026-12-19).  None of the 190 hand-v2 documents has a
+   DOI in skol_dev, so all 190 fall in training, and the split holds out
+   none of the data that the layout filter (E6-2) and the block labeler
+   (E6-4) are measured on.  The TaxPub test documents can score labels
+   that TaxPub states (front, body and back; `sec-type`), but not hand
+   tags such as `Page-header` or `Key`.  Options:
+   (a) hold out the 30 gold documents (`is_golden` in
+   `skol_training_v2`, carried as `golden` in the label store) as the
+   hand set's test set;
+   (b) give documents without a DOI a split from another stable key,
+   such as the ingest id.  That changes the "no DOI: never test" rule
+   of §3, gives up the duplicate check that rule protects, and needs a
+   new `SPLIT_VERSION`;
+   (c) cross-validate within the hand set, with folds by journal volume
+   so that one volume's running heads don't appear in both training and
+   test.
+   Suggested: (a) for reported numbers, with (c) for model selection.
+   Thirty documents are thousands of blocks, but blocks in one document
+   aren't independent, so the confidence intervals should be computed
+   over documents (a bootstrap over documents, say), not over blocks.
