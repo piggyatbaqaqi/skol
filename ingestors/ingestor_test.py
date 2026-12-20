@@ -74,3 +74,10 @@ def test_failures_are_per_instance() -> None:
     a, b = _minimal(), _minimal()
     a.record_failure('only a')
     assert b.failures == []
+
+
+# Trello hHH7ODMS (https://trello.com/c/hHH7ODMS): bin/ingest.py refuses
+# --dry-run for an ingestor that does not declare it honours dry_run,
+# rather than let **kwargs swallow it and write for real.
+def test_ingestors_do_not_support_dry_run_by_default() -> None:
+    assert Ingestor.SUPPORTS_DRY_RUN is False

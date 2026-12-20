@@ -30,6 +30,8 @@ from .ingestor import Ingestor
 class NaturalisIngestor(Ingestor):
     """Ingestor for one journal in repository.naturalis.nl."""
 
+    SUPPORTS_DRY_RUN = True
+
     BASE_URL = 'https://repository.naturalis.nl'
     SEARCH_PATH = '/search/query'
     SEARCH_TIMEOUT_S = 60

@@ -29,6 +29,8 @@ class PmcIngestor(Ingestor):
     rather than creating a duplicate.
     """
 
+    SUPPORTS_DRY_RUN = True
+
     ESEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
     OAI_PMH_URL = "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/"
     PMC_ARTICLE_URL_TEMPLATE = "https://pmc.ncbi.nlm.nih.gov/articles/PMC{}/"

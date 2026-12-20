@@ -37,6 +37,10 @@ class Ingestor(ABC):
     # replace attachments).  bin/ingest.py refuses --force otherwise,
     # rather than let **kwargs swallow it (Trello #503).
     SUPPORTS_FORCE: bool = False
+    # True when the ingestor honours ``dry_run`` (downloads and writes
+    # nothing).  bin/ingest.py refuses --dry-run otherwise: an ingestor
+    # that ignores it would write for real (Trello hHH7ODMS).
+    SUPPORTS_DRY_RUN: bool = False
 
     db: couchdb.Database
     user_agent: str
