@@ -23,3 +23,13 @@
 * State the disposition of every finding: what was recorded (class or identifier), where (file and section), and the commit. A git hash alone is not a disposition.
 * The disposition covers everything reported in that response. Name anything you chose not to record, with the rationale.
 * Refining a UI tool is fine; a radical change of a tool's behaviour is a new tool, and the old one stays until usage data says otherwise. See `docs/plans/result-splitting-features.md`.
+* More than one development session works in this checkout and on this machine at once. Advice for the operator is in `docs/multi-thread-development.md`; the rules for every session are:
+  * Stage and commit only your own changes, by path: `git add -- <paths>` for new files, then `git commit -F <msgfile> -- <paths>`. Never `git add -A`, `git add .`, `git commit -a` or a bare `git commit`; another session's staged or unstaged work would ride along.
+  * Never discard or hide changes you didn't make: no `git stash`, `git checkout -- <path>`, `git restore`, `git reset --hard` or `git clean`. For a before/after comparison, `git worktree add` a detached checkout in your scratchpad and remove it when done.
+  * Amend or rebase only your own unpushed commit, and check `git log -1` first: another session may have committed since.
+  * Before editing a file, check `git status` and `git diff -- <file>`. Uncommitted changes you didn't make mean another session is working there: ask the operator before touching it, and keep lint or formatting fixes out of it.
+  * A test that fails in code you didn't touch may be another session's work in progress. Report it with the file's `git status`; don't fix it.
+  * Leave `.build-number`, `django/.build-number` and `advanced-databases/couchdb/etc/local.ini` out of your commits unless asked.
+  * Shared state outside git (local CouchDB databases, the hand files in `~/lab/skol`, the GPU, Redis) has one writer at a time. Before a long-running write or GPU job, check that no other session is running one against the same target (`ps`, `nvidia-smi`, the card's Trello comments), and say on the Trello card what you started and its process id. Stop only processes you started.
+  * Work from a Trello card. Read its recent comments for another session's claim before starting, and comment when you start and when you stop.
+  * Keep scratch files in your own session's scratchpad, not in the checkout.
