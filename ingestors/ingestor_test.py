@@ -79,7 +79,5 @@ def test_failures_are_per_instance() -> None:
 # Trello hHH7ODMS (https://trello.com/c/hHH7ODMS): bin/ingest.py refuses
 # --dry-run for an ingestor that does not declare it honours dry_run,
 # rather than let **kwargs swallow it and write for real.
-@pytest.mark.xfail(strict=True, reason='SUPPORTS_DRY_RUN not added yet '
-                   '(Trello hHH7ODMS)')
 def test_ingestors_do_not_support_dry_run_by_default() -> None:
-    assert getattr(Ingestor, 'SUPPORTS_DRY_RUN') is False
+    assert Ingestor.SUPPORTS_DRY_RUN is False

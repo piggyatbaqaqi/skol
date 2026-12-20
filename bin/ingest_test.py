@@ -375,10 +375,6 @@ class TestBlockedPublication:
 # --force, ingest.py refuses --dry-run for any ingestor that does not
 # declare ``SUPPORTS_DRY_RUN``.
 
-_XFAIL_DRY_RUN = pytest.mark.xfail(
-    strict=True, reason='--dry-run refusal not implemented yet '
-    '(Trello hHH7ODMS)')
-
 # The ingestors whose dry_run writes nothing (checked by reading each
 # one's ingest path, 2026-12-08 and 2026-12-20).
 DRY_RUN_SUPPORTED = {
@@ -407,12 +403,10 @@ class TestSupportsDryRun:
         assert set(ingest.INGESTOR_CLASSES) == (
             DRY_RUN_SUPPORTED | DRY_RUN_UNSUPPORTED)
 
-    @_XFAIL_DRY_RUN
     @pytest.mark.parametrize('name', sorted(DRY_RUN_SUPPORTED))
     def test_supported(self, name: str) -> None:
         assert ingest.INGESTOR_CLASSES[name].SUPPORTS_DRY_RUN is True
 
-    @_XFAIL_DRY_RUN
     @pytest.mark.parametrize('name', sorted(DRY_RUN_UNSUPPORTED))
     def test_unsupported(self, name: str) -> None:
         assert ingest.INGESTOR_CLASSES[name].SUPPORTS_DRY_RUN is False
@@ -420,20 +414,16 @@ class TestSupportsDryRun:
 
 class TestCheckDryRun:
 
-    @_XFAIL_DRY_RUN
     def test_supported_ingestor_passes(self) -> None:
         ingest.check_dry_run(BHL_CONFIG, dry_run=True)
 
-    @_XFAIL_DRY_RUN
     def test_no_dry_run_never_complains(self) -> None:
         ingest.check_dry_run(PENSOFT_CONFIG, dry_run=False)
 
-    @_XFAIL_DRY_RUN
     def test_unsupported_ingestor_is_refused(self) -> None:
         with pytest.raises(ValueError, match='PensoftIngestor'):
             ingest.check_dry_run(PENSOFT_CONFIG, dry_run=True)
 
-    @_XFAIL_DRY_RUN
     def test_mycotaxon_is_refused(self) -> None:
         """The help text's own example: Mycotaxon is IngentaIngestor."""
         config = ingest.PublicationRegistry.get('mycotaxon')
@@ -468,7 +458,6 @@ class TestRunIngestionDryRun:
         made = run_dry(BHL_CONFIG, DryRunFakeIngestor, dry_run=True)
         assert made[0]['dry_run'] is True
 
-    @_XFAIL_DRY_RUN
     def test_refused_before_the_ingestor_is_made(self) -> None:
         FakeIngestor.made = []
         with pytest.raises(ValueError, match='NoDryRunFakeIngestor|'
@@ -504,7 +493,6 @@ def _main_refused(argv: List[str]) -> MagicMock:
 
 class TestMainDryRun:
 
-    @_XFAIL_DRY_RUN
     def test_unsupported_publication_is_refused_before_connecting(
             self, capsys: pytest.CaptureFixture[str],
             monkeypatch: pytest.MonkeyPatch) -> None:
@@ -513,7 +501,6 @@ class TestMainDryRun:
         assert 'PensoftIngestor' in capsys.readouterr().err
         server.assert_not_called()
 
-    @_XFAIL_DRY_RUN
     def test_env_dry_run_is_refused_too(
             self, capsys: pytest.CaptureFixture[str],
             monkeypatch: pytest.MonkeyPatch) -> None:
@@ -522,7 +509,6 @@ class TestMainDryRun:
         assert 'PensoftIngestor' in capsys.readouterr().err
         server.assert_not_called()
 
-    @_XFAIL_DRY_RUN
     def test_rss_is_refused(self, capsys: pytest.CaptureFixture[str],
                             monkeypatch: pytest.MonkeyPatch) -> None:
         server = _main_dry_run(['--rss', 'https://example.org/feed',
@@ -531,7 +517,6 @@ class TestMainDryRun:
         assert 'IngentaIngestor' in capsys.readouterr().err
         server.assert_not_called()
 
-    @_XFAIL_DRY_RUN
     def test_local_is_refused(self, capsys: pytest.CaptureFixture[str],
                               monkeypatch: pytest.MonkeyPatch) -> None:
         server = _main_dry_run(['--local', '/nonexistent', '--source',
@@ -539,7 +524,6 @@ class TestMainDryRun:
         assert 'LocalIngentaIngestor' in capsys.readouterr().err
         server.assert_not_called()
 
-    @_XFAIL_DRY_RUN
     def test_all_is_refused_before_connecting(
             self, capsys: pytest.CaptureFixture[str],
             monkeypatch: pytest.MonkeyPatch) -> None:
@@ -565,7 +549,6 @@ class TestHelpExamples:
         # Guards the next test against passing vacuously.
         assert _dry_run_examples()
 
-    @_XFAIL_DRY_RUN
     def test_dry_run_examples_name_a_supporting_ingestor(self) -> None:
         for key in _dry_run_examples():
             config = ingest.PublicationRegistry.get(key)

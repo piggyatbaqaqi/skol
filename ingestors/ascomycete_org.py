@@ -73,6 +73,8 @@ def _text(node: Any) -> str:
 class AscomyceteOrgIngestor(Ingestor):
     """Ingestor for Ascomycete.org articles."""
 
+    SUPPORTS_DRY_RUN = True
+
     SOURCE = 'ascomycete-org'
     BASE_URL = 'https://ascomycete.org'
     JOURNAL = 'Ascomycete.org'

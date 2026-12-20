@@ -47,6 +47,8 @@ class BhlIngestor(Ingestor):
     one creator: the volumes of the creator's titles and the volume that
     holds each of the creator's parts (articles)."""
 
+    SUPPORTS_DRY_RUN = True
+
     API_URL = 'https://www.biodiversitylibrary.org/api3'
     IA_DOWNLOAD = 'https://archive.org/download'
 

@@ -55,6 +55,8 @@ class OpenLibraryIngestor(Ingestor):
     """Ingestor for the Internet Archive scans of one author's works,
     as catalogued by Open Library."""
 
+    SUPPORTS_DRY_RUN = True
+
     BASE_URL = 'https://openlibrary.org'
     IA_DOWNLOAD = 'https://archive.org/download'
     IA_METADATA = 'https://archive.org/metadata'

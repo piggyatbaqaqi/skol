@@ -10,7 +10,7 @@ Examples:
     python ingest.py --publication mycotaxon
 
     # Preview what would be ingested without saving
-    python ingest.py --publication mycotaxon --dry-run
+    python ingest.py --publication buller-bhl --dry-run
 
     # Ingest at most 10 items
     python ingest.py --publication mycotaxon --limit 10
@@ -155,7 +155,7 @@ Examples:
   %(prog)s --all -v 3
 
   # Preview without saving (dry run)
-  %(prog)s --publication mycotaxon --dry-run
+  %(prog)s --publication buller-bhl --dry-run
 
   # Limit number of items
   %(prog)s --publication mycotaxon --limit 10
@@ -384,6 +384,19 @@ def check_force(config: Dict, force: bool, skip_existing: bool) -> None:
             f"({config.get('name', 'this source')})")
 
 
+def check_dry_run(config: Dict, dry_run: bool) -> None:
+    """Raise ValueError when ``--dry-run`` cannot be honoured for
+    ``config``: its ingestor would ignore it and write for real."""
+    if not dry_run:
+        return
+    class_name = config.get('ingestor_class')
+    ingestor_class = INGESTOR_CLASSES.get(class_name or '')
+    if not getattr(ingestor_class, 'SUPPORTS_DRY_RUN', False):
+        raise ValueError(
+            f"{class_name} does not support --dry-run; it would write "
+            f"for real ({config.get('name', 'this source')})")
+
+
 def run_ingestion(
     db: couchdb.Database,
     config: Dict,
@@ -423,6 +436,7 @@ def run_ingestion(
             ingestor must declare ``SUPPORTS_FORCE``
     """
     check_force(config, force, skip_existing)
+    check_dry_run(config, dry_run)
 
     if user_agent is None:
         user_agent = skol_user_agent()
@@ -644,22 +658,34 @@ def main() -> int:
     if (args.rss or args.local) and not args.source:
         parser.error("--source is required when using --rss or --local")
 
+    if args.publication:
+        chosen = PublicationRegistry.get(args.publication)
+    elif args.rss:
+        chosen = {'ingestor_class': 'IngentaIngestor'}
+    elif args.local:
+        chosen = {'ingestor_class': 'LocalIngentaIngestor'}
+    else:
+        chosen = None
+
     if args.force:
         if args.all:
             parser.error("--force cannot be used with --all: most "
                          "ingestors do not support it (Trello #503)")
-        if args.publication:
-            forced = PublicationRegistry.get(args.publication)
-        elif args.rss:
-            forced = {'ingestor_class': 'IngentaIngestor'}
-        elif args.local:
-            forced = {'ingestor_class': 'LocalIngentaIngestor'}
-        else:
-            forced = None
-        if forced is not None:
+        if chosen is not None:
             try:
-                check_force(forced, True,
+                check_force(chosen, True,
                             bool(env_config.get('skip_existing', False)))
+            except ValueError as exc:
+                parser.error(str(exc))
+
+    if env_config.get('dry_run', False):
+        if args.all:
+            parser.error("--dry-run cannot be used with --all: most "
+                         "ingestors would write for real (Trello "
+                         "hHH7ODMS)")
+        if chosen is not None:
+            try:
+                check_dry_run(chosen, True)
             except ValueError as exc:
                 parser.error(str(exc))
 
