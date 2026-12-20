@@ -89,7 +89,6 @@ def test_captions(text: str) -> None:
     assert is_caption_text(text)
 
 
-@pytest.mark.xfail(strict=True, reason='Tab. is a table (E6-2c)')
 @pytest.mark.parametrize('text', [
     'Tab. XII. Fungi.',
     'Tab. 1 Synopsis of Lophiostoma mangrovei and L. asiana',

@@ -4,8 +4,8 @@ Figure captions recognised by their text (E6-2c, Trello 7X6dRSXV).
 olmOCR has no caption role and gives no boxes, so 1,270 hand captions
 come out as paragraphs; Docling misses 54.  Captions open with a
 typographic formula ("Fig. 1.", "Figs 1-4.", "Plate IV.", "Abb. 2.",
-"Lam. 3.", and the Latin "t.", "tab.", "f.", "ic.", "icon.", "del.",
-"pict.", "imag."), which is the same for every taxon.  This pass adds a
+"Lam. 3.", and the Latin "t.", "f.", "ic.", "icon.", "del.", "pict.",
+"imag."; not "tab.", a table), which is the same for every taxon.  This pass adds a
 ``layout`` assertion ``Figure-caption`` from its own origin to every
 block that opens that way, on top of E6-2a's engine roles.  It returns
 a new document and writes nothing.
@@ -34,8 +34,9 @@ CAPTION_LABEL_SET = 'hand-v2'
 _WORDS = (r'text-figs?|figs?|figures?|figura|plates?|planche|abbildung'
           r'|tafel|l[aá]mina')
 # Abbreviations, which need their full stop.  The Latin ones (operator,
-# 2026-12-19): ic., icon., t., tab., f., fig., del., pict., imag.
-_ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|tab|t|f|del|pict|imag'
+# 2026-12-19): ic., icon., t., f., fig., del., pict., imag.  Not tab.,
+# which is a table in English, and the Latin tabula is taken the same.
+_ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|t|f|del|pict|imag'
 # One figure: a number with an optional letter, or a Roman numeral.
 _ITEM = r'(?:\d+[A-Za-z]?|[IVXLC]+)(?![A-Za-z])'
 _RANGE = _ITEM + r'(?:\s*[-–—]\s*(?:' + _ITEM + r'|[A-Za-z](?![A-Za-z])))?'
