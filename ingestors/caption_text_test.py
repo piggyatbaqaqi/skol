@@ -112,7 +112,6 @@ def test_captions_the_narrower_rules_keep(text: str) -> None:
     assert is_caption_text(text)
 
 
-@pytest.mark.xfail(strict=True, reason='initials and pointers (E6-2c)')
 @pytest.mark.parametrize('text', [
     'F.L. Tai --- C.K. Lin¹ ---- Liang Pingyen¹ (1893-1973)',
     'T.C. Harrington, sp. nov.',

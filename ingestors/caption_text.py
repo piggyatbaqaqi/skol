@@ -12,9 +12,11 @@ a new document and writes nothing.
 
 An in-text reference that starts a paragraph ("Fig. 3 shows ...") is
 not a caption: after the figure number a caption has a delimiter or a
-capitalised word.  Neither is a bare figure number ("Figs. 2-7",
-"Fig. 1."), which Mycotaxon prints in the nomenclature block to point
-at the figures: a caption has text after its number.
+capitalised word.  Nor is a bare figure number ("Figs. 2-7", "Fig. 1."),
+which Mycotaxon prints in the nomenclature block to point at the
+figures: a caption has text after its number.  Nor is a figure number
+followed straight by a line break, a pointer line that olmOCR merged
+into the next paragraph.
 """
 from __future__ import annotations
 
@@ -36,15 +38,29 @@ _WORDS = (r'text-figs?|figs?|figures?|figura|plates?|planche|abbildung'
 # Abbreviations, which need their full stop.  The Latin ones (operator,
 # 2026-12-19): ic., icon., t., f., fig., del., pict., imag.  Not tab.,
 # which is a table in English, and the Latin tabula is taken the same.
-_ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|t|f|del|pict|imag'
-# One figure: a number with an optional letter, or a Roman numeral.
-_ITEM = r'(?:\d+[A-Za-z]?|[IVXLC]+)(?![A-Za-z])'
-_RANGE = _ITEM + r'(?:\s*[-–—]\s*(?:' + _ITEM + r'|[A-Za-z](?![A-Za-z])))?'
-_LIST = (_RANGE + r'(?:\s*(?:,|&|and|et|und|y)\s*' + _RANGE + r')*')
+_ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|del|pict|imag'
+# One-letter abbreviations take only Arabic numbers, so initials
+# ("F.L. Tai", "T.C. Harrington") don't read as a Roman numeral.
+_LETTERS = r't|f'
+
+
+def _figures(item: str) -> str:
+    """A figure list: items, ranges (``1-4``, ``7A-C``) and lists
+    (``5, 6``, ``7 and 8``)."""
+    one = r'(?:' + item + r')(?![A-Za-z])'
+    span = one + r'(?:\s*[-–—]\s*(?:' + one + r'|[A-Za-z](?![A-Za-z])))?'
+    return span + r'(?:\s*(?:,|&|and|et|und|y)\s*' + span + r')*'
+
+
+# A number with an optional letter, or a Roman numeral.
+_ANY_ITEM = r'\d+[A-Za-z]?|[IVXLC]+'
+_ARABIC_ITEM = r'\d+[A-Za-z]?'
 _OPENER = re.compile(
-    r'\s*(?:(?i:' + _WORDS + r')(?:\.\s*|\s+)'
-    r'|(?i:' + _ABBREVIATIONS + r')\.\s*)'
-    + _LIST + r'(?:\s*\([^)]*\))?')
+    r'\s*(?:(?:(?i:' + _WORDS + r')(?:\.\s*|\s+)'
+    r'|(?i:' + _ABBREVIATIONS + r')\.\s*)' + _figures(_ANY_ITEM)
+    + r'|(?i:' + _LETTERS + r')\.\s*' + _figures(_ARABIC_ITEM) + r')')
+# An optional parenthesis after the figures: "Fig. 9 (left). Hyphae."
+_PARENTHESIS = re.compile(r'\s*\([^)]*\)')
 # What may follow the figure number in a caption.
 _DELIMITERS = frozenset('.:-–—')
 
@@ -54,7 +70,13 @@ def is_caption_text(text: str) -> bool:
     match = _OPENER.match(text)
     if match is None:
         return False
-    rest = text[match.end():].lstrip()
+    rest = text[match.end():]
+    if re.match(r'[ \t]*\n', rest):
+        return False    # a pointer line merged into the next paragraph
+    parenthesis = _PARENTHESIS.match(rest)
+    if parenthesis is not None:
+        rest = rest[parenthesis.end():]
+    rest = rest.lstrip()
     if not any(char.isalnum() for char in rest):
         return False    # a bare figure number points at a figure
     return rest[0] in _DELIMITERS or rest[0].isupper()
