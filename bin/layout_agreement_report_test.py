@@ -294,3 +294,60 @@ def test_page_header_is_scored_with_and_without_masthead_lines(
     assert without['Page-header']['precision'] == pytest.approx(1.0)
     assert without['Page-header']['hand'] == 1
     assert without['Page-header']['predicted'] == 1
+
+
+# E6-2c: captions recognised by their text, on top of the engine roles.
+
+XFAIL_2C = pytest.mark.xfail(strict=True, reason='E6-2c not implemented')
+
+CAPTION_BLOCKS: Tuple[Tuple[str, BlockKind, Optional[str], str], ...] = (
+    ('Fig. 1. Spores.', BlockKind.PARAGRAPH, None, 'Figure-caption'),
+    ('Fig. 3 shows the spores.', BlockKind.PARAGRAPH, None,
+     'Misc-exposition'),
+    ('Amanita nova', BlockKind.PARAGRAPH, None, 'Nomenclature'),
+)
+
+
+@XFAIL_2C
+def test_caption_text_is_scored_on_top_of_the_engine_roles(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    server = _server()
+    _add(server, 'dev1', Route.OLMOCR, CAPTION_BLOCKS)
+    _, report = _run(server, capsys=capsys)
+    olmocr = report['routes']['olmocr']
+    assert olmocr['scores']['Figure-caption']['predicted'] == 0
+    with_text = olmocr['with_caption_text']['Figure-caption']
+    assert (with_text['predicted'], with_text['agreed']) == (1, 1)
+    assert with_text['precision'] == pytest.approx(1.0)
+    assert with_text['recall'] == pytest.approx(1.0)
+
+
+@XFAIL_2C
+def test_engine_captions_still_count_with_caption_text(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """A Docling caption whose text doesn't open like one stays a
+    prediction: caption text adds to the engine roles."""
+    server = _server()
+    _add(server, 'dev1', Route.DOCLING, (
+        ('Basidia, x 1000.', BlockKind.CAPTION, None, 'Figure-caption'),
+        ('Fig. 2. Asci.', BlockKind.PARAGRAPH, None, 'Figure-caption'),
+    ))
+    _, report = _run(server, capsys=capsys)
+    docling = report['routes']['docling']
+    assert docling['scores']['Figure-caption']['agreed'] == 1
+    assert docling['with_caption_text']['Figure-caption']['agreed'] == 2
+
+
+@XFAIL_2C
+def test_caption_text_overrides_another_engine_tag(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """A caption Docling called a page header counts as a caption."""
+    server = _server()
+    _add(server, 'dev1', Route.DOCLING, (
+        ('Fig. 1. Spores.', BlockKind.PARAGRAPH, 'page_header',
+         'Figure-caption'),
+    ))
+    _, report = _run(server, capsys=capsys)
+    with_text = report['routes']['docling']['with_caption_text']
+    assert with_text['Figure-caption']['agreed'] == 1
+    assert with_text['Page-header']['predicted'] == 0

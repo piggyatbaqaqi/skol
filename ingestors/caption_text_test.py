@@ -1,0 +1,164 @@
+"""Tests for ingestors/caption_text.py (E6-2c)."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Tuple
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from ingestors.caption_text import (  # noqa: E402
+    CAPTION_LABEL_SET,
+    CAPTION_TAG,
+    CAPTION_TEXT_ORIGIN,
+    caption_layout,
+    is_caption_text,
+)
+from ingestors.document_model import (  # noqa: E402
+    Assertion,
+    Block,
+    BlockKind,
+    Document,
+    Provenance,
+    SourceKind,
+    SourceSpan,
+)
+
+XFAIL = pytest.mark.xfail(strict=True, reason='E6-2c not implemented')
+
+
+def _block(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> Block:
+    return Block(kind=kind, text=text, source=SourceSpan(pages=(1,)),
+                 assertions=(Assertion(layer='layout', value='page_header',
+                                       origin='ocr-layout'),))
+
+
+def _document(*blocks: Block) -> Document:
+    return Document(
+        doc_id='dev1', blocks=blocks,
+        provenance=Provenance(
+            source_kind=SourceKind.SCAN, engine='olmocr',
+            engine_version='0', reader='olmocr_reader',
+            reader_version='2', recorded_at='2026-12-19T00:00:00Z'))
+
+
+def _ours(block: Block) -> Tuple[Assertion, ...]:
+    return tuple(a for a in block.assertions
+                 if a.origin == CAPTION_TEXT_ORIGIN)
+
+
+@XFAIL
+@pytest.mark.parametrize('text', [
+    'Fig. 1. Amanita nova, basidiomata.',
+    'Fig. 1.',
+    'Figs 1–4. Spores.',
+    'Figs. 5, 6. Basidia and cystidia.',
+    'Figs 7 and 8. Asci.',
+    'FIG. 2. Cystidia.',
+    'Figure 3: Phylogeny of the genus.',
+    'Figures 3–5. Conidiophores.',
+    'Fig. 2 Basidiomata of Russula nova (holotype).',
+    'Fig. 7A–C. Asci.',
+    'Fig. 4 — Conidiophores.',
+    'Fig. 9 (left). Hyphae.',
+    'Plate IV. Hyphae.',
+    'PLATE 12. Spores.',
+    'Pl. 2. Spores.',
+    'Text-fig. 3. Conidia.',
+    'Text-figs 1–3. Conidia.',
+    'Abb. 1. Fruchtkörper.',
+    'Abbildung 2: Sporen.',
+    'Taf. 3. Sporen.',
+    'Tafel IV. Sporen.',
+    'Lám. 2. Esporas.',
+    'Lámina 3. Esporas.',
+    'Figura 5. Esporas.',
+    'Planche II. Spores.',
+    '  Fig. 1. Leading space.',
+    # Latin abbreviations (operator, 2026-12-19).
+    'Ic. 3. Agaricus campestris.',
+    'Icon. 12. Boletus edulis.',
+    'T. 4. Sporae.',
+    't. 4. Sporae.',
+    'Tab. XII. Fungi.',
+    'F. 2. Asci.',
+    'f. 2. Asci.',
+    'fig. 5. Sporae.',
+    'Del. 2. Hyphae.',
+    'Pict. 3. Sporae.',
+    'Imag. 1. Basidia.',
+])
+def test_captions(text: str) -> None:
+    assert is_caption_text(text)
+
+
+@XFAIL
+@pytest.mark.parametrize('text', [
+    'Fig. 3 shows the spores.',
+    'Figs 1–4 illustrate the variation.',
+    'Figure 2 is a phylogeny.',
+    'Pl. 2 in Smith (1950) shows the type.',
+    'Spores ellipsoid (Fig. 3).',
+    'Figures are drawn to scale.',
+    'Plate count agar was used.',
+    'Figueroa 1998 described it.',
+    'Platea 3, Madrid.',
+    'Amanita nova Smith, sp. nov.',
+    'f. alba Smith, f. nov.',
+    'T. viride Pers.',
+    'F. velutipes (Curtis) Singer',
+    'Tab. 2 gives the measurements.',
+    'Delimitation 3. of the genus',
+    '',
+])
+def test_not_captions(text: str) -> None:
+    assert not is_caption_text(text)
+
+
+@XFAIL
+def test_caption_blocks_get_a_figure_caption_assertion() -> None:
+    document = caption_layout(_document(
+        _block('Fig. 1. Spores.'), _block('Fig. 3 shows spores.'),
+        _block('Amanita nova')))
+    assert [_ours(b) for b in document.blocks] == [
+        (Assertion(layer='layout', value=CAPTION_TAG,
+                   origin=CAPTION_TEXT_ORIGIN,
+                   label_set=CAPTION_LABEL_SET),), (), ()]
+
+
+@XFAIL
+def test_any_block_kind_is_considered() -> None:
+    document = caption_layout(_document(
+        _block('Fig. 1. Spores.', BlockKind.LIST_ITEM),
+        _block('Fig. 2. Asci.', BlockKind.CAPTION)))
+    assert [len(_ours(b)) for b in document.blocks] == [1, 1]
+
+
+@XFAIL
+def test_other_assertions_and_the_text_are_kept() -> None:
+    original = _block('Fig. 1. Spores.')
+    block = caption_layout(_document(original)).blocks[0]
+    assert original.assertions[0] in block.assertions
+    assert (block.text, block.kind, block.source) == (
+        original.text, original.kind, original.source)
+
+
+@XFAIL
+def test_the_pass_is_idempotent() -> None:
+    once = caption_layout(_document(_block('Fig. 1. Spores.')))
+    assert caption_layout(once) == once
+
+
+@XFAIL
+def test_the_input_document_is_unchanged() -> None:
+    document = _document(_block('Fig. 1. Spores.'))
+    caption_layout(document)
+    assert _ours(document.blocks[0]) == ()
+
+
+def test_the_tag_is_a_hand_v2_layout_tag() -> None:
+    from skol_classifier.label_set import load_label_set
+    layout = load_label_set(CAPTION_LABEL_SET).projections['layout'].members
+    assert CAPTION_TAG in layout
