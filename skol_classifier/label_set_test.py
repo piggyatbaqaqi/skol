@@ -235,19 +235,24 @@ def test_undeclared_model_is_not_inferred_for_another_set(v4: LabelSet) -> None:
 
 
 # ---------------------------------------------------------------------
-# hand-v2 (E6-0a): the reviewed 18-label vocabulary of skol_training_v2
+# hand-v2 (E6-0a): the reviewed 19-label vocabulary of skol_training_v2
 # ---------------------------------------------------------------------
 
 # The labels skol_training_v2 holds (local CouchDB, 2026-12-17: 81 949
 # spans), in v4's order.  v4 minus New-combinations, which no hand
-# document uses.
+# document uses, plus Figure-text (operator, 2026-12-20): text OCR read
+# from inside a figure, a layout tag the treatment projection folds
+# into Misc-exposition, where the hand files had put it.
 HAND_V2_TAGS = (
     'Nomenclature', 'Description', 'Diagnosis', 'Etymology',
     'Materials-examined', 'Materials-and-methods', 'Type-designation',
     'Biology', 'Phylogeny', 'Notes', 'Key', 'Figure-caption',
-    'Bibliography', 'Table', 'Index', 'ToC-entry', 'Misc-exposition',
-    'Page-header',
+    'Figure-text', 'Bibliography', 'Table', 'Index', 'ToC-entry',
+    'Misc-exposition', 'Page-header',
 )
+FIGURE_TEXT = 'Figure-text'
+PENDING_FIGURE_TEXT = pytest.mark.xfail(
+    strict=True, reason='Figure-text not yet in hand-v2.json')
 
 
 @pytest.fixture
@@ -264,25 +269,43 @@ def test_hand_v2_names_itself(hand_v2: LabelSet) -> None:
     assert hand_v2.date
 
 
+@PENDING_FIGURE_TEXT
 def test_hand_v2_tags_are_skol_training_v2s(hand_v2: LabelSet) -> None:
     assert hand_v2.tags == HAND_V2_TAGS
 
 
+@PENDING_FIGURE_TEXT
 def test_hand_v2_is_v4_without_new_combinations(
         hand_v2: LabelSet, v4: LabelSet) -> None:
     assert set(v4.tags) - set(hand_v2.tags) == {'New-combinations'}
-    assert set(hand_v2.tags) <= set(v4.tags)
+    assert set(hand_v2.tags) - set(v4.tags) == {FIGURE_TEXT}
 
 
+@PENDING_FIGURE_TEXT
 def test_hand_v2_projects_like_v4(hand_v2: LabelSet, v4: LabelSet) -> None:
-    """A model trained on hand-v2 projects each tag as v4 does."""
+    """A model trained on hand-v2 projects each tag as v4 does;
+    Figure-text, which v4 lacks, is a layout tag, and active keeps
+    every tag."""
     assert set(hand_v2.projections) == set(v4.projections)
     for name, projection in v4.projections.items():
         assert hand_v2.projections[name].fallback == projection.fallback
-        assert hand_v2.projections[name].members == tuple(
-            t for t in projection.members if t != 'New-combinations')
+        expected = [t for t in projection.members if t != 'New-combinations']
+        if name in ('layout', 'active'):
+            expected.insert(expected.index('Figure-caption') + 1,
+                            FIGURE_TEXT)
+        assert hand_v2.projections[name].members == tuple(expected)
         for tag in hand_v2.tags:
-            assert hand_v2.project(name, tag) == v4.project(name, tag)
+            if tag != FIGURE_TEXT:
+                assert hand_v2.project(name, tag) == v4.project(name, tag)
+
+
+@PENDING_FIGURE_TEXT
+def test_figure_text_is_layout_not_treatment(hand_v2: LabelSet) -> None:
+    """Treatment folds it into Misc-exposition, as the hand files had
+    it; the active projection keeps it."""
+    assert hand_v2.project('layout', FIGURE_TEXT) == FIGURE_TEXT
+    assert hand_v2.project('treatment', FIGURE_TEXT) == 'Misc-exposition'
+    assert hand_v2.project('active', FIGURE_TEXT) == FIGURE_TEXT
 
 
 def test_hand_v2_keeps_v4s_fields_and_deprecations(
