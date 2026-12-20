@@ -244,3 +244,64 @@ def test_the_parser_is_strict() -> None:
 
 def test_write_is_off_by_default() -> None:
     assert import_hand_labels.build_parser().parse_args([]).write is False
+
+
+# --check-labels: the label check alone, in seconds, without CouchDB.
+
+XFAIL_CHECK = pytest.mark.xfail(strict=True,
+                                reason='--check-labels not implemented')
+
+
+@XFAIL_CHECK
+def test_check_labels_defaults_off() -> None:
+    assert import_hand_labels.build_parser().parse_args([]).check_labels is (
+        False)
+
+
+@XFAIL_CHECK
+def test_check_labels_reports_a_clean_set(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    hand = _hand_dir(tmp_path, t1=GOOD, t2=GOOD)
+    code, report, _ = _run(FakeServer(), hand, '--check-labels',
+                           capsys=capsys)
+    assert code == 0
+    assert report == {'check_labels': True, 'label_set': 'hand-v2',
+                      'files': 2, 'unknown': []}
+
+
+@XFAIL_CHECK
+def test_check_labels_lists_every_unknown_label(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    hand = _hand_dir(tmp_path, t1='[@x#Figure-exposition*]\n', t2=GOOD,
+                     t3='a\n[@y#Figure-Caption*]\n')
+    code, report, _ = _run(FakeServer(), hand, '--check-labels',
+                           capsys=capsys)
+    assert code == 1
+    assert report['files'] == 3
+    assert report['unknown'] == ['t1 line 1: Figure-exposition',
+                                 't3 line 2: Figure-Caption']
+
+
+@XFAIL_CHECK
+def test_check_labels_never_touches_couchdb(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    def no_server(config: Dict[str, Any]) -> Any:
+        raise AssertionError('--check-labels contacted CouchDB')
+
+    monkeypatch.setattr(import_hand_labels, '_server', no_server)
+    hand = _hand_dir(tmp_path, t1=GOOD)
+    code = import_hand_labels.main(['--hand-dir', str(hand),
+                                    '--check-labels'])
+    capsys.readouterr()
+    assert code == 0
+
+
+@XFAIL_CHECK
+def test_check_labels_and_write_contradict(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    hand = _hand_dir(tmp_path, t1=GOOD)
+    with pytest.raises(SystemExit):
+        import_hand_labels.main(['--hand-dir', str(hand), '--check-labels',
+                                 '--write'], server=FakeServer())
+    assert '--check-labels and --write contradict' in capsys.readouterr().err
