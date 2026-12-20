@@ -14,7 +14,9 @@ An in-text reference that starts a paragraph ("Fig. 3 shows ...") is
 not a caption: after the figure number a caption has a delimiter or a
 capitalised word.  Nor is a bare figure number ("Figs. 2-7", "Fig. 1."),
 which Mycotaxon prints in the nomenclature block to point at the
-figures: a caption has text after its number.  Nor is a figure number
+figures: a caption has text after its number, its panel letters
+("Fig. 1. A-F.") and any further references ("Plate 1. Nos. 1&2.").
+Nor is a figure number
 followed straight by a line break, a pointer line that olmOCR merged
 into the next paragraph.
 """
@@ -44,11 +46,16 @@ _ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|del|pict|imag'
 _LETTERS = r't|f'
 
 
+# A range's dash: a hyphen, en or em dash, or a double hyphen ("1--4").
+_DASH = r'(?:--|[-–—])'
+
+
 def _figures(item: str) -> str:
     """A figure list: items, ranges (``1-4``, ``7A-C``) and lists
     (``5, 6``, ``7 and 8``)."""
     one = r'(?:' + item + r')(?![A-Za-z])'
-    span = one + r'(?:\s*[-–—]\s*(?:' + one + r'|[A-Za-z](?![A-Za-z])))?'
+    span = (one + r'(?:\s*' + _DASH + r'\s*(?:' + one
+            + r'|[A-Za-z](?![A-Za-z])))?')
     return span + r'(?:\s*(?:,|&|and|et|und|y)\s*' + span + r')*'
 
 
@@ -61,6 +68,31 @@ _OPENER = re.compile(
     + r'|(?i:' + _LETTERS + r')\.\s*' + _figures(_ARABIC_ITEM) + r')')
 # An optional parenthesis after the figures: "Fig. 9 (left). Hyphae."
 _PARENTHESIS = re.compile(r'\s*\([^)]*\)')
+# Panel letters after a figure number ("1 D", "1. A-F.", "2 A, B."): part
+# of the reference only when punctuation or the end follows, so the A
+# of "Fig. 3. A section ..." starts the caption text instead.
+_PANEL = r'[A-Za-z](?:\s*' + _DASH + r'\s*[A-Za-z])?'
+_PANELS = re.compile(r'\.?\s*' + _PANEL + r'(?:\s*,\s*' + _PANEL + r')*'
+                     r'(?=\s*(?:[.,;:)]|$))')
+# A further reference after the first ("Plate 1.", "Nos. 1&2."); No.
+# and Nos. count only here, never as an opener.
+_REFERENCE = re.compile(
+    r'[.,;]?\s*(?:(?i:' + _WORDS + r'|nos?)(?:\.\s*|\s+)'
+    r'|(?i:' + _ABBREVIATIONS + r')\.\s*)' + _figures(_ANY_ITEM))
+
+
+def _references_end(text: str, start: int) -> int:
+    """Where the panels and further references from ``start`` end."""
+    while True:
+        for pattern in (_PANELS, _REFERENCE):
+            found = pattern.match(text, start)
+            if found is not None and found.end() > start:
+                start = found.end()
+                break
+        else:
+            return start
+
+
 # What may follow the figure number in a caption.
 _DELIMITERS = frozenset('.:-–—')
 
@@ -76,7 +108,7 @@ def is_caption_text(text: str) -> bool:
     parenthesis = _PARENTHESIS.match(rest)
     if parenthesis is not None:
         rest = rest[parenthesis.end():]
-    rest = rest.lstrip()
+    rest = rest[_references_end(rest, 0):].lstrip()
     if not any(char.isalnum() for char in rest):
         return False    # a bare figure number points at a figure
     return rest[0] in _DELIMITERS or rest[0].isupper()

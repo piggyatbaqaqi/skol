@@ -144,7 +144,6 @@ def test_captions_with_panels_and_double_hyphens(text: str) -> None:
     assert is_caption_text(text)
 
 
-@pytest.mark.xfail(strict=True, reason='panel pointers (E6-2c)')
 @pytest.mark.parametrize('text', [
     'Fig. 1 D',
     'Fig. 4 A-C',
