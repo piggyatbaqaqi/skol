@@ -29,15 +29,16 @@ from ingestors.label_store import text_digest
 # The reader's origin for layout assertions (docling_reader.LAYOUT_ORIGIN).
 OCR_LAYOUT_ORIGIN = 'ocr-layout'
 
-# Engine role -> hand-v2 layout tag.  Roles not listed predict no
-# layout tag.
+# Engine role -> hand-v2 layout tag, for any engine.  Roles not listed
+# predict no layout tag.  Docling's document_index is left out: 21 of
+# its 28 such blocks in hand-v2 are keys (E6-2d decides).  The report
+# uses each engine's own table (ingestors/layout_roles.py).
 ROLE_TAGS: Dict[str, str] = {
     'page_header': 'Page-header',
     'page_footer': 'Page-header',
     'caption': 'Figure-caption',
     'table': 'Table',
     'reference': 'Bibliography',
-    'document_index': 'ToC-entry',
     'key_couplet': 'Key',
 }
 

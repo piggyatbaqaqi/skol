@@ -244,10 +244,7 @@ def test_the_report_writes_nothing(
 
 # E6-2a: a role table per engine, and Page-header without masthead lines.
 
-XFAIL_2A = pytest.mark.xfail(strict=True, reason='E6-2a not implemented')
 
-
-@XFAIL_2A
 def test_each_route_is_scored_with_its_engines_role_table(
         capsys: pytest.CaptureFixture[str]) -> None:
     """olmOCR's table has no caption role, so its CAPTION blocks predict
@@ -264,7 +261,6 @@ def test_each_route_is_scored_with_its_engines_role_table(
     assert olmocr['Table']['agreed'] == 1
 
 
-@XFAIL_2A
 def test_document_index_predicts_no_toc_entry(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()
@@ -285,7 +281,6 @@ MASTHEAD_BLOCKS: Tuple[Tuple[str, BlockKind, Optional[str], str], ...] = (
 )
 
 
-@XFAIL_2A
 def test_page_header_is_scored_with_and_without_masthead_lines(
         capsys: pytest.CaptureFixture[str]) -> None:
     server = _server()

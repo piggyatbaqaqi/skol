@@ -5,8 +5,10 @@ labels in the label store (E6-2's "measure first", Trello m3Cju1oG).
 
 Read-only.  For every document with hand labels, loads its current
 structure record, compares each labelled block's engine role with its
-hand label (ingestors/layout_agreement.py), and prints JSON: scores per
-layout tag, per route (engine), overall and per E6-eval split; the
+hand label (ingestors/layout_agreement.py) through the engine's own
+role table (ingestors/layout_roles.py), and prints JSON: scores per
+layout tag, per route (engine), overall and per E6-eval split, and
+again without first-page masthead lines (ISSN, copyright); the
 documents whose labels no longer match their blocks (stale) or whose
 structure record is gone (missing); and the first disagreements.
 
@@ -22,7 +24,7 @@ import collections
 import json
 import sys
 from pathlib import Path
-from typing import Any, DefaultDict, Dict, List, Optional
+from typing import Any, DefaultDict, Dict, List, Mapping, Optional
 
 # Allow running as a script: the repo root and bin/.
 if __name__ == '__main__' and __package__ is None:
@@ -37,6 +39,8 @@ from ingestors.label_store import (  # noqa: E402
     HAND_V2, LABEL_STORE_DB, REVIEW_LAYER)
 from ingestors.layout_agreement import (  # noqa: E402
     Comparison, compare, merge, scores)
+from ingestors.layout_roles import (  # noqa: E402
+    first_page, is_masthead, role_tags_for)
 from ingestors.structure_store import (  # noqa: E402
     DOCUMENTS_DB, load_document)
 from skol_classifier.label_set import LabelSet, load_label_set  # noqa: E402
@@ -81,6 +85,10 @@ def report(store: Any, documents: Any, ingest: Any, *,
         collections.defaultdict(list))
     by_split: DefaultDict[str, DefaultDict[str, List[Comparison]]] = (
         collections.defaultdict(lambda: collections.defaultdict(list)))
+    without: DefaultDict[str, List[Comparison]] = (
+        collections.defaultdict(list))
+    mastheads: collections.Counter = collections.Counter()
+    tables: Dict[str, Mapping[str, str]] = {}
     shown: List[Dict[str, Any]] = []
     gathered = _gather(store, label_set, origin)
     for ingest_id in sorted(gathered):
@@ -91,11 +99,20 @@ def report(store: Any, documents: Any, ingest: Any, *,
         if record is None or document is None:
             missing.append(ingest_id)
             continue
-        result = compare(document, entry['labels'], entry['review'], tags)
+        table = role_tags_for(document.provenance.engine)
+        result = compare(document, entry['labels'], entry['review'], tags,
+                         role_tags=table)
         if result.stale:
             stale.append(ingest_id)
             continue
         route = record.get('route') or '?'
+        tables[route] = table
+        first = first_page(document)
+        kept = [label for label in entry['labels']
+                if not is_masthead(document.blocks[label['block']], first)]
+        mastheads[route] += len(entry['labels']) - len(kept)
+        without[route].append(compare(document, kept, entry['review'],
+                                      tags, role_tags=table))
         ingest_doc = ingest.get(ingest_id) or {}
         split = split_for(ingest_doc.get('doi')).value
         splits[split] += 1
@@ -118,10 +135,13 @@ def report(store: Any, documents: Any, ingest: Any, *,
         'routes': {
             route: {
                 'documents': len(results),
-                'scores': scores(merge(results), tags),
+                'scores': scores(merge(results), tags, tables[route]),
                 'by_split': {
-                    split: scores(merge(part), tags)
+                    split: scores(merge(part), tags, tables[route])
                     for split, part in sorted(by_split[route].items())},
+                'masthead_blocks': mastheads[route],
+                'without_masthead': scores(merge(without[route]), tags,
+                                           tables[route]),
             }
             for route, results in sorted(by_route.items())},
         'examples': shown,
