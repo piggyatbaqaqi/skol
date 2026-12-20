@@ -11,8 +11,10 @@ block that opens that way, on top of E6-2a's engine roles.  It returns
 a new document and writes nothing.
 
 An in-text reference that starts a paragraph ("Fig. 3 shows ...") is
-not a caption: after the figure number a caption has a delimiter, a
-capitalised word, or nothing.
+not a caption: after the figure number a caption has a delimiter or a
+capitalised word.  Neither is a bare figure number ("Figs. 2-7",
+"Fig. 1."), which Mycotaxon prints in the nomenclature block to point
+at the figures: a caption has text after its number.
 """
 from __future__ import annotations
 

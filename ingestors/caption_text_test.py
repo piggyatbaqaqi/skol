@@ -49,7 +49,6 @@ def _ours(block: Block) -> Tuple[Assertion, ...]:
 
 @pytest.mark.parametrize('text', [
     'Fig. 1. Amanita nova, basidiomata.',
-    'Fig. 1.',
     'Figs 1–4. Spores.',
     'Figs. 5, 6. Basidia and cystidia.',
     'Figs 7 and 8. Asci.',
@@ -89,6 +88,22 @@ def _ours(block: Block) -> Tuple[Assertion, ...]:
 ])
 def test_captions(text: str) -> None:
     assert is_caption_text(text)
+
+
+@pytest.mark.xfail(strict=True, reason='bare figure numbers (E6-2c)')
+@pytest.mark.parametrize('text', [
+    'Fig. 1.',
+    'Fig. 2',
+    'Figs. 2-7',
+    'Figs 22, 36',
+    'Plates 5-6',
+    'Figs. 1–3 (legend on p. 412).',
+    'Fig. 6.',
+])
+def test_bare_figure_numbers_are_pointers_not_captions(text: str) -> None:
+    """Mycotaxon prints "Figs. 2-7" in the nomenclature block to point
+    at the figures; a caption has text after its number."""
+    assert not is_caption_text(text)
 
 
 @pytest.mark.parametrize('text', [
