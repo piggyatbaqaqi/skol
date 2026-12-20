@@ -144,12 +144,15 @@ def plan_import(existing: Optional[Mapping[str, Any]],
                 record: Mapping[str, Any], *, replace: bool = False
                 ) -> str:
     """WRITE a new record, SKIP one already imported from the same
-    source file onto the same document, CONFLICT otherwise: after the
-    import the store holds the edits, so a changed source never
-    overwrites it."""
+    source file onto the same document, CONFLICT otherwise: once the
+    store holds edits, a changed source never overwrites them.  With
+    ``replace``, a changed record is REPLACEd unless it carries
+    ``EDITED_AT``, so corrections made in the source files get in."""
     if existing is None:
         return WRITE
     if (existing.get('source_digest') == record.get('source_digest')
             and existing.get('document') == record.get('document')):
         return SKIP
+    if replace and not existing.get(EDITED_AT):
+        return REPLACE
     return CONFLICT

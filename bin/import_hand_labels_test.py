@@ -300,8 +300,6 @@ def test_check_labels_and_write_contradict(
 
 # --replace: corrected hand files overwrite what an older import wrote.
 
-XFAIL_REPLACE = pytest.mark.xfail(strict=True,
-                                  reason='--replace not implemented')
 CORRECTED = GOOD.replace('Page-header', 'Misc-exposition')
 
 
@@ -310,7 +308,6 @@ def _labels(server: FakeServer) -> List[str]:
             for label in record.get('labels') or []]
 
 
-@XFAIL_REPLACE
 def test_replace_writes_a_corrected_hand_file(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1')
@@ -327,7 +324,6 @@ def test_replace_writes_a_corrected_hand_file(
     assert {r['source_digest'] for r in _records(server)} == {digest}
 
 
-@XFAIL_REPLACE
 def test_replace_without_write_writes_nothing(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1')
@@ -341,7 +337,6 @@ def test_replace_without_write_writes_nothing(
     assert _records(server) == before
 
 
-@XFAIL_REPLACE
 def test_replace_leaves_an_edited_document_as_a_conflict(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     server = _server('t1', 't2')
@@ -363,7 +358,6 @@ def test_replace_leaves_an_edited_document_as_a_conflict(
             if r['training_id'] == 't1'] == edited
 
 
-@XFAIL_REPLACE
 def test_without_replace_the_report_counts_none_replaced(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, report, _ = _run(_server('t1'), _hand_dir(tmp_path, t1=GOOD),
@@ -371,7 +365,6 @@ def test_without_replace_the_report_counts_none_replaced(
     assert report['replaced'] == 0
 
 
-@XFAIL_REPLACE
 def test_replace_and_check_labels_contradict(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=GOOD)

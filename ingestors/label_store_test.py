@@ -214,18 +214,12 @@ def test_plan_refuses_a_changed_document() -> None:
     assert plan_import(stored, record) == CONFLICT
 
 
-XFAIL_REPLACE = pytest.mark.xfail(strict=True,
-                                  reason='--replace not implemented')
-
-
-@XFAIL_REPLACE
 def test_replace_overwrites_a_changed_source_file() -> None:
     record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
     stored = dict(record, _rev='1-a', source_digest='older')
     assert plan_import(stored, record, replace=True) == REPLACE
 
 
-@XFAIL_REPLACE
 def test_replace_overwrites_a_changed_document() -> None:
     record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
     stored = dict(record, _rev='1-a',

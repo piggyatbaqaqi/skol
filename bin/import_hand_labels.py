@@ -49,7 +49,8 @@ from ingestors.hand_labels import (  # noqa: E402
     HandFile, UnknownLabelError, read_yedda)
 from ingestors.hand_transfer import transfer  # noqa: E402
 from ingestors.label_store import (  # noqa: E402
-    CONFLICT, HAND_V2, LABEL_STORE_DB, REVIEW_LAYER, SKIP, hand_records,
+    CONFLICT, HAND_V2, LABEL_STORE_DB, REPLACE, REVIEW_LAYER, SKIP,
+    hand_records,
     plan_import)
 from ingestors.structure_store import (  # noqa: E402
     DOCUMENTS_DB, load_document)
@@ -141,6 +142,8 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
         parser.error('--write and --dry-run contradict each other')
     if args.check_labels and args.write:
         parser.error('--check-labels and --write contradict each other')
+    if args.check_labels and args.replace:
+        parser.error('--check-labels and --replace contradict each other')
     label_set = load_label_set(args.label_set)
     files, unknown = read_all(hand_dir(args), label_set.tags)
     if args.check_labels:
@@ -168,7 +171,7 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
     blocks: Dict[str, int] = collections.Counter()
     missing: List[Dict[str, str]] = []
     conflicts: List[str] = []
-    imported = skipped = orphans = page_markers = 0
+    imported = skipped = replaced = orphans = page_markers = 0
     for training_id, data, hand in files:
         entry = training.get(training_id)
         if entry is None:
@@ -198,14 +201,18 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
             label_set=label_set, training_id=training_id,
             source_digest=hashlib.sha256(data).hexdigest(),
             golden=golden, recorded_at=recorded_at)
-        plans = [plan_import(store.get(r['_id']) if store is not None
-                             else None, r) for r in records]
+        existing = [store.get(r['_id']) if store is not None else None
+                    for r in records]
+        plans = [plan_import(old, r, replace=args.replace)
+                 for old, r in zip(existing, records)]
         if CONFLICT in plans:
             conflicts.append(training_id)
             continue
         if all(plan == SKIP for plan in plans):
             skipped += 1
             continue
+        if REPLACE in plans:
+            replaced += 1
         for block in result.blocks:
             blocks[block.outcome] += 1
         review = next(r for r in records if r['layer'] == REVIEW_LAYER)
@@ -215,12 +222,16 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
         if args.write:
             if store is None:
                 store = server.create(args.label_store_db)
-            for record, plan in zip(records, plans):
-                if plan != SKIP:
+            for record, plan, old in zip(records, plans, existing):
+                if plan == REPLACE:
+                    assert old is not None    # REPLACE needs a record
+                    store.save(dict(record, _rev=old['_rev']))
+                elif plan != SKIP:
                     store.save(record)
     print(json.dumps({
         'dry_run': not args.write, 'label_set': label_set.version,
         'files': len(files), 'imported': imported, 'skipped': skipped,
+        'replaced': replaced,
         'missing': missing, 'conflicts': conflicts,
         'blocks': dict(blocks), 'orphans': orphans,
         'page_markers': page_markers}, indent=2))
