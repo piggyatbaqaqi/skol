@@ -178,7 +178,6 @@ def test_no_is_not_a_caption_opener(text: str) -> None:
     'Figs. 2-7',
     'Figs 22, 36',
     'Plates 5-6',
-    'Figs. 1–3 (legend on p. 412).',
     'Fig. 6.',
 ])
 def test_bare_figure_numbers_are_pointers_not_captions(text: str) -> None:
@@ -206,6 +205,220 @@ def test_bare_figure_numbers_are_pointers_not_captions(text: str) -> None:
     '',
 ])
 def test_not_captions(text: str) -> None:
+    assert not is_caption_text(text)
+
+
+# ---------------------------------------------------------------------
+# R1-R8: olmOCR's missed captions (operator review, 2026-12-20)
+# ---------------------------------------------------------------------
+
+PENDING_MISSES = pytest.mark.xfail(
+    strict=True, reason='R1-R8 caption rules not implemented yet')
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Fig. 2, Grifola sordulenta: Microscopic cultural features.',
+    'Fig. 7, Aspects of the mats of several polypores.',
+    'Figs. 10-13, Boletus queletii var. discolor AH 15022; 10 and 12: '
+    'spores under SEM',
+    'Figs. 1–8, Karlingia chitinophila. Figs. 1, 2, spherical zoospores.',
+    'Fig. 1. A, Periconia circinata showing circinate conidiophores.',
+    'Fig. 3. A-D, G, H, Piptarthron crassisporum. A. Conidiogenesis.',
+    'Fig. 2, A. Typical spherical oogonium with long, coiled stalk.',
+])
+def test_r1_a_comma_then_a_capital(text: str) -> None:
+    """R1: after the figure number or its panels, a comma and a
+    capitalised word open the caption, as a delimiter does."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Fig. 3, which shows the spores, is from the holotype.',
+    'Figs. 2, 3',
+    'Fig. 3, Plate 2.',
+    'Fig. 1. A, B',
+])
+def test_r1_keeps_prose_and_bare_references_out(text: str) -> None:
+    """A lower-case word after the comma is prose; a comma before a
+    further reference or a panel list leaves it bare."""
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Fig. 2. a) Hyphodontiella hauerslevii. Subicular hyphae.',
+    'Fig. 1. a) The fall coccora Amanita calyptroderma. b) The spring.',
+])
+def test_r2_a_panel_letter_closed_by_a_parenthesis(text: str) -> None:
+    """R2: "a)" is a panel letter, like "a."."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', ['Fig. 2. a)', '(Fig. 1 D)'])
+def test_r2_bare_panels_stay_bare(text: str) -> None:
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Figs. 5a, b. Top and base from the same primordium.',
+    'Figs. 14a, b. Well-developed metablemas cover the pileus.',
+    'Fig.1 a and b. Basidiospores of Cortinarius aurora.',
+    'Figs. 1 + 2. Neoheppia brasiliensis, isotype.',
+    'Figs. 1, 2, and 3: terminal sporangia, figures 2 and 3 showing '
+    'proliferation.',
+])
+def test_r3_panel_and_list_joins(text: str) -> None:
+    """R3: panels joined by a comma or "and" ("5a, b", "1 a and b"),
+    figures joined by "+", and a list ending ", and 3"."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Figs. 5a, b',
+    'Figs. 1 + 2',
+    'Figs. 1, 2, and 3',
+])
+def test_r3_bare_joins_stay_bare(text: str) -> None:
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Fig. A. Young vegetative thallus of O. Schenkiana in Spirogyra cell.',
+    'Figs. a - j. a - c Lanzia phaeoparaphysis (from holotype): a. '
+    'apothecial structure',
+    'Figs. k - m. k. Ciboria cfr. betulae (from HMAS 61869)',
+    'Figure. Candelabrochaete adnata. A1, basal hypha; B1, cystidia.',
+    'Figure 1) P. megasperma (kale isolate) showing sympodial arrangement.',
+])
+def test_r4_letters_for_numbers_and_no_number(text: str) -> None:
+    """R4: a whole figure word (not an abbreviation) may number its
+    figures with letters ("Fig. A.", "Figs. a - j."); "Figure." may
+    have no number at all; ")" may close the number."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Fig. A',
+    'Figs. a - j',
+    'Figure.',
+    'Figure 1)',
+    'F. A. Smith, sp. nov.',
+    'T. A. Jones and F. B. Smith',
+    'Pl. A. Smith described it.',
+    'Figures are drawn to scale.',
+])
+def test_r4_keeps_initials_and_bare_letters_out(text: str) -> None:
+    """Letters number figures only after whole words: initials after
+    f., t. and Pl. stay names."""
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Fig. 22 (legend on p. 413).',
+    'Figs. 1–3 (legend on p. 412).',
+    'Figs. 12 & 13 (legend on p. 412).',
+    'Fig. 3 (legend on page 434)',
+    'Figs. 10–15 (Legend on p. 128).',
+])
+def test_r5_a_stub_that_points_at_its_legend(text: str) -> None:
+    """R5: a figure page's title, "(legend on p. N)", is a caption.
+    Narrowed (operator, 2026-12-20): only a parenthesis that mentions
+    the legend counts as caption text."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Fig. 9 (left).',
+    'Figs. 2-7 (holotype)',
+    'Fig. 3 (see p. 12).',
+    'Fig. 4 (A-C).',
+])
+def test_r5_other_parentheses_stay_bare(text: str) -> None:
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Plate 1\na. Crepidotus mollis\n   Switzerland: Jura, Bolcourt',
+    'Plate 3\na. Crepidotus applanatus var. applanatus',
+    'Fig. 2\nA. Spores. B. Basidia.',
+    'Fig. 4\na) Basidiospores; b) basidia.',
+])
+def test_r6_a_line_break_then_a_panel_label(text: str) -> None:
+    """R6: after a figure number and a line break, a line that opens
+    with a panel label ("a.", "A.", "a)") is the caption's first
+    panel, not the next paragraph."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Fig. 1\nBasidiomata perennial, sessile, ungulate.',
+    'Fig. 7\nA species described by Berkeley and Curtis.',
+    'Plate 1\na',
+])
+def test_r6_other_line_breaks_stay_pointers(text: str) -> None:
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'Colour plate 1. Phlebopus portentosus. Coll. Jarvio 1150.',
+    'Color plate 2. Phyllobotellus chloephorus.',
+    'Photo 10: Navisporus floccosus JV1008/30.',
+    'Photo 1: Fomitiporia apiahyna JV1008/113 on living sabal palm.',
+    'Carte 1. Répartition et dates des observations de Pluteus fenzlii.',
+])
+def test_r7_more_figure_words(text: str) -> None:
+    """R7: "Colour plate" (or "Color plate"), "Photo" and the French
+    "Carte" (a map)."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Photo A. H. Smith.',
+    'Photo 3 shows the habitat.',
+    'Photos were taken with a Nikon camera.',
+    'Photographs by the author.',
+    'Carte 2',
+    'Colour plate 4',
+])
+def test_r7_keeps_credits_and_prose_out(text: str) -> None:
+    """A photographer's credit has initials, not a number; the
+    pointer and prose rules apply to the new words too."""
+    assert not is_caption_text(text)
+
+
+@PENDING_MISSES
+@pytest.mark.parametrize('text', [
+    'a. basidioma; b. basidiospores. Scale bars: a = 10 mm; b-e = 10 µm.',
+    'Scale bars: A = 5 mm; B-D = 10 µm.',
+    '(Bars = 1 cm and 2 mm respectively)',
+    'a. Spores; b. section of pileipellis; c. basidia (bar = 10 μm).',
+    'Generative hyphae with thickened walls. Bar= 10 \\( \\mu \\)m.',
+    'Spores and basidia. Scale bar 10 µm.',
+    'D: cylindro-clavate caulocystidia (400×); bars a, b = 20 µm.',
+])
+def test_r8_a_scale_bar_marks_a_caption(text: str) -> None:
+    """R8: a scale-bar statement anywhere in the text.  In hand-v2
+    (2026-12-20) 509 of the 516 blocks with one are Figure-caption,
+    and the other 7 are captions olmOCR merged into a paragraph."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'Spores 8–10 µm, with a bar-shaped apiculus.',
+    'Collected near Bar Harbor, Maine.',
+    'Barcodes = ITS sequences deposited in GenBank.',
+    'The crossbars are 2 µm apart.',
+    'Bars of the hymenophore are absent.',
+])
+def test_r8_keeps_other_bars_out(text: str) -> None:
+    """Only a bar with a measure (= or :, or "scale bar" and a
+    number) marks a caption."""
     assert not is_caption_text(text)
 
 
