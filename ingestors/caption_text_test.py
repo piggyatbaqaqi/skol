@@ -101,6 +101,35 @@ def test_tab_is_a_table_not_a_figure(text: str) -> None:
 
 
 @pytest.mark.parametrize('text', [
+    'Pl. I. Rhizomucor endophyticus. 1. Terminal portion of a sporangiophore.',
+    'f. 2. Asci.',
+    'T. 4. Sporae.',
+    'Fig. 3.\nSpores of the holotype.',
+])
+def test_captions_the_narrower_rules_keep(text: str) -> None:
+    """Roman numerals after a longer opener, Arabic numbers after f.
+    and t., and a line break after the delimiter."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.xfail(strict=True, reason='initials and pointers (E6-2c)')
+@pytest.mark.parametrize('text', [
+    'F.L. Tai --- C.K. Lin¹ ---- Liang Pingyen¹ (1893-1973)',
+    'T.C. Harrington, sp. nov.',
+    'F. C. Smith and T. V. Jones',
+    'Fig. 7\nThis species was described by Berkeley and Curtis.',
+    'Fig. 1\nBasidiomata perennial, sessile, ungulate.',
+    'Figs. 3-4\nSpermogonia and aecia unknown.',
+])
+def test_initials_and_pointer_lines_are_not_captions(text: str) -> None:
+    """f. and t. take only Arabic numbers, so initials (F.L., T.C.)
+    don't read as a Roman numeral; a figure number followed straight by
+    a line break is a pointer line that olmOCR merged into the next
+    paragraph."""
+    assert not is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
     'Fig. 1.',
     'Fig. 2',
     'Figs. 2-7',
