@@ -73,12 +73,11 @@ def _ours(block: Block) -> Tuple[Assertion, ...]:
     'Figura 5. Esporas.',
     'Planche II. Spores.',
     '  Fig. 1. Leading space.',
-    # Latin abbreviations (operator, 2026-12-19).
+    # Latin abbreviations (operator, 2026-12-19); not tab., a table.
     'Ic. 3. Agaricus campestris.',
     'Icon. 12. Boletus edulis.',
     'T. 4. Sporae.',
     't. 4. Sporae.',
-    'Tab. XII. Fungi.',
     'F. 2. Asci.',
     'f. 2. Asci.',
     'fig. 5. Sporae.',
@@ -88,6 +87,18 @@ def _ours(block: Block) -> Tuple[Assertion, ...]:
 ])
 def test_captions(text: str) -> None:
     assert is_caption_text(text)
+
+
+@pytest.mark.xfail(strict=True, reason='Tab. is a table (E6-2c)')
+@pytest.mark.parametrize('text', [
+    'Tab. XII. Fungi.',
+    'Tab. 1 Synopsis of Lophiostoma mangrovei and L. asiana',
+    'Tab. 1: Xanthones of Dimelaena elevata',
+])
+def test_tab_is_a_table_not_a_figure(text: str) -> None:
+    """Tab. is a table in English, and the operator takes the Latin
+    tabula the same way."""
+    assert not is_caption_text(text)
 
 
 @pytest.mark.parametrize('text', [
