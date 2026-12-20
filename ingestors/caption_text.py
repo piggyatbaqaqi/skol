@@ -18,7 +18,17 @@ figures: a caption has text after its number, its panel letters
 ("Fig. 1. A-F.") and any further references ("Plate 1. Nos. 1&2.").
 Nor is a figure number
 followed straight by a line break, a pointer line that olmOCR merged
-into the next paragraph.
+into the next paragraph, unless the next line opens with a panel label
+("Plate 1⏎a. Crepidotus mollis").
+
+From olmOCR's missed captions (operator review, 2026-12-20): a comma
+and a capital may open the caption ("Fig. 2, Grifola sordulenta:");
+")" closes a number or panel ("Fig. 2. a) Hyphodontiella"); panels and
+figures join with "," "and" "+" (", and 3"); whole figure words may
+number with letters ("Fig. A.") and "Figure." may have none; "(legend
+on p. N)" stubs are captions; "Colour plate", "Photo" and "Carte" are
+figure words; and a scale-bar statement anywhere ("Bars = 10 µm")
+marks a caption.
 """
 from __future__ import annotations
 
@@ -45,6 +55,10 @@ _ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|del|pict|imag'
 # ("F.L. Tai", "T.C. Harrington") don't read as a Roman numeral.
 _LETTERS = r't|f'
 
+# Words that number only with Arabic figures, so a photographer's
+# credit ("Photo A. H. Smith.") stays a credit.
+_ARABIC_WORDS = r'photos?|carte'
+
 
 # A range's dash: a hyphen, en or em dash, or a double hyphen ("1--4").
 _DASH = r'(?:--|[-–—])'
@@ -56,23 +70,45 @@ def _figures(item: str) -> str:
     one = r'(?:' + item + r')(?![A-Za-z])'
     span = (one + r'(?:\s*' + _DASH + r'\s*(?:' + one
             + r'|[A-Za-z](?![A-Za-z])))?')
-    return span + r'(?:\s*(?:,|&|and|et|und|y)\s*' + span + r')*'
+    joins = r'(?:,\s*(?:and|et|und|y)|,|&|\+|and|et|und|y)'
+    return span + r'(?:\s*' + joins + r'\s*' + span + r')*'
 
 
 # A number with an optional letter, or a Roman numeral.
 _ANY_ITEM = r'\d+[A-Za-z]?|[IVXLC]+'
 _ARABIC_ITEM = r'\d+[A-Za-z]?'
+# Whole figure words may number with a letter too ("Fig. A.", "Figs.
+# a - j."); abbreviations may not, so "Pl. A. Smith" stays a name.
+_WORD_ITEM = _ANY_ITEM + r'|[A-Za-z]'
 _OPENER = re.compile(
-    r'\s*(?:(?:(?i:' + _WORDS + r')(?:\.\s*|\s+)'
-    r'|(?i:' + _ABBREVIATIONS + r')\.\s*)' + _figures(_ANY_ITEM)
+    r'\s*(?:(?i:' + _WORDS + r'|colou?r\s+plates?)(?:\.\s*|\s+)'
+    + _figures(_WORD_ITEM)
+    + r'|(?i:' + _ABBREVIATIONS + r')\.\s*' + _figures(_ANY_ITEM)
+    + r'|(?i:' + _ARABIC_WORDS + r')(?:\.\s*|\s+)'
+    + _figures(_ARABIC_ITEM)
     + r'|(?i:' + _LETTERS + r')\.\s*' + _figures(_ARABIC_ITEM) + r')')
+
+# "Figure." with no number, before its caption text.
+_UNNUMBERED = re.compile(r'\s*(?i:figure)\.\s+[A-Z]')
+
+# A scale-bar statement: "Bar = 10 µm", "Bars= 2 cm", "Scale bars: A =
+# 5 mm", "bars a, b = 20 µm", "Scale bar 10 µm".  509 of the 516 hand
+# blocks with one are captions (hand-v2, 2026-12-20).
+_SCALE_BAR = re.compile(
+    r'(?i:\b(?:scale\s+)?bars?\b\s*'
+    r'(?:[a-z](?![a-z])(?:\s*(?:[-–,]|and)\s*[a-z](?![a-z]))*\s*)?[=:]'
+    r'|\bscale\s+bars?\s*\d)')
+
+# A line break after the figure number, then a panel label.
+_PANEL_LINE = re.compile(r'[ \t]*\n\s*[A-Za-z][.)]\s+\S')
 # An optional parenthesis after the figures: "Fig. 9 (left). Hyphae."
 _PARENTHESIS = re.compile(r'\s*\([^)]*\)')
 # Panel letters after a figure number ("1 D", "1. A-F.", "2 A, B."): part
 # of the reference only when punctuation or the end follows, so the A
 # of "Fig. 3. A section ..." starts the caption text instead.
 _PANEL = r'[A-Za-z](?:\s*' + _DASH + r'\s*[A-Za-z])?'
-_PANELS = re.compile(r'\.?\s*' + _PANEL + r'(?:\s*,\s*' + _PANEL + r')*'
+_PANELS = re.compile(r'[.,]?\s*' + _PANEL
+                     + r'(?:\s*(?:,|and)\s*' + _PANEL + r')*'
                      r'(?=\s*(?:[.,;:)]|$))')
 # A further reference after the first ("Plate 1.", "Nos. 1&2."); No.
 # and Nos. count only here, never as an opener.
@@ -94,23 +130,32 @@ def _references_end(text: str, start: int) -> int:
 
 
 # What may follow the figure number in a caption.
-_DELIMITERS = frozenset('.:-–—')
+_DELIMITERS = frozenset('.:-–—)')
 
 
 def is_caption_text(text: str) -> bool:
-    """Whether ``text`` opens like a figure caption."""
+    """Whether ``text`` reads like a figure caption: it opens like one,
+    or it states a scale bar."""
+    if _SCALE_BAR.search(text) or _UNNUMBERED.match(text):
+        return True
     match = _OPENER.match(text)
     if match is None:
         return False
     rest = text[match.end():]
     if re.match(r'[ \t]*\n', rest):
-        return False    # a pointer line merged into the next paragraph
+        # A pointer line merged into the next paragraph, unless the
+        # next line opens with a panel label.
+        return _PANEL_LINE.match(rest) is not None
     parenthesis = _PARENTHESIS.match(rest)
     if parenthesis is not None:
+        if 'legend' in parenthesis.group().lower():
+            return True     # a figure page's title: "(legend on p. 4)"
         rest = rest[parenthesis.end():]
     rest = rest[_references_end(rest, 0):].lstrip()
     if not any(char.isalnum() for char in rest):
         return False    # a bare figure number points at a figure
+    if rest[0] == ',':
+        return rest[1:].lstrip()[:1].isupper()
     return rest[0] in _DELIMITERS or rest[0].isupper()
 
 

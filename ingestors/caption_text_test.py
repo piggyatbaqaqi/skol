@@ -212,11 +212,7 @@ def test_not_captions(text: str) -> None:
 # R1-R8: olmOCR's missed captions (operator review, 2026-12-20)
 # ---------------------------------------------------------------------
 
-PENDING_MISSES = pytest.mark.xfail(
-    strict=True, reason='R1-R8 caption rules not implemented yet')
 
-
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Fig. 2, Grifola sordulenta: Microscopic cultural features.',
     'Fig. 7, Aspects of the mats of several polypores.',
@@ -245,7 +241,6 @@ def test_r1_keeps_prose_and_bare_references_out(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Fig. 2. a) Hyphodontiella hauerslevii. Subicular hyphae.',
     'Fig. 1. a) The fall coccora Amanita calyptroderma. b) The spring.',
@@ -260,7 +255,6 @@ def test_r2_bare_panels_stay_bare(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Figs. 5a, b. Top and base from the same primordium.',
     'Figs. 14a, b. Well-developed metablemas cover the pileus.',
@@ -284,7 +278,6 @@ def test_r3_bare_joins_stay_bare(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Fig. A. Young vegetative thallus of O. Schenkiana in Spirogyra cell.',
     'Figs. a - j. a - c Lanzia phaeoparaphysis (from holotype): a. '
@@ -316,7 +309,6 @@ def test_r4_keeps_initials_and_bare_letters_out(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Fig. 22 (legend on p. 413).',
     'Figs. 1–3 (legend on p. 412).',
@@ -341,7 +333,6 @@ def test_r5_other_parentheses_stay_bare(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Plate 1\na. Crepidotus mollis\n   Switzerland: Jura, Bolcourt',
     'Plate 3\na. Crepidotus applanatus var. applanatus',
@@ -364,7 +355,6 @@ def test_r6_other_line_breaks_stay_pointers(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'Colour plate 1. Phlebopus portentosus. Coll. Jarvio 1150.',
     'Color plate 2. Phyllobotellus chloephorus.',
@@ -392,7 +382,6 @@ def test_r7_keeps_credits_and_prose_out(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@PENDING_MISSES
 @pytest.mark.parametrize('text', [
     'a. basidioma; b. basidiospores. Scale bars: a = 10 mm; b-e = 10 µm.',
     'Scale bars: A = 5 mm; B-D = 10 µm.',
