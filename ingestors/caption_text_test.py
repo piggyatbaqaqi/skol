@@ -129,6 +129,51 @@ def test_initials_and_pointer_lines_are_not_captions(text: str) -> None:
 
 
 @pytest.mark.parametrize('text', [
+    'Figure 2. A, B. Splanchnonema nolinae: A, ascus; B, ascospores.',
+    'Fig. 1. A-F. Amanita nova, basidiomata.',
+    'Fig. 1 D. Spores of the holotype.',
+    'Fig. 5. A. Spores.',
+    'Fig. 3. A section through the pileus.',
+    'Plate 1. Nos. 1&2. Spores of the type.',
+    'Figs 1--4. Conidia.',
+])
+def test_captions_with_panels_and_double_hyphens(text: str) -> None:
+    """Panel letters after the number and a double-hyphen range still
+    leave a caption when text follows; a capital A that starts a
+    sentence is not a panel."""
+    assert is_caption_text(text)
+
+
+@pytest.mark.xfail(strict=True, reason='panel pointers (E6-2c)')
+@pytest.mark.parametrize('text', [
+    'Fig. 1 D',
+    'Fig. 4 A-C',
+    'Figs. 1, 2 A, B.',
+    'Fig. 1. A-F. Plate 1. Nos. 1&2.',
+    'Fig. 1. A-F.\nPlate 1. Nos. 1&2.',
+    'Fig. 2. A-G. Plate 2. No 3.',
+    'Fig. 3. A-G. Plate 2. Nos. 5&6.',
+    'FIGS. 1--4',
+    'Figs. 2--7.',
+])
+def test_panel_pointers_and_double_hyphens_are_bare(text: str) -> None:
+    """Panel letters (\"1 D\", \"1. A-F.\") are part of the figure
+    reference, and a remainder of further references (\"Plate 1. Nos.
+    1&2.\") is still bare: these point at figures from the
+    nomenclature."""
+    assert not is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
+    'No. 3. Spores.',
+    'Nos. 1&2. Spores of the type.',
+])
+def test_no_is_not_a_caption_opener(text: str) -> None:
+    """No. and Nos. count only as further references after a figure."""
+    assert not is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', [
     'Fig. 1.',
     'Fig. 2',
     'Figs. 2-7',
