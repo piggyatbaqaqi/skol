@@ -21,9 +21,6 @@ from relabel_illustration_citations import (  # type: ignore[import]  # noqa: E4
     retag_citations,
 )
 
-PENDING = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                            reason='fix not implemented yet')
-
 
 def test_the_tag() -> None:
     assert NOMENCLATURE == 'Nomenclature'
@@ -34,7 +31,6 @@ def test_the_tag() -> None:
 # ---------------------------------------------------------------------
 
 # Openings from the hand files (2026-12-20).
-@PENDING
 @pytest.mark.parametrize('text', [
     'Icon.: Fig. 1C (ascospore-ontogeny). Further illustrations: MATZER',
     'Icon.: R. Heim, Fl. Iconogr. Champignons Congo 4 (1955) pl. 14',
@@ -51,7 +47,6 @@ def test_citations(text: str) -> None:
     assert is_illustration_citation(text)
 
 
-@PENDING
 @pytest.mark.parametrize('text', [
     # A citation word elsewhere in the span is not where it opens.
     'Amanita nova Smith, sp. nov. Icon.: Fig. 1.',
@@ -91,7 +86,6 @@ RETAGGED = ('[@Amanita nova Smith, sp. nov.#Nomenclature*]\n'
             '[@Spores 8-10 µm.#Description*]\n')
 
 
-@PENDING
 def test_retags_citations_only() -> None:
     retagged, retags = retag_citations(ANN)
     assert retagged == RETAGGED
@@ -104,19 +98,16 @@ def test_retags_citations_only() -> None:
     ]
 
 
-@PENDING
 def test_keeps_whitespace_inside_the_brackets() -> None:
     ann = '[@ Icon.: Fig. 2. #Notes*]'
     assert retag_citations(ann)[0] == '[@ Icon.: Fig. 2. #Nomenclature*]'
 
 
-@PENDING
 def test_leaves_a_file_without_citations_alone() -> None:
     ann = '[@Fig. 1. Spores.#Figure-caption*]\n'
     assert retag_citations(ann) == (ann, [])
 
 
-@PENDING
 def test_is_idempotent() -> None:
     retagged, _ = retag_citations(ANN)
     assert retag_citations(retagged) == (retagged, [])
@@ -160,7 +151,6 @@ def test_parser_is_strict() -> None:
         build_parser().parse_args(['--wirte'])
 
 
-@PENDING
 def test_default_is_a_dry_run(tmp_path: Path,
                               capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN, t2=CLEAN)
@@ -173,7 +163,6 @@ def test_default_is_a_dry_run(tmp_path: Path,
     assert _read(hand, 't1') == ANN
 
 
-@PENDING
 def test_write_rewrites_only_changed_files(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN, t2=CLEAN)
@@ -184,7 +173,6 @@ def test_write_rewrites_only_changed_files(
     assert (hand / 't2' / 'article.txt.ann').stat().st_mtime_ns == before
 
 
-@PENDING
 def test_second_run_changes_nothing(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN)
@@ -193,7 +181,6 @@ def test_second_run_changes_nothing(
     assert (report['changed'], report['spans']) == (0, 0)
 
 
-@PENDING
 def test_review_lists_the_retagged_spans(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN)
@@ -210,7 +197,6 @@ def test_review_lists_the_retagged_spans(
     ]
 
 
-@PENDING
 def test_hand_dir_from_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -220,7 +206,6 @@ def test_hand_dir_from_the_environment(
     assert report['files'] == 1
 
 
-@PENDING
 def test_cli_beats_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
