@@ -54,7 +54,9 @@ def is_caption_text(text: str) -> bool:
     if match is None:
         return False
     rest = text[match.end():].lstrip()
-    return not rest or rest[0] in _DELIMITERS or rest[0].isupper()
+    if not any(char.isalnum() for char in rest):
+        return False    # a bare figure number points at a figure
+    return rest[0] in _DELIMITERS or rest[0].isupper()
 
 
 def caption_layout(document: Document) -> Document:

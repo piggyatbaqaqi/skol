@@ -90,7 +90,6 @@ def test_captions(text: str) -> None:
     assert is_caption_text(text)
 
 
-@pytest.mark.xfail(strict=True, reason='bare figure numbers (E6-2c)')
 @pytest.mark.parametrize('text', [
     'Fig. 1.',
     'Fig. 2',
