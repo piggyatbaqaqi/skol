@@ -240,3 +240,62 @@ def test_the_report_writes_nothing(
     after = {name: {doc_id: server[name][doc_id] for doc_id in server[name]}
              for name in before}
     assert after == before
+
+
+# E6-2a: a role table per engine, and Page-header without masthead lines.
+
+XFAIL_2A = pytest.mark.xfail(strict=True, reason='E6-2a not implemented')
+
+
+@XFAIL_2A
+def test_each_route_is_scored_with_its_engines_role_table(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """olmOCR's table has no caption role, so its CAPTION blocks predict
+    nothing."""
+    server = _server()
+    _add(server, 'dev1', Route.OLMOCR, (
+        ('Fig. 1. Spores', BlockKind.CAPTION, None, 'Figure-caption'),
+        ('<table>1</table>', BlockKind.TABLE, None, 'Table'),
+    ))
+    _, report = _run(server, capsys=capsys)
+    olmocr = report['routes']['olmocr']['scores']
+    assert olmocr['Figure-caption']['predicted'] == 0
+    assert olmocr['Figure-caption']['missed_as'] == [['caption', 1]]
+    assert olmocr['Table']['agreed'] == 1
+
+
+@XFAIL_2A
+def test_document_index_predicts_no_toc_entry(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    server = _server()
+    _add(server, 'dev1', Route.DOCLING, (
+        ('1a. Spores small ..... 2', BlockKind.PARAGRAPH,
+         'document_index', 'Key'),
+    ))
+    _, report = _run(server, capsys=capsys)
+    assert report['routes']['docling']['scores']['ToC-entry'][
+        'predicted'] == 0
+
+
+MASTHEAD_BLOCKS: Tuple[Tuple[str, BlockKind, Optional[str], str], ...] = (
+    ('ISSN (print) 0093-4666', BlockKind.PARAGRAPH, 'page_header',
+     'Misc-exposition'),
+    ('Mycotaxon 118', BlockKind.PARAGRAPH, 'page_header', 'Page-header'),
+    ('Amanita nova', BlockKind.PARAGRAPH, None, 'Nomenclature'),
+)
+
+
+@XFAIL_2A
+def test_page_header_is_scored_with_and_without_masthead_lines(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    server = _server()
+    _add(server, 'dev1', Route.DOCLING, MASTHEAD_BLOCKS)
+    _, report = _run(server, capsys=capsys)
+    docling = report['routes']['docling']
+    assert docling['masthead_blocks'] == 1
+    assert docling['scores']['Page-header']['precision'] == (
+        pytest.approx(0.5))
+    without = docling['without_masthead']
+    assert without['Page-header']['precision'] == pytest.approx(1.0)
+    assert without['Page-header']['hand'] == 1
+    assert without['Page-header']['predicted'] == 1
