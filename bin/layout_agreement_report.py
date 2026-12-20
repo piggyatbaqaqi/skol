@@ -7,8 +7,9 @@ Read-only.  For every document with hand labels, loads its current
 structure record, compares each labelled block's engine role with its
 hand label (ingestors/layout_agreement.py) through the engine's own
 role table (ingestors/layout_roles.py), and prints JSON: scores per
-layout tag, per route (engine), overall and per E6-eval split, and
-again without first-page masthead lines (ISSN, copyright); the
+layout tag, per route (engine), overall and per E6-eval split, again
+without first-page masthead lines (ISSN, copyright), and again with
+captions recognised by their text on top of the engine roles; the
 documents whose labels no longer match their blocks (stale) or whose
 structure record is gone (missing); and the first disagreements.
 
@@ -37,8 +38,10 @@ from env_config import common_parser, get_env_config  # noqa: E402
 from eval_split import SPLIT_VERSION, split_for  # noqa: E402
 from ingestors.label_store import (  # noqa: E402
     HAND_V2, LABEL_STORE_DB, REVIEW_LAYER)
+from ingestors.caption_text import (  # noqa: E402
+    CAPTION_TAG, is_caption_text)
 from ingestors.layout_agreement import (  # noqa: E402
-    Comparison, compare, merge, scores)
+    Comparison, compare, engine_role, merge, scores)
 from ingestors.layout_roles import (  # noqa: E402
     first_page, is_masthead, role_tags_for)
 from ingestors.structure_store import (  # noqa: E402
@@ -49,6 +52,9 @@ from skol_classifier.label_set import LabelSet, load_label_set  # noqa: E402
 EXAMPLES = 20
 # The label set's projection whose tags are measured.
 LAYOUT_LAYER = 'layout'
+# The role a block whose text opens like a caption takes in the
+# with_caption_text scores (ingestors/caption_text.py).
+CAPTION_TEXT_ROLE = 'caption-text'
 
 
 def _gather(store: Any, label_set: LabelSet,
@@ -71,6 +77,11 @@ def _gather(store: Any, label_set: LabelSet,
     return found
 
 
+def _with_caption_text(table: Mapping[str, str]) -> Dict[str, str]:
+    """``table`` plus the role caption text stands for."""
+    return dict(table, **{CAPTION_TEXT_ROLE: CAPTION_TAG})
+
+
 def report(store: Any, documents: Any, ingest: Any, *,
            label_set: LabelSet, origin: str,
            examples: int) -> Dict[str, Any]:
@@ -88,6 +99,8 @@ def report(store: Any, documents: Any, ingest: Any, *,
     without: DefaultDict[str, List[Comparison]] = (
         collections.defaultdict(list))
     mastheads: collections.Counter = collections.Counter()
+    with_text: DefaultDict[str, List[Comparison]] = (
+        collections.defaultdict(list))
     tables: Dict[str, Mapping[str, str]] = {}
     shown: List[Dict[str, Any]] = []
     gathered = _gather(store, label_set, origin)
@@ -113,6 +126,11 @@ def report(store: Any, documents: Any, ingest: Any, *,
         mastheads[route] += len(entry['labels']) - len(kept)
         without[route].append(compare(document, kept, entry['review'],
                                       tags, role_tags=table))
+        text_roles = [CAPTION_TEXT_ROLE if is_caption_text(block.text)
+                      else engine_role(block) for block in document.blocks]
+        with_text[route].append(compare(
+            document, entry['labels'], entry['review'], tags,
+            roles=text_roles, role_tags=_with_caption_text(table)))
         ingest_doc = ingest.get(ingest_id) or {}
         split = split_for(ingest_doc.get('doi')).value
         splits[split] += 1
@@ -142,6 +160,9 @@ def report(store: Any, documents: Any, ingest: Any, *,
                 'masthead_blocks': mastheads[route],
                 'without_masthead': scores(merge(without[route]), tags,
                                            tables[route]),
+                'with_caption_text': scores(
+                    merge(with_text[route]), tags,
+                    _with_caption_text(tables[route])),
             }
             for route, results in sorted(by_route.items())},
         'examples': shown,

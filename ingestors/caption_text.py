@@ -16,7 +16,11 @@ capitalised word, or nothing.
 """
 from __future__ import annotations
 
-from ingestors.document_model import Document
+import dataclasses
+import re
+from typing import List
+
+from ingestors.document_model import Assertion, Block, Document
 
 # The origin of the assertions this pass adds.
 CAPTION_TEXT_ORIGIN = 'caption-text'
@@ -24,14 +28,44 @@ CAPTION_TEXT_ORIGIN = 'caption-text'
 CAPTION_TAG = 'Figure-caption'
 CAPTION_LABEL_SET = 'hand-v2'
 
+# Whole words, followed by a full stop or a space.
+_WORDS = (r'text-figs?|figs?|figures?|figura|plates?|planche|abbildung'
+          r'|tafel|l[aá]mina')
+# Abbreviations, which need their full stop.  The Latin ones (operator,
+# 2026-12-19): ic., icon., t., tab., f., fig., del., pict., imag.
+_ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|tab|t|f|del|pict|imag'
+# One figure: a number with an optional letter, or a Roman numeral.
+_ITEM = r'(?:\d+[A-Za-z]?|[IVXLC]+)(?![A-Za-z])'
+_RANGE = _ITEM + r'(?:\s*[-–—]\s*(?:' + _ITEM + r'|[A-Za-z](?![A-Za-z])))?'
+_LIST = (_RANGE + r'(?:\s*(?:,|&|and|et|und|y)\s*' + _RANGE + r')*')
+_OPENER = re.compile(
+    r'\s*(?:(?i:' + _WORDS + r')(?:\.\s*|\s+)'
+    r'|(?i:' + _ABBREVIATIONS + r')\.\s*)'
+    + _LIST + r'(?:\s*\([^)]*\))?')
+# What may follow the figure number in a caption.
+_DELIMITERS = frozenset('.:-–—')
+
 
 def is_caption_text(text: str) -> bool:
     """Whether ``text`` opens like a figure caption."""
-    raise NotImplementedError
+    match = _OPENER.match(text)
+    if match is None:
+        return False
+    rest = text[match.end():].lstrip()
+    return not rest or rest[0] in _DELIMITERS or rest[0].isupper()
 
 
 def caption_layout(document: Document) -> Document:
     """``document`` with a ``Figure-caption`` layout assertion from
     ``CAPTION_TEXT_ORIGIN`` on every block whose text opens like a
     caption.  Earlier assertions from this origin are replaced."""
-    raise NotImplementedError
+    blocks: List[Block] = []
+    for block in document.blocks:
+        kept = tuple(a for a in block.assertions
+                     if a.origin != CAPTION_TEXT_ORIGIN)
+        if is_caption_text(block.text):
+            kept += (Assertion(layer='layout', value=CAPTION_TAG,
+                               origin=CAPTION_TEXT_ORIGIN,
+                               label_set=CAPTION_LABEL_SET),)
+        blocks.append(dataclasses.replace(block, assertions=kept))
+    return dataclasses.replace(document, blocks=tuple(blocks))

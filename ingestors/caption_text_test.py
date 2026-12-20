@@ -26,8 +26,6 @@ from ingestors.document_model import (  # noqa: E402
     SourceSpan,
 )
 
-XFAIL = pytest.mark.xfail(strict=True, reason='E6-2c not implemented')
-
 
 def _block(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> Block:
     return Block(kind=kind, text=text, source=SourceSpan(pages=(1,)),
@@ -49,7 +47,6 @@ def _ours(block: Block) -> Tuple[Assertion, ...]:
                  if a.origin == CAPTION_TEXT_ORIGIN)
 
 
-@XFAIL
 @pytest.mark.parametrize('text', [
     'Fig. 1. Amanita nova, basidiomata.',
     'Fig. 1.',
@@ -94,7 +91,6 @@ def test_captions(text: str) -> None:
     assert is_caption_text(text)
 
 
-@XFAIL
 @pytest.mark.parametrize('text', [
     'Fig. 3 shows the spores.',
     'Figs 1–4 illustrate the variation.',
@@ -117,7 +113,6 @@ def test_not_captions(text: str) -> None:
     assert not is_caption_text(text)
 
 
-@XFAIL
 def test_caption_blocks_get_a_figure_caption_assertion() -> None:
     document = caption_layout(_document(
         _block('Fig. 1. Spores.'), _block('Fig. 3 shows spores.'),
@@ -128,7 +123,6 @@ def test_caption_blocks_get_a_figure_caption_assertion() -> None:
                    label_set=CAPTION_LABEL_SET),), (), ()]
 
 
-@XFAIL
 def test_any_block_kind_is_considered() -> None:
     document = caption_layout(_document(
         _block('Fig. 1. Spores.', BlockKind.LIST_ITEM),
@@ -136,7 +130,6 @@ def test_any_block_kind_is_considered() -> None:
     assert [len(_ours(b)) for b in document.blocks] == [1, 1]
 
 
-@XFAIL
 def test_other_assertions_and_the_text_are_kept() -> None:
     original = _block('Fig. 1. Spores.')
     block = caption_layout(_document(original)).blocks[0]
@@ -145,13 +138,11 @@ def test_other_assertions_and_the_text_are_kept() -> None:
         original.text, original.kind, original.source)
 
 
-@XFAIL
 def test_the_pass_is_idempotent() -> None:
     once = caption_layout(_document(_block('Fig. 1. Spores.')))
     assert caption_layout(once) == once
 
 
-@XFAIL
 def test_the_input_document_is_unchanged() -> None:
     document = _document(_block('Fig. 1. Spores.'))
     caption_layout(document)
