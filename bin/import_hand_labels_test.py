@@ -248,17 +248,11 @@ def test_write_is_off_by_default() -> None:
 
 # --check-labels: the label check alone, in seconds, without CouchDB.
 
-XFAIL_CHECK = pytest.mark.xfail(strict=True,
-                                reason='--check-labels not implemented')
-
-
-@XFAIL_CHECK
 def test_check_labels_defaults_off() -> None:
     assert import_hand_labels.build_parser().parse_args([]).check_labels is (
         False)
 
 
-@XFAIL_CHECK
 def test_check_labels_reports_a_clean_set(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=GOOD, t2=GOOD)
@@ -269,7 +263,6 @@ def test_check_labels_reports_a_clean_set(
                       'files': 2, 'unknown': []}
 
 
-@XFAIL_CHECK
 def test_check_labels_lists_every_unknown_label(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1='[@x#Figure-exposition*]\n', t2=GOOD,
@@ -282,7 +275,6 @@ def test_check_labels_lists_every_unknown_label(
                                  't3 line 2: Figure-Caption']
 
 
-@XFAIL_CHECK
 def test_check_labels_never_touches_couchdb(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -297,7 +289,6 @@ def test_check_labels_never_touches_couchdb(
     assert code == 0
 
 
-@XFAIL_CHECK
 def test_check_labels_and_write_contradict(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=GOOD)

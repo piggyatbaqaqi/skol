@@ -23,6 +23,7 @@ A dry run unless ``--write`` is given.
 Usage::
 
     import_hand_labels.py [--hand-dir DIR] [--write]
+    import_hand_labels.py --check-labels    # labels only, in seconds
 """
 from __future__ import annotations
 
@@ -82,6 +83,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help=f'says which are gold (default {GOLDEN_DB})')
     parser.add_argument('--write', action='store_true',
                         help='write the records (default: report only)')
+    parser.add_argument('--check-labels', action='store_true',
+                        help='only check the files\' labels against the '
+                             'label set; no CouchDB, no alignment')
     return parser
 
 
@@ -131,8 +135,17 @@ def main(argv: Optional[List[str]] = None, server: Any = None,
     config = get_env_config(cli_args=args)
     if args.write and config.get('dry_run'):
         parser.error('--write and --dry-run contradict each other')
+    if args.check_labels and args.write:
+        parser.error('--check-labels and --write contradict each other')
     label_set = load_label_set(args.label_set)
     files, unknown = read_all(hand_dir(args), label_set.tags)
+    if args.check_labels:
+        print(json.dumps({
+            'check_labels': True, 'label_set': label_set.version,
+            'files': len(files) + len({line.split(' ', 1)[0]
+                                       for line in unknown}),
+            'unknown': unknown}, indent=2))
+        return 1 if unknown else 0
     if unknown:
         print(f'{len(unknown)} labels outside {label_set.version}; '
               'nothing written:', file=sys.stderr)
