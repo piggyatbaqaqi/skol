@@ -27,6 +27,8 @@ from ingestors.hand_labels import read_yedda  # noqa: E402
 from ingestors.hand_transfer import transfer  # noqa: E402
 from ingestors.label_store import (  # noqa: E402
     CONFLICT,
+    EDITED_AT,
+    REPLACE,
     HAND_V2,
     LABEL_STORE_DB,
     REVIEW_LAYER,
@@ -210,3 +212,36 @@ def test_plan_refuses_a_changed_document() -> None:
     stored = dict(record, _rev='1-a',
                   document=dict(record['document'], reader_version='2'))
     assert plan_import(stored, record) == CONFLICT
+
+
+XFAIL_REPLACE = pytest.mark.xfail(strict=True,
+                                  reason='--replace not implemented')
+
+
+@XFAIL_REPLACE
+def test_replace_overwrites_a_changed_source_file() -> None:
+    record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
+    stored = dict(record, _rev='1-a', source_digest='older')
+    assert plan_import(stored, record, replace=True) == REPLACE
+
+
+@XFAIL_REPLACE
+def test_replace_overwrites_a_changed_document() -> None:
+    record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
+    stored = dict(record, _rev='1-a',
+                  document=dict(record['document'], reader_version='1'))
+    assert plan_import(stored, record, replace=True) == REPLACE
+
+
+def test_replace_never_overwrites_an_edited_record() -> None:
+    record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
+    stored = dict(record, _rev='1-a', source_digest='older',
+                  **{EDITED_AT: '2026-12-20T00:00:00Z'})
+    assert plan_import(stored, record, replace=True) == CONFLICT
+
+
+def test_replace_still_writes_new_and_skips_unchanged() -> None:
+    record = _records('[@Amanita nova#Nomenclature*]', 'Amanita nova')[0]
+    assert plan_import(None, record, replace=True) == WRITE
+    assert plan_import(dict(record, _rev='1-a'), record,
+                       replace=True) == SKIP

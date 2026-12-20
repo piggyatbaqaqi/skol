@@ -296,3 +296,87 @@ def test_check_labels_and_write_contradict(
         import_hand_labels.main(['--hand-dir', str(hand), '--check-labels',
                                  '--write'], server=FakeServer())
     assert '--check-labels and --write contradict' in capsys.readouterr().err
+
+
+# --replace: corrected hand files overwrite what an older import wrote.
+
+XFAIL_REPLACE = pytest.mark.xfail(strict=True,
+                                  reason='--replace not implemented')
+CORRECTED = GOOD.replace('Page-header', 'Misc-exposition')
+
+
+def _labels(server: FakeServer) -> List[str]:
+    return [label['label'] for record in _records(server)
+            for label in record.get('labels') or []]
+
+
+@XFAIL_REPLACE
+def test_replace_writes_a_corrected_hand_file(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    server = _server('t1')
+    hand = _hand_dir(tmp_path, t1=GOOD)
+    _run(server, hand, '--write', capsys=capsys)
+    (hand / 't1' / 'article.txt.ann').write_text(CORRECTED)
+    code, report, _ = _run(server, hand, '--write', '--replace',
+                           capsys=capsys)
+    assert code == 0
+    assert (report['replaced'], report['conflicts']) == (1, [])
+    assert 'Misc-exposition' in _labels(server)
+    assert 'Page-header' not in _labels(server)
+    digest = hashlib.sha256(CORRECTED.encode('utf-8')).hexdigest()
+    assert {r['source_digest'] for r in _records(server)} == {digest}
+
+
+@XFAIL_REPLACE
+def test_replace_without_write_writes_nothing(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    server = _server('t1')
+    hand = _hand_dir(tmp_path, t1=GOOD)
+    _run(server, hand, '--write', capsys=capsys)
+    before = _records(server)
+    (hand / 't1' / 'article.txt.ann').write_text(CORRECTED)
+    code, report, _ = _run(server, hand, '--replace', capsys=capsys)
+    assert code == 0
+    assert report['replaced'] == 1
+    assert _records(server) == before
+
+
+@XFAIL_REPLACE
+def test_replace_leaves_an_edited_document_as_a_conflict(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    server = _server('t1', 't2')
+    hand = _hand_dir(tmp_path, t1=GOOD, t2=GOOD)
+    _run(server, hand, '--write', capsys=capsys)
+    store = server[STORE]
+    for doc_id in sorted(store):
+        if store[doc_id]['training_id'] == 't1':
+            store.save(dict(store[doc_id], edited_at=NOW))
+    edited = [r for r in _records(server) if r['training_id'] == 't1']
+    for tid in ('t1', 't2'):
+        (hand / tid / 'article.txt.ann').write_text(CORRECTED)
+    code, report, _ = _run(server, hand, '--write', '--replace',
+                           capsys=capsys)
+    assert code == 1
+    assert report['conflicts'] == ['t1']
+    assert report['replaced'] == 1
+    assert [r for r in _records(server)
+            if r['training_id'] == 't1'] == edited
+
+
+@XFAIL_REPLACE
+def test_without_replace_the_report_counts_none_replaced(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, report, _ = _run(_server('t1'), _hand_dir(tmp_path, t1=GOOD),
+                        capsys=capsys)
+    assert report['replaced'] == 0
+
+
+@XFAIL_REPLACE
+def test_replace_and_check_labels_contradict(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    hand = _hand_dir(tmp_path, t1=GOOD)
+    with pytest.raises(SystemExit):
+        import_hand_labels.main(['--hand-dir', str(hand), '--check-labels',
+                                 '--replace'], server=FakeServer())
+    assert '--check-labels and --replace contradict' in (
+        capsys.readouterr().err)

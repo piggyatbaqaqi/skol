@@ -39,6 +39,10 @@ ALL_LAYERS = 'active'
 WRITE = 'write'
 SKIP = 'skip'
 CONFLICT = 'conflict'
+REPLACE = 'replace'
+# A record field an editor of the store sets; --replace never
+# overwrites a record that has it.
+EDITED_AT = 'edited_at'
 
 # Characters of a text digest kept in a label.
 DIGEST_LENGTH = 16
@@ -137,7 +141,8 @@ def hand_records(ingest_id: str, document: Document,
 
 
 def plan_import(existing: Optional[Mapping[str, Any]],
-                record: Mapping[str, Any]) -> str:
+                record: Mapping[str, Any], *, replace: bool = False
+                ) -> str:
     """WRITE a new record, SKIP one already imported from the same
     source file onto the same document, CONFLICT otherwise: after the
     import the store holds the edits, so a changed source never

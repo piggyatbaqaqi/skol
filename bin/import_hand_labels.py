@@ -83,6 +83,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help=f'says which are gold (default {GOLDEN_DB})')
     parser.add_argument('--write', action='store_true',
                         help='write the records (default: report only)')
+    parser.add_argument('--replace', action='store_true',
+                        help='overwrite records imported from an older '
+                             'version of a hand file, unless the store '
+                             'has edited them')
     parser.add_argument('--check-labels', action='store_true',
                         help='only check the files\' labels against the '
                              'label set; no CouchDB, no alignment')
