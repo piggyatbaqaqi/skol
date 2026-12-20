@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from typing import List
+from typing import List, Tuple
 
 from ingestors.document_model import Assertion, Block, Document
 
@@ -44,20 +44,91 @@ CAPTION_TEXT_ORIGIN = 'caption-text'
 CAPTION_TAG = 'Figure-caption'
 CAPTION_LABEL_SET = 'hand-v2'
 
-# Whole words, followed by a full stop or a space.
-_WORDS = (r'text-figs?|figs?|figures?|figura|plates?|planche|abbildung'
-          r'|tafel|l[aá]mina')
-# Abbreviations, which need their full stop.  The Latin ones (operator,
-# 2026-12-19): ic., icon., t., f., fig., del., pict., imag.  Not tab.,
-# which is a table in English, and the Latin tabula is taken the same.
-_ABBREVIATIONS = r'pl|abb|taf|l[aá]m|icon|ic|del|pict|imag'
-# One-letter abbreviations take only Arabic numbers, so initials
-# ("F.L. Tai", "T.C. Harrington") don't read as a Roman numeral.
-_LETTERS = r't|f'
+# ---------------------------------------------------------------------
+# The vocabulary, as tables.  Every entry is plain text, matched without
+# regard to case; a space matches any run of white space.  To add a
+# language, add its words to the tables (with a source example in the
+# tests); nothing else needs to change.
+# ---------------------------------------------------------------------
+
+# Whole figure words, followed by a full stop or a space.  They may
+# number with Arabic or Roman numerals, or a letter ("Fig. A.").
+FIGURE_WORDS = (
+    'text-fig', 'text-figs', 'fig', 'figs', 'figure', 'figures',
+    'figura', 'plate', 'plates', 'colour plate', 'colour plates',
+    'color plate', 'color plates', 'planche', 'abbildung', 'tafel',
+    'lamina', 'lámina',
+)
+
+# Abbreviations, which need their full stop, and number with Arabic or
+# Roman numerals but not a letter, so "Pl. A. Smith" stays a name.  The
+# Latin ones (operator, 2026-12-19): ic., icon., t., f., fig., del.,
+# pict., imag.  Not tab., which is a table in English, and the Latin
+# tabula is taken the same.
+FIGURE_ABBREVIATIONS = (
+    'pl', 'abb', 'taf', 'lam', 'lám', 'icon', 'ic', 'del', 'pict', 'imag',
+)
 
 # Words that number only with Arabic figures, so a photographer's
 # credit ("Photo A. H. Smith.") stays a credit.
-_ARABIC_WORDS = r'photos?|carte'
+ARABIC_FIGURE_WORDS = ('photo', 'photos', 'carte')
+
+# Words that may stand without a number before the caption text
+# ("Figure. Candelabrochaete adnata.").
+UNNUMBERED_FIGURE_WORDS = ('figure',)
+
+# One-letter abbreviations, which need their full stop and take only
+# Arabic numbers, so initials ("F.L. Tai", "T.C. Harrington") don't
+# read as a Roman numeral.
+LETTER_ABBREVIATIONS = ('t', 'f')
+
+# Words that join figure numbers in a list ("7 and 8", "7 et 8").
+LIST_JOINERS = ('and', 'et', 'und', 'y')
+
+# Words that may follow the first reference as a further one ("Plate
+# 1. Nos. 1&2."), never as an opener.
+FURTHER_REFERENCE_WORDS = ('no', 'nos')
+
+# A parenthesis after the figure number that holds one of these makes a
+# figure page's title a caption: "Fig. 22 (legend on p. 413)."
+LEGEND_POINTER_WORDS = ('legend',)
+
+# A figure-legend section heading: a noun, a link, an optional article
+# and an object ("EXPLANATION OF FIGURES", "Legends to the plates"), or
+# a whole phrase ("FIGURE LEGENDS").  Figure numbers, a parenthesis and
+# punctuation may follow on the same line.
+LEGEND_HEADING_NOUNS = (
+    'explanation', 'explanations', 'legend', 'legends', 'caption',
+    'captions',
+)
+LEGEND_HEADING_LINKS = ('of', 'to', 'for')
+LEGEND_HEADING_ARTICLES = ('the',)
+LEGEND_HEADING_OBJECTS = (
+    'figure', 'figures', 'plate', 'plates', 'illustration',
+    'illustrations', 'text-figure', 'text-figures',
+)
+LEGEND_HEADING_PHRASES = (
+    'figure legend', 'figure legends', 'plate legend', 'plate legends',
+)
+
+# A scale-bar statement ("Bar = 10 µm", "Scale bars: A = 5 mm").
+SCALE_BAR_WORDS = ('bar', 'bars')
+SCALE_BAR_PREFIXES = ('scale',)
+
+
+def _alternation(words: Tuple[str, ...]) -> str:
+    """A case-insensitive alternation of ``words``, longest first so a
+    word never loses to its own prefix; spaces match white space."""
+    ordered = sorted(set(words), key=lambda w: (-len(w), w))
+    return r'(?i:' + '|'.join(re.escape(w).replace(r'\ ', r'\s+')
+                              for w in ordered) + r')'
+
+
+_WORDS = _alternation(FIGURE_WORDS)
+_ABBREVIATIONS = _alternation(FIGURE_ABBREVIATIONS)
+_ARABIC_WORDS = _alternation(ARABIC_FIGURE_WORDS)
+_LETTERS = _alternation(LETTER_ABBREVIATIONS)
+_JOINERS = _alternation(LIST_JOINERS)
 
 
 # A range's dash: a hyphen, en or em dash, or a double hyphen ("1--4").
@@ -70,7 +141,7 @@ def _figures(item: str) -> str:
     one = r'(?:' + item + r')(?![A-Za-z])'
     span = (one + r'(?:\s*' + _DASH + r'\s*(?:' + one
             + r'|[A-Za-z](?![A-Za-z])))?')
-    joins = r'(?:,\s*(?:and|et|und|y)|,|&|\+|and|et|und|y)'
+    joins = r'(?:,\s*' + _JOINERS + r'|,|&|\+|' + _JOINERS + r')'
     return span + r'(?:\s*' + joins + r'\s*' + span + r')*'
 
 
@@ -81,23 +152,39 @@ _ARABIC_ITEM = r'\d+[A-Za-z]?'
 # a - j."); abbreviations may not, so "Pl. A. Smith" stays a name.
 _WORD_ITEM = _ANY_ITEM + r'|[A-Za-z]'
 _OPENER = re.compile(
-    r'\s*(?:(?i:' + _WORDS + r'|colou?r\s+plates?)(?:\.\s*|\s+)'
-    + _figures(_WORD_ITEM)
-    + r'|(?i:' + _ABBREVIATIONS + r')\.\s*' + _figures(_ANY_ITEM)
-    + r'|(?i:' + _ARABIC_WORDS + r')(?:\.\s*|\s+)'
-    + _figures(_ARABIC_ITEM)
-    + r'|(?i:' + _LETTERS + r')\.\s*' + _figures(_ARABIC_ITEM) + r')')
+    r'\s*(?:' + _WORDS + r'(?:\.\s*|\s+)' + _figures(_WORD_ITEM)
+    + r'|' + _ABBREVIATIONS + r'\.\s*' + _figures(_ANY_ITEM)
+    + r'|' + _ARABIC_WORDS + r'(?:\.\s*|\s+)' + _figures(_ARABIC_ITEM)
+    + r'|' + _LETTERS + r'\.\s*' + _figures(_ARABIC_ITEM) + r')')
 
 # "Figure." with no number, before its caption text.
-_UNNUMBERED = re.compile(r'\s*(?i:figure)\.\s+[A-Z]')
+_UNNUMBERED = re.compile(r'\s*' + _alternation(UNNUMBERED_FIGURE_WORDS)
+                         + r'\.\s+[A-Z]')
 
 # A scale-bar statement: "Bar = 10 µm", "Bars= 2 cm", "Scale bars: A =
 # 5 mm", "bars a, b = 20 µm", "Scale bar 10 µm".  509 of the 516 hand
 # blocks with one are captions (hand-v2, 2026-12-20).
+_BAR = (r'\b(?:' + _alternation(SCALE_BAR_PREFIXES) + r'\s+)?'
+        + _alternation(SCALE_BAR_WORDS) + r'\b')
 _SCALE_BAR = re.compile(
-    r'(?i:\b(?:scale\s+)?bars?\b\s*'
-    r'(?:[a-z](?![a-z])(?:\s*(?:[-–,]|and)\s*[a-z](?![a-z]))*\s*)?[=:]'
-    r'|\bscale\s+bars?\s*\d)')
+    _BAR + r'\s*(?i:[a-z](?![a-z])(?:\s*(?:[-–,]|' + _JOINERS + r')\s*[a-z](?![a-z]))*'
+    r'\s*)?[=:]'
+    r'|\b' + _alternation(SCALE_BAR_PREFIXES) + r'\s+'
+    + _alternation(SCALE_BAR_WORDS) + r'\s*\d')
+
+# A figure-legend section heading, then figure numbers (Arabic or upper-
+# case Roman), punctuation and a parenthesis on the rest of its line.
+_LEGEND_HEADING = re.compile(
+    r'\s*(?:' + _alternation(LEGEND_HEADING_NOUNS) + r'\s+'
+    + _alternation(LEGEND_HEADING_LINKS) + r'\s+(?:'
+    + _alternation(LEGEND_HEADING_ARTICLES) + r'\s+)?'
+    + _alternation(LEGEND_HEADING_OBJECTS)
+    + r'|' + _alternation(LEGEND_HEADING_PHRASES) + r')(?![A-Za-z])'
+    r'(?:[^\S\n]|\d|[IVXLC]+\b|[-–—,;.:&*]|'
+    + _JOINERS + r'(?![A-Za-z]))*'
+    r'(?:\([^)\n]*\))?[^\S\n]*[.:*]*[^\S\n]*(?:\n|$)')
+_LEGEND_POINTER = re.compile(r'\b' + _alternation(LEGEND_POINTER_WORDS)
+                             + r'\b')
 
 # A line break after the figure number, then a panel label.
 _PANEL_LINE = re.compile(r'[ \t]*\n\s*[A-Za-z][.)]\s+\S')
@@ -113,8 +200,9 @@ _PANELS = re.compile(r'[.,]?\s*' + _PANEL
 # A further reference after the first ("Plate 1.", "Nos. 1&2."); No.
 # and Nos. count only here, never as an opener.
 _REFERENCE = re.compile(
-    r'[.,;]?\s*(?:(?i:' + _WORDS + r'|nos?)(?:\.\s*|\s+)'
-    r'|(?i:' + _ABBREVIATIONS + r')\.\s*)' + _figures(_ANY_ITEM))
+    r'[.,;]?\s*(?:(?:' + _WORDS + r'|'
+    + _alternation(FURTHER_REFERENCE_WORDS) + r')(?:\.\s*|\s+)'
+    r'|' + _ABBREVIATIONS + r'\.\s*)' + _figures(_ANY_ITEM))
 
 
 def _references_end(text: str, start: int) -> int:
@@ -139,13 +227,14 @@ def is_legend_heading(text: str) -> bool:
     1-12 (on pages 435-446)"), alone or on its own first line.  The
     operator ruled (2026-12-20) that such a heading is a caption: it
     is about illustrations, and that it is a heading is position."""
-    raise NotImplementedError
+    return _LEGEND_HEADING.match(text) is not None
 
 
 def is_caption_text(text: str) -> bool:
     """Whether ``text`` reads like a figure caption: it opens like one,
-    or it states a scale bar."""
-    if _SCALE_BAR.search(text) or _UNNUMBERED.match(text):
+    it states a scale bar, or it heads a section of legends."""
+    if (_SCALE_BAR.search(text) or _UNNUMBERED.match(text)
+            or is_legend_heading(text)):
         return True
     match = _OPENER.match(text)
     if match is None:
@@ -157,7 +246,7 @@ def is_caption_text(text: str) -> bool:
         return _PANEL_LINE.match(rest) is not None
     parenthesis = _PARENTHESIS.match(rest)
     if parenthesis is not None:
-        if 'legend' in parenthesis.group().lower():
+        if _LEGEND_POINTER.search(parenthesis.group()):
             return True     # a figure page's title: "(legend on p. 4)"
         rest = rest[parenthesis.end():]
     rest = rest[_references_end(rest, 0):].lstrip()

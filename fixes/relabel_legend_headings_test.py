@@ -20,9 +20,6 @@ from relabel_legend_headings import (  # type: ignore[import]  # noqa: E402
     retag_legend_headings,
 )
 
-PENDING = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                            reason='fix not implemented yet')
-
 
 def test_the_tag() -> None:
     assert FIGURE_CAPTION == 'Figure-caption'
@@ -44,7 +41,6 @@ RETAGGED = ('[@EXPLANATION OF FIGURES#Figure-caption*]\n'
             '#Misc-exposition*]\n')
 
 
-@PENDING
 def test_retags_legend_headings_only() -> None:
     """Headings that are already captions, other captions, and prose
     that starts like a heading are left alone."""
@@ -57,14 +53,12 @@ def test_retags_legend_headings_only() -> None:
     ]
 
 
-@PENDING
 def test_keeps_whitespace_inside_the_brackets() -> None:
     ann = '[@ EXPLANATION OF FIGURES * #Misc-exposition*]'
     assert retag_legend_headings(ann)[0] == (
         '[@ EXPLANATION OF FIGURES * #Figure-caption*]')
 
 
-@PENDING
 def test_any_old_label_is_retagged() -> None:
     ann = '[@FIGURE LEGENDS#Page-header*]\n'
     assert retag_legend_headings(ann) == (
@@ -72,13 +66,11 @@ def test_any_old_label_is_retagged() -> None:
         [Retag(line=1, old='Page-header', text='FIGURE LEGENDS')])
 
 
-@PENDING
 def test_leaves_a_file_without_headings_alone() -> None:
     ann = '[@Fig. 1. Spores.#Figure-caption*]\n'
     assert retag_legend_headings(ann) == (ann, [])
 
 
-@PENDING
 def test_is_idempotent() -> None:
     retagged, _ = retag_legend_headings(ANN)
     assert retag_legend_headings(retagged) == (retagged, [])
@@ -122,7 +114,6 @@ def test_parser_is_strict() -> None:
         build_parser().parse_args(['--wirte'])
 
 
-@PENDING
 def test_default_is_a_dry_run(tmp_path: Path,
                               capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN, t2=CLEAN)
@@ -134,7 +125,6 @@ def test_default_is_a_dry_run(tmp_path: Path,
     assert _read(hand, 't1') == ANN
 
 
-@PENDING
 def test_write_rewrites_only_changed_files(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN, t2=CLEAN)
@@ -145,7 +135,6 @@ def test_write_rewrites_only_changed_files(
     assert (hand / 't2' / 'article.txt.ann').stat().st_mtime_ns == before
 
 
-@PENDING
 def test_second_run_changes_nothing(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN)
@@ -154,7 +143,6 @@ def test_second_run_changes_nothing(
     assert (report['changed'], report['spans']) == (0, 0)
 
 
-@PENDING
 def test_review_lists_the_retagged_spans(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=ANN)
@@ -169,7 +157,6 @@ def test_review_lists_the_retagged_spans(
     ]
 
 
-@PENDING
 def test_hand_dir_from_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -179,7 +166,6 @@ def test_hand_dir_from_the_environment(
     assert report['files'] == 1
 
 
-@PENDING
 def test_cli_beats_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:

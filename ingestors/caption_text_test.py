@@ -489,11 +489,7 @@ NOT_LEGEND_HEADINGS = [
     '',
 ]
 
-PENDING_R9 = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                               reason='is_legend_heading not implemented')
 
-
-@PENDING_R9
 @pytest.mark.parametrize('text', LEGEND_HEADINGS)
 def test_legend_headings(text: str) -> None:
     """A heading alone, with its figure numbers or a parenthesis, or on
@@ -501,7 +497,6 @@ def test_legend_headings(text: str) -> None:
     assert is_legend_heading(text)
 
 
-@PENDING_R9
 @pytest.mark.parametrize('text', NOT_LEGEND_HEADINGS)
 def test_not_legend_headings(text: str) -> None:
     """Prose that starts the same way, a map's key, and the bare words
@@ -509,7 +504,6 @@ def test_not_legend_headings(text: str) -> None:
     assert not is_legend_heading(text)
 
 
-@pytest.mark.xfail(strict=True, reason='R9 not implemented yet')
 @pytest.mark.parametrize('text', LEGEND_HEADINGS)
 def test_r9_legend_headings_are_captions(text: str) -> None:
     assert is_caption_text(text)
