@@ -22,11 +22,11 @@
       "documents": 172,
       "scores": {
         "Page-header": {
-          "hand": 1406,
+          "hand": 1405,
           "predicted": 1917,
-          "agreed": 1363,
-          "precision": 0.7110067814293166,
-          "recall": 0.9694167852062588,
+          "agreed": 1364,
+          "precision": 0.711528429838289,
+          "recall": 0.9708185053380783,
           "dropped": 22,
           "mixed": 7,
           "missed_as": [
@@ -40,7 +40,7 @@
             ],
             [
               "caption",
-              10
+              8
             ],
             [
               "footnote",
@@ -53,17 +53,17 @@
           ]
         },
         "Figure-caption": {
-          "hand": 630,
+          "hand": 637,
           "predicted": 584,
-          "agreed": 563,
-          "precision": 0.964041095890411,
-          "recall": 0.8936507936507937,
+          "agreed": 569,
+          "precision": 0.9743150684931506,
+          "recall": 0.8932496075353218,
           "dropped": 6,
-          "mixed": 10,
+          "mixed": 11,
           "missed_as": [
             [
               "paragraph",
-              43
+              44
             ],
             [
               "list_item",
@@ -242,11 +242,11 @@
       "by_split": {
         "train": {
           "Page-header": {
-            "hand": 1406,
+            "hand": 1405,
             "predicted": 1917,
-            "agreed": 1363,
-            "precision": 0.7110067814293166,
-            "recall": 0.9694167852062588,
+            "agreed": 1364,
+            "precision": 0.711528429838289,
+            "recall": 0.9708185053380783,
             "dropped": 22,
             "mixed": 7,
             "missed_as": [
@@ -260,7 +260,7 @@
               ],
               [
                 "caption",
-                10
+                8
               ],
               [
                 "footnote",
@@ -273,17 +273,17 @@
             ]
           },
           "Figure-caption": {
-            "hand": 630,
+            "hand": 637,
             "predicted": 584,
-            "agreed": 563,
-            "precision": 0.964041095890411,
-            "recall": 0.8936507936507937,
+            "agreed": 569,
+            "precision": 0.9743150684931506,
+            "recall": 0.8932496075353218,
             "dropped": 6,
-            "mixed": 10,
+            "mixed": 11,
             "missed_as": [
               [
                 "paragraph",
-                43
+                44
               ],
               [
                 "list_item",
@@ -463,11 +463,11 @@
       "masthead_blocks": 457,
       "without_masthead": {
         "Page-header": {
-          "hand": 1404,
+          "hand": 1403,
           "predicted": 1466,
-          "agreed": 1363,
-          "precision": 0.9297407912687585,
-          "recall": 0.9707977207977208,
+          "agreed": 1364,
+          "precision": 0.9304229195088677,
+          "recall": 0.9722024233784747,
           "dropped": 22,
           "mixed": 7,
           "missed_as": [
@@ -481,7 +481,7 @@
             ],
             [
               "caption",
-              10
+              8
             ],
             [
               "list_item",
@@ -490,17 +490,17 @@
           ]
         },
         "Figure-caption": {
-          "hand": 630,
+          "hand": 637,
           "predicted": 584,
-          "agreed": 563,
-          "precision": 0.964041095890411,
-          "recall": 0.8936507936507937,
+          "agreed": 569,
+          "precision": 0.9743150684931506,
+          "recall": 0.8932496075353218,
           "dropped": 6,
-          "mixed": 10,
+          "mixed": 11,
           "missed_as": [
             [
               "paragraph",
-              43
+              44
             ],
             [
               "list_item",
@@ -678,11 +678,11 @@
       },
       "with_caption_text": {
         "Page-header": {
-          "hand": 1406,
+          "hand": 1405,
           "predicted": 1912,
-          "agreed": 1363,
-          "precision": 0.7128661087866108,
-          "recall": 0.9694167852062588,
+          "agreed": 1364,
+          "precision": 0.7133891213389121,
+          "recall": 0.9708185053380783,
           "dropped": 22,
           "mixed": 7,
           "missed_as": [
@@ -699,10 +699,6 @@
               8
             ],
             [
-              "caption-text",
-              2
-            ],
-            [
               "footnote",
               2
             ],
@@ -713,13 +709,13 @@
           ]
         },
         "Figure-caption": {
-          "hand": 630,
-          "predicted": 603,
-          "agreed": 576,
-          "precision": 0.9552238805970149,
-          "recall": 0.9142857142857143,
+          "hand": 637,
+          "predicted": 600,
+          "agreed": 583,
+          "precision": 0.9716666666666667,
+          "recall": 0.9152276295133438,
           "dropped": 6,
-          "mixed": 10,
+          "mixed": 11,
           "missed_as": [
             [
               "paragraph",
@@ -900,17 +896,17 @@
       "documents": 18,
       "scores": {
         "Page-header": {
-          "hand": 46,
+          "hand": 41,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
           "recall": 0.0,
-          "dropped": 2194,
+          "dropped": 2202,
           "mixed": 65,
           "missed_as": [
             [
               "paragraph",
-              40
+              35
             ],
             [
               "list_item",
@@ -919,17 +915,17 @@
           ]
         },
         "Figure-caption": {
-          "hand": 1270,
+          "hand": 1352,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
           "recall": 0.0,
-          "dropped": 188,
-          "mixed": 152,
+          "dropped": 184,
+          "mixed": 154,
           "missed_as": [
             [
               "paragraph",
-              1256
+              1338
             ],
             [
               "figure",
@@ -948,7 +944,7 @@
           "precision": 0.8762886597938144,
           "recall": 0.07555555555555556,
           "dropped": 292,
-          "mixed": 115,
+          "mixed": 114,
           "missed_as": [
             [
               "paragraph",
@@ -961,7 +957,7 @@
           ]
         },
         "Key": {
-          "hand": 950,
+          "hand": 948,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
@@ -975,7 +971,7 @@
             ],
             [
               "paragraph",
-              398
+              396
             ],
             [
               "table",
@@ -984,7 +980,7 @@
           ]
         },
         "Bibliography": {
-          "hand": 3396,
+          "hand": 3394,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
@@ -994,7 +990,7 @@
           "missed_as": [
             [
               "paragraph",
-              2738
+              2736
             ],
             [
               "list_item",
@@ -1044,17 +1040,17 @@
       "by_split": {
         "train": {
           "Page-header": {
-            "hand": 46,
+            "hand": 41,
             "predicted": 0,
             "agreed": 0,
             "precision": null,
             "recall": 0.0,
-            "dropped": 2194,
+            "dropped": 2202,
             "mixed": 65,
             "missed_as": [
               [
                 "paragraph",
-                40
+                35
               ],
               [
                 "list_item",
@@ -1063,17 +1059,17 @@
             ]
           },
           "Figure-caption": {
-            "hand": 1270,
+            "hand": 1352,
             "predicted": 0,
             "agreed": 0,
             "precision": null,
             "recall": 0.0,
-            "dropped": 188,
-            "mixed": 152,
+            "dropped": 184,
+            "mixed": 154,
             "missed_as": [
               [
                 "paragraph",
-                1256
+                1338
               ],
               [
                 "figure",
@@ -1092,7 +1088,7 @@
             "precision": 0.8762886597938144,
             "recall": 0.07555555555555556,
             "dropped": 292,
-            "mixed": 115,
+            "mixed": 114,
             "missed_as": [
               [
                 "paragraph",
@@ -1105,7 +1101,7 @@
             ]
           },
           "Key": {
-            "hand": 950,
+            "hand": 948,
             "predicted": 0,
             "agreed": 0,
             "precision": null,
@@ -1119,7 +1115,7 @@
               ],
               [
                 "paragraph",
-                398
+                396
               ],
               [
                 "table",
@@ -1128,7 +1124,7 @@
             ]
           },
           "Bibliography": {
-            "hand": 3396,
+            "hand": 3394,
             "predicted": 0,
             "agreed": 0,
             "precision": null,
@@ -1138,7 +1134,7 @@
             "missed_as": [
               [
                 "paragraph",
-                2738
+                2736
               ],
               [
                 "list_item",
@@ -1189,17 +1185,17 @@
       "masthead_blocks": 0,
       "without_masthead": {
         "Page-header": {
-          "hand": 46,
+          "hand": 41,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
           "recall": 0.0,
-          "dropped": 2194,
+          "dropped": 2202,
           "mixed": 65,
           "missed_as": [
             [
               "paragraph",
-              40
+              35
             ],
             [
               "list_item",
@@ -1208,17 +1204,17 @@
           ]
         },
         "Figure-caption": {
-          "hand": 1270,
+          "hand": 1352,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
           "recall": 0.0,
-          "dropped": 188,
-          "mixed": 152,
+          "dropped": 184,
+          "mixed": 154,
           "missed_as": [
             [
               "paragraph",
-              1256
+              1338
             ],
             [
               "figure",
@@ -1237,7 +1233,7 @@
           "precision": 0.8762886597938144,
           "recall": 0.07555555555555556,
           "dropped": 292,
-          "mixed": 115,
+          "mixed": 114,
           "missed_as": [
             [
               "paragraph",
@@ -1250,7 +1246,7 @@
           ]
         },
         "Key": {
-          "hand": 950,
+          "hand": 948,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
@@ -1264,7 +1260,7 @@
             ],
             [
               "paragraph",
-              398
+              396
             ],
             [
               "table",
@@ -1273,7 +1269,7 @@
           ]
         },
         "Bibliography": {
-          "hand": 3396,
+          "hand": 3394,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
@@ -1283,7 +1279,7 @@
           "missed_as": [
             [
               "paragraph",
-              2738
+              2736
             ],
             [
               "list_item",
@@ -1332,21 +1328,17 @@
       },
       "with_caption_text": {
         "Page-header": {
-          "hand": 46,
+          "hand": 41,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
           "recall": 0.0,
-          "dropped": 2194,
+          "dropped": 2202,
           "mixed": 65,
           "missed_as": [
             [
               "paragraph",
-              34
-            ],
-            [
-              "caption-text",
-              6
+              35
             ],
             [
               "list_item",
@@ -1355,17 +1347,17 @@
           ]
         },
         "Figure-caption": {
-          "hand": 1270,
-          "predicted": 1126,
-          "agreed": 1030,
-          "precision": 0.9147424511545293,
-          "recall": 0.8110236220472441,
-          "dropped": 188,
-          "mixed": 152,
+          "hand": 1352,
+          "predicted": 1110,
+          "agreed": 1106,
+          "precision": 0.9963963963963964,
+          "recall": 0.8180473372781065,
+          "dropped": 184,
+          "mixed": 154,
           "missed_as": [
             [
               "paragraph",
-              227
+              233
             ],
             [
               "figure",
@@ -1384,24 +1376,20 @@
           "precision": 0.8762886597938144,
           "recall": 0.07555555555555556,
           "dropped": 292,
-          "mixed": 115,
+          "mixed": 114,
           "missed_as": [
             [
               "paragraph",
-              771
+              775
             ],
             [
               "list_item",
               265
-            ],
-            [
-              "caption-text",
-              4
             ]
           ]
         },
         "Key": {
-          "hand": 950,
+          "hand": 948,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
@@ -1418,17 +1406,13 @@
               396
             ],
             [
-              "caption-text",
-              2
-            ],
-            [
               "table",
               1
             ]
           ]
         },
         "Bibliography": {
-          "hand": 3396,
+          "hand": 3394,
           "predicted": 0,
           "agreed": 0,
           "precision": null,
@@ -1443,10 +1427,6 @@
             [
               "list_item",
               658
-            ],
-            [
-              "caption-text",
-              2
             ]
           ]
         },
