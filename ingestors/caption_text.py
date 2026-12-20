@@ -133,6 +133,15 @@ def _references_end(text: str, start: int) -> int:
 _DELIMITERS = frozenset('.:-–—)')
 
 
+def is_legend_heading(text: str) -> bool:
+    """Whether ``text`` is the heading of a figure-legend section
+    ("EXPLANATION OF FIGURES", "FIGURE LEGENDS", "Legends to Figures
+    1-12 (on pages 435-446)"), alone or on its own first line.  The
+    operator ruled (2026-12-20) that such a heading is a caption: it
+    is about illustrations, and that it is a heading is position."""
+    raise NotImplementedError
+
+
 def is_caption_text(text: str) -> bool:
     """Whether ``text`` reads like a figure caption: it opens like one,
     or it states a scale bar."""
