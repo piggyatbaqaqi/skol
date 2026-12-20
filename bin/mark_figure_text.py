@@ -18,15 +18,24 @@ whether the files were written.
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from env_config import common_parser  # noqa: E402
-from import_hand_labels import DEFAULT_HAND_DIR  # noqa: E402
+from import_hand_labels import (  # noqa: E402
+    DEFAULT_HAND_DIR,
+    HAND_FILE,
+    hand_dir,
+)
+from ingestors.figure_text import mark_figure_text  # noqa: E402
+
+REVIEW_HEADER = ('training_id', 'line', 'text')
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -48,7 +57,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     """Run the pass; 0 on success."""
-    raise NotImplementedError
+    args = build_parser().parse_args(argv)
+    files = sorted(hand_dir(args).glob('*/' + HAND_FILE))
+    rows: List[Tuple[str, int, str]] = []
+    changed = 0
+    for path in files:
+        text = path.read_text(encoding='utf-8')
+        marked, spans = mark_figure_text(text)
+        if not spans:
+            continue
+        changed += 1
+        rows += [(path.parent.name, span.line, ' '.join(span.text.split()))
+                 for span in spans]
+        if args.write:
+            path.write_text(marked, encoding='utf-8')
+    if args.review is not None:
+        with args.review.open('w', newline='', encoding='utf-8') as out:
+            writer = csv.writer(out, delimiter='\t', lineterminator='\n')
+            writer.writerow(REVIEW_HEADER)
+            writer.writerows(rows)
+    print(json.dumps({'files': len(files), 'changed': changed,
+                      'spans': len(rows), 'written': args.write},
+                     indent=2))
+    return 0
 
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
 {
   "version": "hand-v2",
   "date": "2026-12-17",
-  "description": "The reviewed 18-label vocabulary of skol_training_v2 (190 hand-labelled documents, 81 949 spans): v4 without New-combinations, which no hand document uses. The raw data/annotated files are hand-v1, a frozen archive (E6-0a, operator 2026-12-17; provenance in docs/couchdbs.md).",
+  "description": "The reviewed 19-label vocabulary of skol_training_v2 (190 hand-labelled documents, 81 949 spans): v4 without New-combinations, which no hand document uses, plus Figure-text, text OCR read from inside a figure (a layout tag; treatment folds it into Misc-exposition; amended in place, operator 2026-12-20). The raw data/annotated files are hand-v1, a frozen archive (E6-0a, operator 2026-12-17; provenance in docs/couchdbs.md).",
   "tags": [
     "Nomenclature",
     "Description",
@@ -15,6 +15,7 @@
     "Notes",
     "Key",
     "Figure-caption",
+    "Figure-text",
     "Bibliography",
     "Table",
     "Index",
@@ -58,6 +59,7 @@
       "members": [
         "Page-header",
         "Figure-caption",
+        "Figure-text",
         "Table",
         "Key",
         "Bibliography",
@@ -96,6 +98,7 @@
         "Notes",
         "Key",
         "Figure-caption",
+        "Figure-text",
         "Bibliography",
         "Table",
         "Index",

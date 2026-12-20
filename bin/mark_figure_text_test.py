@@ -14,9 +14,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mark_figure_text  # noqa: E402
 
-PENDING = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                            reason='mark_figure_text not implemented yet')
-
 NOISY = ('[@Mycotaxon 118#Page-header*]\n'
          '[@QUQO\nu)\n\nFig. 1. Spores of Amanita nova.#Figure-caption*]\n')
 MARKED = ('[@Mycotaxon 118#Page-header*]\n'
@@ -56,7 +53,6 @@ def test_parser_is_strict() -> None:
         mark_figure_text.build_parser().parse_args(['--wirte'])
 
 
-@PENDING
 def test_default_is_a_dry_run(tmp_path: Path,
                               capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=NOISY, t2=CLEAN)
@@ -67,7 +63,6 @@ def test_default_is_a_dry_run(tmp_path: Path,
     assert _read(hand, 't1') == NOISY
 
 
-@PENDING
 def test_write_rewrites_only_changed_files(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=NOISY, t2=CLEAN)
@@ -79,7 +74,6 @@ def test_write_rewrites_only_changed_files(
     assert (hand / 't2' / 'article.txt.ann').stat().st_mtime_ns == before
 
 
-@PENDING
 def test_second_run_changes_nothing(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hand = _hand_dir(tmp_path, t1=NOISY)
@@ -89,7 +83,6 @@ def test_second_run_changes_nothing(
     assert _read(hand, 't1') == MARKED
 
 
-@PENDING
 def test_review_lists_the_new_spans(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """One row per new span: its file, the line it starts on in the
@@ -105,7 +98,6 @@ def test_review_lists_the_new_spans(
     assert MARKED.split('\n')[1].startswith('[@QUQO')
 
 
-@PENDING
 def test_hand_dir_from_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -115,7 +107,6 @@ def test_hand_dir_from_the_environment(
     assert report['files'] == 1
 
 
-@PENDING
 def test_cli_beats_the_environment(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:

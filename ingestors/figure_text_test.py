@@ -11,9 +11,6 @@ from ingestors.figure_text import (
     split_caption,
 )
 
-PENDING = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                            reason='Figure-text pass not implemented yet')
-
 
 def test_tags() -> None:
     assert (FIGURE_TEXT_TAG, CAPTION_TAG) == ('Figure-text',
@@ -25,7 +22,6 @@ def test_tags() -> None:
 # ---------------------------------------------------------------------
 
 # Hand spans from the 190 files (2026-12-20), noise above a caption.
-@PENDING
 @pytest.mark.parametrize('text, expected', [
     ('QO\n\nFig. 3. Boidinia luteola (holotype). a) Fruit body section',
      ('QO', 'Fig. 3. Boidinia luteola (holotype). a) Fruit body section')),
@@ -55,7 +51,6 @@ def test_figure_text_above_a_caption(text: str, expected: tuple) -> None:
 
 
 # Wrapped caption and citation text stays in the caption.
-@PENDING
 @pytest.mark.parametrize('text', [
     # A caption that already opens with its figure word.
     'Fig. 3. Spores.\nFig. 4. Basidia.',
@@ -80,14 +75,12 @@ def test_no_figure_text(text: str) -> None:
     assert split_caption(text) is None
 
 
-@PENDING
 def test_figure_word_must_start_the_line() -> None:
     """A figure word inside a line is a reference, not where the
     caption opens."""
     assert split_caption('Ch.\nSee Fig. 4. Coprinus') is None
 
 
-@PENDING
 def test_leading_space_before_the_figure_word() -> None:
     assert split_caption('a b c\n  Fig. 2. Stages of teliospore') == (
         'a b c', '  Fig. 2. Stages of teliospore')
@@ -116,14 +109,12 @@ MARKED = ('[@Mycologia, Vol. 41#Page-header*]\n'
           '[@Spores 8-10 µm.#Description*]\n')
 
 
-@PENDING
 def test_splits_a_caption_span() -> None:
     marked, spans = mark_figure_text(ANN)
     assert marked == MARKED
     assert spans == [FigureTextSpan(line=3, text='QUQO\nu)')]
 
 
-@PENDING
 def test_no_blank_line_between() -> None:
     ann = '[@SE\nFig. 4. Conocybe incarnata.#Figure-caption*]\n'
     assert mark_figure_text(ann) == (
@@ -131,7 +122,6 @@ def test_no_blank_line_between() -> None:
         [FigureTextSpan(line=1, text='SE')])
 
 
-@PENDING
 def test_keeps_whitespace_inside_the_brackets() -> None:
     """The YEDDA pattern allows space after ``[@`` and before ``#``;
     it stays where it was."""
@@ -140,7 +130,6 @@ def test_keeps_whitespace_inside_the_brackets() -> None:
         '[@ SE#Figure-text*]\n[@Fig. 4. Conocybe. #Figure-caption*]')
 
 
-@PENDING
 def test_line_numbers_count_earlier_splits() -> None:
     ann = ('[@ab\n\nFig. 1. Spores.#Figure-caption*]\n'
            '[@cd\nFig. 2. Basidia.#Figure-caption*]\n')
@@ -152,19 +141,16 @@ def test_line_numbers_count_earlier_splits() -> None:
     assert [lines[s.line - 1][:4] for s in spans] == ['[@ab', '[@cd']
 
 
-@PENDING
 def test_only_caption_spans() -> None:
     ann = '[@QUQO\nFig. 1. Spores.#Misc-exposition*]\n'
     assert mark_figure_text(ann) == (ann, [])
 
 
-@PENDING
 def test_leaves_a_file_without_splits_alone() -> None:
     ann = '[@Fig. 1. Spores.#Figure-caption*]\n[@x#Figure-text*]\n'
     assert mark_figure_text(ann) == (ann, [])
 
 
-@PENDING
 def test_is_idempotent() -> None:
     marked, _ = mark_figure_text(ANN)
     assert mark_figure_text(marked) == (marked, [])

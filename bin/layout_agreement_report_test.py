@@ -46,8 +46,8 @@ OLMOCR_BLOCKS: Tuple[Tuple[str, BlockKind, Optional[str], str], ...] = (
     ('Amanita nova', BlockKind.PARAGRAPH, None, 'Nomenclature'),
     ('<table>1</table>', BlockKind.TABLE, None, 'Table'),
 )
-LAYOUT = {'Page-header', 'Figure-caption', 'Table', 'Key', 'Bibliography',
-          'Index', 'ToC-entry'}
+LAYOUT = {'Page-header', 'Figure-caption', 'Figure-text', 'Table', 'Key',
+          'Bibliography', 'Index', 'ToC-entry'}
 
 
 @pytest.fixture(autouse=True)
