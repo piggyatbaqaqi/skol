@@ -105,9 +105,6 @@ def test_ingestors_do_not_support_dry_run_by_default() -> None:
 # dry run.  It still fetches feeds, index pages and BibTeX: that is how
 # it finds out what a real run would store.
 
-DRY_RUN_XFAIL = pytest.mark.xfail(
-    strict=True, reason='https://trello.com/c/0xyea2yW: not implemented')
-
 BASE_WRITERS: List[Type[Ingestor]] = [
     IngentaIngestor, LocalIngentaIngestor, LocalMykowebJournalsIngestor,
     LocalMykowebLiteratureIngestor, MdpiIngestor, MedwinPublishersIngestor,
@@ -210,21 +207,18 @@ class TestDryRunFlag:
 
 class TestDryRun:
 
-    @DRY_RUN_XFAIL
     def test_new_document_is_neither_saved_nor_downloaded(self) -> None:
         ing, db, http = _make(dry_run=True)
         _ingest(ing)
         assert db.writes == 0
         http.get.assert_not_called()
 
-    @DRY_RUN_XFAIL
     def test_existing_document_does_not_get_its_missing_pdf(self) -> None:
         ing, db, http = _make(db=_stored(with_pdf=False), dry_run=True)
         _ingest(ing)
         assert db.writes == 0
         http.get.assert_not_called()
 
-    @DRY_RUN_XFAIL
     def test_local_pdf_is_not_stored(self, tmp_path: Path) -> None:
         """A local mirror needs no download, but storing is a write."""
         (tmp_path / '1.pdf').write_bytes(PDF_BYTES)
@@ -234,7 +228,6 @@ class TestDryRun:
         _ingest(ing)
         assert db.writes == 0
 
-    @DRY_RUN_XFAIL
     def test_reports_a_new_document(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         ing, _db, _http = _make(dry_run=True, verbosity=2)
@@ -242,7 +235,6 @@ class TestDryRun:
         assert (capsys.readouterr().out
                 == f'[dry run] {PDF_URL} (new document)\n')
 
-    @DRY_RUN_XFAIL
     def test_reports_a_missing_pdf(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         ing, _db, _http = _make(db=_stored(with_pdf=False), dry_run=True,
@@ -251,7 +243,6 @@ class TestDryRun:
         assert (capsys.readouterr().out
                 == f'[dry run] {PDF_URL} (PDF for existing document)\n')
 
-    @DRY_RUN_XFAIL
     def test_every_document_is_reported(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         """The first one must not end the run."""
@@ -305,20 +296,17 @@ class TestDryRunByIngestor:
         assert not names & {'db', 'save', 'put_attachment'}
         assert cls._ingest_documents is Ingestor._ingest_documents
 
-    @pytest.mark.parametrize('cls', [
-        pytest.param(cls, marks=DRY_RUN_XFAIL) for cls in BASE_WRITERS])
+    @pytest.mark.parametrize('cls', BASE_WRITERS)
     def test_supports_dry_run(self, cls: Type[Ingestor]) -> None:
         assert cls.SUPPORTS_DRY_RUN is True
 
-    @pytest.mark.parametrize('cls', [
-        pytest.param(cls, marks=DRY_RUN_XFAIL) for cls in BASE_WRITERS])
+    @pytest.mark.parametrize('cls', BASE_WRITERS)
     def test_writes_and_downloads_nothing(self, cls: Type[Ingestor]) -> None:
         ing, db, http = _make(cls, dry_run=True)
         _ingest(ing)
         assert db.writes == 0
         http.get.assert_not_called()
 
-    @DRY_RUN_XFAIL
     def test_rss_run_fetches_the_bibtex_but_no_pdf(self) -> None:
         """End to end through ingest(), for the --rss path."""
         ing, db, http = _make(IngentaIngestor, dry_run=True,
@@ -333,7 +321,6 @@ class TestDryRunByIngestor:
             f'{ARTICLE}?format=bib']
         assert db.writes == 0
 
-    @DRY_RUN_XFAIL
     def test_local_run_writes_nothing(
             self, tmp_path: Path,
             capsys: pytest.CaptureFixture[str]) -> None:

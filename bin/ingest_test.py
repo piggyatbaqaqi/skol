@@ -381,7 +381,7 @@ DRY_RUN_SUPPORTED = {
     'AscomyceteOrgIngestor', 'BhlIngestor', 'NaturalisIngestor',
     'OpenLibraryIngestor', 'PmcIngestor',
 }
-# These write only through the base class, which will honour dry_run
+# These write only through the base class, which honours dry_run
 # for all of them (https://trello.com/c/0xyea2yW).
 DRY_RUN_IN_BASE = {
     'IngentaIngestor', 'LocalIngentaIngestor',
@@ -392,8 +392,6 @@ DRY_RUN_IN_BASE = {
 DRY_RUN_UNSUPPORTED = {
     'CrossrefIngestor', 'InternetArchiveIngestor', 'PensoftIngestor',
 }
-BASE_DRY_RUN_XFAIL = pytest.mark.xfail(
-    strict=True, reason='https://trello.com/c/0xyea2yW: not implemented')
 
 BHL_CONFIG: Dict[str, Any] = {
     'name': 'Buller (BHL)', 'source': 'bhl',
@@ -413,7 +411,6 @@ class TestSupportsDryRun:
     def test_supported(self, name: str) -> None:
         assert ingest.INGESTOR_CLASSES[name].SUPPORTS_DRY_RUN is True
 
-    @BASE_DRY_RUN_XFAIL
     @pytest.mark.parametrize('name', sorted(DRY_RUN_IN_BASE))
     def test_supported_through_the_base_class(self, name: str) -> None:
         assert ingest.INGESTOR_CLASSES[name].SUPPORTS_DRY_RUN is True
@@ -435,7 +432,6 @@ class TestCheckDryRun:
         with pytest.raises(ValueError, match='PensoftIngestor'):
             ingest.check_dry_run(PENSOFT_CONFIG, dry_run=True)
 
-    @BASE_DRY_RUN_XFAIL
     def test_mycotaxon_passes(self) -> None:
         """A registry entry that uses IngentaIngestor."""
         config = ingest.PublicationRegistry.get('mycotaxon')
@@ -534,7 +530,6 @@ class TestMainDryRun:
         assert 'PensoftIngestor' in capsys.readouterr().err
         server.assert_not_called()
 
-    @BASE_DRY_RUN_XFAIL
     def test_rss_is_accepted(self, monkeypatch: pytest.MonkeyPatch) -> None:
         kwargs = _main_accepted(['--rss', 'https://example.org/feed',
                                  '--source', 'ingenta', '--dry-run'],
@@ -542,7 +537,6 @@ class TestMainDryRun:
         assert kwargs['config']['ingestor_class'] == 'IngentaIngestor'
         assert kwargs['dry_run'] is True
 
-    @BASE_DRY_RUN_XFAIL
     def test_local_is_accepted(self, monkeypatch: pytest.MonkeyPatch) -> None:
         kwargs = _main_accepted(['--local', '/nonexistent', '--source',
                                  'ingenta', '--dry-run'], monkeypatch)

@@ -40,6 +40,8 @@ class LocalMykowebJournalsIngestor(Ingestor):
         - "Sydowia Vol22(1-4).pdf" -> volume=22, number="1-4"
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Default root for local mirror
     DEFAULT_ROOT = Path('/data/skol/www/mykoweb.com/systematics/journals')
 

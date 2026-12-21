@@ -45,6 +45,8 @@ class MycosphereIngestor(Ingestor):
         - keywords
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Journal metadata
     ISSN = '2077-7000'
     EISSN = '2077-7019'

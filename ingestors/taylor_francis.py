@@ -41,6 +41,8 @@ class TaylorFrancisIngestor(Ingestor):
         - keywords (from abstract page)
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Base URL for Taylor & Francis
     BASE_URL = 'https://www.tandfonline.com'
 

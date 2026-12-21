@@ -680,7 +680,7 @@ def main() -> int:
 
     if env_config.get('dry_run', False):
         if args.all:
-            parser.error("--dry-run cannot be used with --all: most "
+            parser.error("--dry-run cannot be used with --all: some "
                          "ingestors would write for real (Trello "
                          "hHH7ODMS)")
         if chosen is not None:
