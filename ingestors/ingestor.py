@@ -48,6 +48,7 @@ class Ingestor(ABC):
     verbosity: int
     local_pdf_map: Dict[str, str]
     http_client: RateLimitedHttpClient
+    dry_run: bool
     # What a rerun should retry (a download error, missing metadata),
     # as opposed to a policy skip.  bin/ingest --static counts a source
     # done only when its run leaves this empty.
@@ -66,6 +67,7 @@ class Ingestor(ABC):
         retry_base_wait_time: int = 60,
         retry_backoff_multiplier: float = 2.0,
         http_client: Optional[RateLimitedHttpClient] = None,
+        dry_run: bool = False,
         **kwargs: Any
     ) -> None:
         """
@@ -88,6 +90,9 @@ class Ingestor(ABC):
                 exponential backoff (default: 60)
             retry_backoff_multiplier: Multiplier for exponential backoff (default: 2.0)
             http_client: Optional pre-configured RateLimitedHttpClient instance
+            dry_run: Report what would be stored; download no PDF and
+                write nothing.  Only honoured by ingestors that declare
+                ``SUPPORTS_DRY_RUN``.
             **kwargs: Additional parameters (ignored by base class, used by subclasses)
         """
         self.db = db
@@ -96,6 +101,7 @@ class Ingestor(ABC):
         self.verbosity = verbosity
         self.local_pdf_map = local_pdf_map if local_pdf_map is not None else {}
         self.failures = []
+        self.dry_run = dry_run
 
         # Use provided http_client or create a new one
         if http_client is not None:
