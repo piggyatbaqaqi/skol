@@ -10,6 +10,9 @@ unless ``--write``; ``--review PATH`` writes the retagged spans as a
 TSV (training id, line, rule, old label, new label, text).  A second
 run finds nothing to do.
 
+Refuses to run if any rule names a label outside hand-v2: a new label
+needs the operator's explicit yes first (.claude/skills/hand-retag).
+
 Prints a JSON report: files read, files changed, spans retagged, the
 old labels counted under each rule, and whether the files were written.
 """
@@ -33,7 +36,13 @@ from import_hand_labels import (  # noqa: E402
     HAND_FILE,
     hand_dir,
 )
-from ingestors.hand_retag import RULES, retag_spans  # noqa: E402
+from ingestors.hand_retag import (  # noqa: E402
+    RULES,
+    retag_spans,
+    unknown_labels,
+)
+from ingestors.label_store import HAND_V2  # noqa: E402
+from skol_classifier.label_set import load_label_set  # noqa: E402
 
 REVIEW_HEADER = ('training_id', 'line', 'rule', 'old_label', 'new_label',
                  'text')
@@ -64,12 +73,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Run the rules; 0 on success.  --write with a dry run, or a
-    directory without hand files, is a usage error."""
+    """Run the rules; 0 on success.  --write with a dry run, a rule
+    with a label outside hand-v2, or a directory without hand files is a
+    usage error."""
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.write and get_env_config(cli_args=args).get('dry_run'):
         parser.error('--write and --dry-run contradict each other')
+    unknown = unknown_labels(RULES, load_label_set(HAND_V2).tags)
+    if unknown:
+        parser.error(f'rules with labels outside {HAND_V2}: '
+                     f'{", ".join(unknown)}; a new label needs the '
+                     "operator's explicit yes before it joins the label "
+                     'set')
     root = hand_dir(args)
     files = sorted(root.glob('*/' + HAND_FILE))
     if not files:

@@ -170,31 +170,24 @@ def test_only_the_label_changes() -> None:
 # unknown_labels
 # ---------------------------------------------------------------------
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True,
-                            reason='unknown_labels is a skeleton')
-
 TAGS = ('Key', 'Notes', 'Description')
 
 
-@pending
 def test_known_labels_are_not_reported() -> None:
     assert unknown_labels([_rule('a', 'Key', 'Key', 'Notes'),
                            _rule('b', 'Key', 'Description')], TAGS) == []
 
 
-@pending
 def test_unknown_targets_and_sources_are_reported() -> None:
     rules = [_rule('a', 'Key', 'Icones'),
              _rule('b', 'Key', 'Key', 'Notes', 'Remarks')]
     assert unknown_labels(rules, TAGS) == ['a: Icones', 'b: Remarks']
 
 
-@pending
 def test_labels_are_compared_exactly() -> None:
     """A label that differs only in case is another label."""
     assert unknown_labels([_rule('a', 'Key', 'key')], TAGS) == ['a: key']
 
 
-@pending
 def test_the_real_rules_have_no_unknown_labels() -> None:
     assert unknown_labels(RULES, load_label_set('hand-v2').tags) == []

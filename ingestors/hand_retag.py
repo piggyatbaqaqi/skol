@@ -84,7 +84,9 @@ def unknown_labels(rules: Sequence[RetagRule], tags: Collection[str]
                    ) -> List[str]:
     """Every label ``rules`` name, as target or source, that isn't in
     ``tags``, as ``<rule>: <label>``, in table order."""
-    raise NotImplementedError
+    return [f'{rule.name}: {label}' for rule in rules
+            for label in (rule.target, *rule.sources)
+            if label not in tags]
 
 
 @dataclasses.dataclass(frozen=True)
