@@ -24,6 +24,8 @@ class MdpiIngestor(Ingestor):
     - Index: Ingest from index pages (volume/issue navigation)
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Base URL for MDPI
     BASE_URL = 'https://www.mdpi.com'
 

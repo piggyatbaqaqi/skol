@@ -370,7 +370,7 @@ class TestBlockedPublication:
 
 # --- --dry-run (Trello hHH7ODMS, https://trello.com/c/hHH7ODMS) -------
 #
-# Eleven ingestors ignore ``dry_run``: it reaches them through
+# Some ingestors ignore ``dry_run``: it reaches them through
 # ``**kwargs`` and a "dry run" writes to CouchDB for real.  Like
 # --force, ingest.py refuses --dry-run for any ingestor that does not
 # declare ``SUPPORTS_DRY_RUN``.
@@ -381,12 +381,16 @@ DRY_RUN_SUPPORTED = {
     'AscomyceteOrgIngestor', 'BhlIngestor', 'NaturalisIngestor',
     'OpenLibraryIngestor', 'PmcIngestor',
 }
-DRY_RUN_UNSUPPORTED = {
-    'CrossrefIngestor', 'IngentaIngestor', 'InternetArchiveIngestor',
-    'LocalIngentaIngestor', 'LocalMykowebJournalsIngestor',
-    'LocalMykowebLiteratureIngestor', 'MdpiIngestor',
-    'MedwinPublishersIngestor', 'MycosphereIngestor', 'PensoftIngestor',
+# These write only through the base class, which honours dry_run
+# for all of them (https://trello.com/c/0xyea2yW).
+DRY_RUN_IN_BASE = {
+    'IngentaIngestor', 'LocalIngentaIngestor',
+    'LocalMykowebJournalsIngestor', 'LocalMykowebLiteratureIngestor',
+    'MdpiIngestor', 'MedwinPublishersIngestor', 'MycosphereIngestor',
     'TaylorFrancisIngestor',
+}
+DRY_RUN_UNSUPPORTED = {
+    'CrossrefIngestor', 'InternetArchiveIngestor', 'PensoftIngestor',
 }
 
 BHL_CONFIG: Dict[str, Any] = {
@@ -401,10 +405,14 @@ class TestSupportsDryRun:
         """A new ingestor must be placed in one list or the other, so
         its dry-run behaviour is decided rather than inherited."""
         assert set(ingest.INGESTOR_CLASSES) == (
-            DRY_RUN_SUPPORTED | DRY_RUN_UNSUPPORTED)
+            DRY_RUN_SUPPORTED | DRY_RUN_IN_BASE | DRY_RUN_UNSUPPORTED)
 
     @pytest.mark.parametrize('name', sorted(DRY_RUN_SUPPORTED))
     def test_supported(self, name: str) -> None:
+        assert ingest.INGESTOR_CLASSES[name].SUPPORTS_DRY_RUN is True
+
+    @pytest.mark.parametrize('name', sorted(DRY_RUN_IN_BASE))
+    def test_supported_through_the_base_class(self, name: str) -> None:
         assert ingest.INGESTOR_CLASSES[name].SUPPORTS_DRY_RUN is True
 
     @pytest.mark.parametrize('name', sorted(DRY_RUN_UNSUPPORTED))
@@ -424,11 +432,10 @@ class TestCheckDryRun:
         with pytest.raises(ValueError, match='PensoftIngestor'):
             ingest.check_dry_run(PENSOFT_CONFIG, dry_run=True)
 
-    def test_mycotaxon_is_refused(self) -> None:
-        """The help text's own example: Mycotaxon is IngentaIngestor."""
+    def test_mycotaxon_passes(self) -> None:
+        """A registry entry that uses IngentaIngestor."""
         config = ingest.PublicationRegistry.get('mycotaxon')
-        with pytest.raises(ValueError, match='IngentaIngestor'):
-            ingest.check_dry_run(config, dry_run=True)
+        ingest.check_dry_run(config, dry_run=True)
 
 
 class DryRunFakeIngestor(FakeIngestor):
@@ -491,6 +498,20 @@ def _main_refused(argv: List[str]) -> MagicMock:
     return server
 
 
+def _main_accepted(argv: List[str], monkeypatch: pytest.MonkeyPatch
+                   ) -> Dict[str, Any]:
+    """main() with ``argv`` must exit 0 after one run_ingestion call;
+    returns that call's keyword arguments."""
+    monkeypatch.delenv('DRY_RUN', raising=False)
+    with patch.object(sys, 'argv', ['ingest.py', *argv]), \
+            patch.object(ingest.couchdb, 'Server'), \
+            patch.object(ingest, 'run_ingestion', return_value=[]) as run:
+        assert ingest.main() == 0
+    run.assert_called_once()
+    kwargs: Dict[str, Any] = dict(run.call_args.kwargs)
+    return kwargs
+
+
 class TestMainDryRun:
 
     def test_unsupported_publication_is_refused_before_connecting(
@@ -509,20 +530,18 @@ class TestMainDryRun:
         assert 'PensoftIngestor' in capsys.readouterr().err
         server.assert_not_called()
 
-    def test_rss_is_refused(self, capsys: pytest.CaptureFixture[str],
-                            monkeypatch: pytest.MonkeyPatch) -> None:
-        server = _main_dry_run(['--rss', 'https://example.org/feed',
-                                '--source', 'ingenta', '--dry-run'],
-                               monkeypatch)
-        assert 'IngentaIngestor' in capsys.readouterr().err
-        server.assert_not_called()
+    def test_rss_is_accepted(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        kwargs = _main_accepted(['--rss', 'https://example.org/feed',
+                                 '--source', 'ingenta', '--dry-run'],
+                                monkeypatch)
+        assert kwargs['config']['ingestor_class'] == 'IngentaIngestor'
+        assert kwargs['dry_run'] is True
 
-    def test_local_is_refused(self, capsys: pytest.CaptureFixture[str],
-                              monkeypatch: pytest.MonkeyPatch) -> None:
-        server = _main_dry_run(['--local', '/nonexistent', '--source',
-                                'ingenta', '--dry-run'], monkeypatch)
-        assert 'LocalIngentaIngestor' in capsys.readouterr().err
-        server.assert_not_called()
+    def test_local_is_accepted(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        kwargs = _main_accepted(['--local', '/nonexistent', '--source',
+                                 'ingenta', '--dry-run'], monkeypatch)
+        assert kwargs['config']['ingestor_class'] == 'LocalIngentaIngestor'
+        assert kwargs['dry_run'] is True
 
     def test_all_is_refused_before_connecting(
             self, capsys: pytest.CaptureFixture[str],

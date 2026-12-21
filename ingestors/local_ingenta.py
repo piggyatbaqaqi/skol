@@ -34,6 +34,8 @@ class LocalIngentaIngestor(IngentaIngestor):
         bibtex_link: https://www.ingentaconnect.com/content/mtax/mt/...
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Default root for local mirror
     DEFAULT_ROOT = Path('/data/skol/www/www.ingentaconnect.com')
 

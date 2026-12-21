@@ -42,6 +42,8 @@ class LocalMykowebLiteratureIngestor(Ingestor):
         https://mykoweb.com/systematics/literature/
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Default root for local mirror
     DEFAULT_ROOT = Path('/data/skol/www/mykoweb.com/systematics/literature')
 

@@ -26,6 +26,8 @@ class IngentaIngestor(Ingestor):
     - Local: Ingest from local BibTeX files
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Base URL for IngentaConnect
     BASE_URL = 'https://www.ingentaconnect.com'
 

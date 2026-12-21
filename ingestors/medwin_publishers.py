@@ -46,6 +46,8 @@ class MedwinPublishersIngestor(Ingestor):
     Note: Page numbers are not available (online-only journal format).
     """
 
+    SUPPORTS_DRY_RUN = True
+
     # Default configuration for OAJMMS (can be overridden)
     BASE_URL = 'https://www.medwinpublishers.com'
     ARCHIVES_URL = 'https://www.medwinpublishers.com/OAJMMS/archive.php'
