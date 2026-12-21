@@ -15,9 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ingestors.hand_retag import RULES  # noqa: E402
 from retag_hand_spans import build_parser, main  # noqa: E402
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True,
-                            reason='retag_hand_spans is a skeleton')
-
 ANN = ('[@Icon.: R. Heim,\n'
        'pl. 14.#Notes*]\n'
        '[@EXPLANATION OF FIGURES#Misc-exposition*]\n')
@@ -85,7 +82,6 @@ def test_help_describes_every_rule() -> None:
 # Runs
 # ---------------------------------------------------------------------
 
-@pending
 def test_default_is_a_dry_run_of_every_rule(
         hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert _run(capsys, '--hand-dir', str(hand)) == {
@@ -96,7 +92,6 @@ def test_default_is_a_dry_run_of_every_rule(
     assert _read(hand, 't1') == ANN
 
 
-@pending
 def test_one_rule(hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
     report = _run(capsys, '--hand-dir', str(hand), '--write',
                   '--rule', 'legend-headings')
@@ -105,7 +100,6 @@ def test_one_rule(hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
                                             'Figure-caption')
 
 
-@pending
 def test_named_rules_run_in_table_order(
         hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Whatever the order on the command line, and once each."""
@@ -117,7 +111,6 @@ def test_named_rules_run_in_table_order(
                                      'legend-headings']
 
 
-@pending
 def test_write_rewrites_only_changed_files(
         hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
     before = _file(hand, 't2').stat().st_mtime_ns
@@ -127,7 +120,6 @@ def test_write_rewrites_only_changed_files(
     assert _file(hand, 't2').stat().st_mtime_ns == before
 
 
-@pending
 def test_write_keeps_crlf_line_ends(
         hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _file(hand, 't1').write_bytes(ANN.replace('\n', '\r\n').encode('utf-8'))
@@ -135,7 +127,6 @@ def test_write_keeps_crlf_line_ends(
     assert _read(hand, 't1') == RETAGGED.replace('\n', '\r\n')
 
 
-@pending
 def test_second_run_changes_nothing(
         hand: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A rule that finds nothing is still reported, as run."""
@@ -146,7 +137,6 @@ def test_second_run_changes_nothing(
         'written': True}
 
 
-@pending
 def test_review_lists_the_retagged_spans(
         hand: Path, tmp_path: Path,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -167,13 +157,11 @@ def test_review_lists_the_retagged_spans(
 # --write against a dry run, and where the files are
 # ---------------------------------------------------------------------
 
-@pending
 def test_write_with_dry_run_is_refused(hand: Path) -> None:
     _refused('--hand-dir', str(hand), '--write', '--dry-run')
     assert _read(hand, 't1') == ANN
 
 
-@pending
 def test_write_with_dry_run_in_the_environment_is_refused(
         hand: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('DRY_RUN', '1')
@@ -181,13 +169,11 @@ def test_write_with_dry_run_in_the_environment_is_refused(
     assert _read(hand, 't1') == ANN
 
 
-@pending
 def test_a_directory_without_hand_files_is_an_error(tmp_path: Path) -> None:
     """A mistyped --hand-dir must not read as "nothing to do"."""
     _refused('--hand-dir', str(tmp_path / 'nowhere'))
 
 
-@pending
 def test_hand_dir_from_the_environment(
         hand: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
@@ -195,7 +181,6 @@ def test_hand_dir_from_the_environment(
     assert _run(capsys)['files'] == 2
 
 
-@pending
 def test_cli_beats_the_environment(
         hand: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:

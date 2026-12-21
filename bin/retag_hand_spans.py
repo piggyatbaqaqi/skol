@@ -17,16 +17,23 @@ old labels counted under each rule, and whether the files were written.
 from __future__ import annotations
 
 import argparse
+import collections
+import csv
+import json
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from env_config import common_parser  # noqa: E402
-from import_hand_labels import DEFAULT_HAND_DIR  # noqa: E402
-from ingestors.hand_retag import RULES  # noqa: E402
+from env_config import common_parser, get_env_config  # noqa: E402
+from import_hand_labels import (  # noqa: E402
+    DEFAULT_HAND_DIR,
+    HAND_FILE,
+    hand_dir,
+)
+from ingestors.hand_retag import RULES, retag_spans  # noqa: E402
 
 REVIEW_HEADER = ('training_id', 'line', 'rule', 'old_label', 'new_label',
                  'text')
@@ -59,7 +66,45 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     """Run the rules; 0 on success.  --write with a dry run, or a
     directory without hand files, is a usage error."""
-    raise NotImplementedError
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.write and get_env_config(cli_args=args).get('dry_run'):
+        parser.error('--write and --dry-run contradict each other')
+    root = hand_dir(args)
+    files = sorted(root.glob('*/' + HAND_FILE))
+    if not files:
+        parser.error(f'no hand files in {root}')
+    rules = [rule for rule in RULES
+             if args.rules is None or rule.name in args.rules]
+    old_labels: Dict[str, Dict[str, int]] = {
+        rule.name: collections.Counter() for rule in rules}
+    rows: List[Tuple[str, int, str, str, str, str]] = []
+    changed = 0
+    for path in files:
+        # Bytes, because text mode would convert CRLF line ends.
+        retagged, retags = retag_spans(
+            path.read_bytes().decode('utf-8'), rules)
+        if not retags:
+            continue
+        changed += 1
+        for retag in retags:
+            old_labels[retag.rule][retag.old] += 1
+            rows.append((path.parent.name, retag.line, retag.rule,
+                         retag.old, retag.new,
+                         ' '.join(retag.text.split())))
+        if args.write:
+            path.write_bytes(retagged.encode('utf-8'))
+    if args.review is not None:
+        with args.review.open('w', newline='', encoding='utf-8') as out:
+            writer = csv.writer(out, delimiter='\t', lineterminator='\n')
+            writer.writerow(REVIEW_HEADER)
+            writer.writerows(rows)
+    print(json.dumps({'files': len(files), 'changed': changed,
+                      'spans': len(rows),
+                      'rules': {name: dict(sorted(counts.items()))
+                                for name, counts in old_labels.items()},
+                      'written': args.write}, indent=2))
+    return 0
 
 
 if __name__ == '__main__':

@@ -13,9 +13,6 @@ from ingestors.hand_retag import (
 )
 from skol_classifier.label_set import load_label_set
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True,
-                            reason='hand_retag is a skeleton')
-
 
 # ---------------------------------------------------------------------
 # The rule table
@@ -43,14 +40,12 @@ def test_rules_use_hand_v2_labels(rule: RetagRule) -> None:
 # is_illustration_citation
 # ---------------------------------------------------------------------
 
-@pending
 @pytest.mark.parametrize('opening', ILLUSTRATION_CITATION_OPENINGS)
 def test_every_opening_in_the_table(opening: str) -> None:
     assert is_illustration_citation(opening + ' Barla, pl. 14')
 
 
 # Openings from the hand files (2026-12-20).
-@pending
 @pytest.mark.parametrize('text', [
     'Icon.: R. Heim, Fl. Iconogr. Champignons Congo 4 (1955) pl. 14',
     'Illustration: Ellis (1976: 281, fig. 213 B).',
@@ -66,7 +61,6 @@ def test_citations(text: str) -> None:
     assert is_illustration_citation(text)
 
 
-@pending
 @pytest.mark.parametrize('text', [
     # A citation word elsewhere in the span is not where it opens.
     'Amanita nova Smith, sp. nov. Icon.: Fig. 1.',
@@ -104,7 +98,6 @@ RETAGGED = ('[@Amanita nova Smith, sp. nov.#Nomenclature*]\n'
             '[@Fig. 1. Spores.#Figure-caption*]\n')
 
 
-@pending
 def test_every_rule_runs_by_default() -> None:
     assert retag_spans(ANN) == (RETAGGED, [
         Retag(line=3, rule='illustration-citations', old='Bibliography',
@@ -116,7 +109,6 @@ def test_every_rule_runs_by_default() -> None:
     ])
 
 
-@pending
 def test_a_second_pass_finds_nothing() -> None:
     assert retag_spans(RETAGGED) == (RETAGGED, [])
 
@@ -131,18 +123,15 @@ def _rule(name: str, start: str, target: str, *sources: str) -> RetagRule:
                      target=target, sources=sources)
 
 
-@pending
 def test_only_the_given_rules_run() -> None:
     ann = '[@EXPLANATION OF FIGURES#Misc-exposition*]\n'
     assert retag_spans(ann, [_rule('a', 'Icon', 'Notes')]) == (ann, [])
 
 
-@pending
 def test_no_rules_change_nothing() -> None:
     assert retag_spans(ANN, []) == (ANN, [])
 
 
-@pending
 def test_sources_limit_what_a_rule_replaces() -> None:
     ann = '[@Key to species#Notes*]\n[@Key to species#Description*]\n'
     retagged, retags = retag_spans(ann, [_rule('k', 'Key', 'Key', 'Notes')])
@@ -151,7 +140,6 @@ def test_sources_limit_what_a_rule_replaces() -> None:
     assert [retag.line for retag in retags] == [1]
 
 
-@pending
 def test_the_first_rule_that_applies_decides() -> None:
     """Also on a second pass: the first rule keeps the span it already
     retagged, although its target is not one of its sources."""
@@ -163,7 +151,6 @@ def test_the_first_rule_that_applies_decides() -> None:
     assert retag_spans(retagged, rules) == (retagged, [])
 
 
-@pending
 def test_a_rule_whose_sources_exclude_the_label_is_passed_over() -> None:
     rules = [_rule('first', 'Key', 'Key', 'Notes'),
              _rule('second', 'Key', 'Description')]
@@ -171,7 +158,6 @@ def test_a_rule_whose_sources_exclude_the_label_is_passed_over() -> None:
     assert retagged == '[@Key to species#Description*]'
 
 
-@pending
 def test_only_the_label_changes() -> None:
     """Whitespace, CRLF line ends and a "#" in the text are kept."""
     ann = '\r\n[@ Key # 2\r\n to species \r\n #Notes*]  \r\n'
