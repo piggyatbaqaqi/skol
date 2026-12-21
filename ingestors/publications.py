@@ -1063,7 +1063,7 @@ class PublicationRegistry:
             'journal': 'journal-of-fungi',
             'address': 'https://www.mdpi.com/journal/jof',
             'source': 'mdpi',
-            'ingestor_chttps://doi.org/10.3390/jof5020045lass': 'MdpiIngestor',
+            'ingestor_class': 'MdpiIngestor',
             'mode': 'index',
             'index_url': 'https://www.mdpi.com/journal/jof',
             'journal_code': 'jof',
