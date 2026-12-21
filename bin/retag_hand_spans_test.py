@@ -12,7 +12,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ingestors.hand_retag import RULES  # noqa: E402
+import retag_hand_spans  # noqa: E402
+from ingestors.hand_retag import RULES, RetagRule  # noqa: E402
 from retag_hand_spans import build_parser, main  # noqa: E402
 
 ANN = ('[@Icon.: R. Heim,\n'
@@ -186,3 +187,56 @@ def test_cli_beats_the_environment(
         capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setenv('HAND_DIR', str(tmp_path / 'nowhere'))
     assert _run(capsys, '--hand-dir', str(hand))['files'] == 2
+
+
+# ---------------------------------------------------------------------
+# Labels outside hand-v2
+# ---------------------------------------------------------------------
+
+pending = pytest.mark.xfail(
+    raises=(AssertionError, pytest.fail.Exception), strict=True,
+    reason='the unknown-label refusal is not implemented')
+
+
+@pytest.fixture
+def unknown_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new last row in the table, whose target isn't in hand-v2."""
+    rule = RetagRule(name='icones', description='', target='Icones',
+                     matches=lambda text: text.startswith('Icon'))
+    monkeypatch.setattr(retag_hand_spans, 'RULES', (*RULES, rule))
+
+
+@pending
+@pytest.mark.usefixtures('unknown_rule')
+@pytest.mark.parametrize('argv', [
+    [], ['--write'], ['--rule', 'icones', '--write'],
+    # A bad table is refused even if the bad rule wouldn't run.
+    ['--rule', 'legend-headings', '--write']])
+def test_an_unknown_label_is_refused(
+        argv: list[str], hand: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """Dry run or not.  The message names the rule and the label, and
+    says how a new label gets in."""
+    _refused('--hand-dir', str(hand), *argv)
+    error = capsys.readouterr().err
+    assert 'icones: Icones' in error
+    assert 'hand-v2' in error
+    assert 'operator' in error
+    assert _read(hand, 't1') == ANN
+
+
+@pending
+@pytest.mark.usefixtures('unknown_rule')
+def test_labels_are_checked_before_any_file_is_read(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _refused('--hand-dir', str(tmp_path / 'nowhere'))
+    assert 'icones: Icones' in capsys.readouterr().err
+
+
+@pending
+@pytest.mark.usefixtures('unknown_rule')
+def test_a_refused_run_writes_no_review(
+        hand: Path, tmp_path: Path) -> None:
+    review = tmp_path / 'review.tsv'
+    _refused('--hand-dir', str(hand), '--review', str(review))
+    assert not review.exists()

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, Collection, List, Optional, Sequence, Tuple
 
 from ingestors.caption_text import is_legend_heading
 from ingestors.yedda_tags import YeddaBlock, parse_yedda_blocks
@@ -78,6 +78,13 @@ RULES: Tuple[RetagRule, ...] = (
         matches=is_legend_heading,
         target='Figure-caption'),
 )
+
+
+def unknown_labels(rules: Sequence[RetagRule], tags: Collection[str]
+                   ) -> List[str]:
+    """Every label ``rules`` name, as target or source, that isn't in
+    ``tags``, as ``<rule>: <label>``, in table order."""
+    raise NotImplementedError
 
 
 @dataclasses.dataclass(frozen=True)
