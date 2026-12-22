@@ -3,6 +3,7 @@
 * All new code gets PEP 484 and PEP 526 type annotation. New code needs to pass mypy type checking.
 * New markdown documents live in docs/ unless otherwise requested.
 * Functional tests live in tests/ and need not be pytest compatible.
+* Survey scripts, which select data for a person to review (for example a hand-label pass), live in `tests/surveys/` as `survey_<topic>.py`. They need no `_test.py`: the review of their output checks them. Commit the script that produced each review file, so the selection can be reproduced.
 * All pulldown menus use react-select.
 * Check every change into git with useful comments.
 * Every program in bin that generates a redis key should be added to the bin/rebuild_redis script.
