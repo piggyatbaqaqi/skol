@@ -170,3 +170,72 @@ from the split before E6-6b lands.  The leak's size is recorded above.
    Thirty documents are thousands of blocks, but blocks in one document
    aren't independent, so the confidence intervals should be computed
    over documents (a bootstrap over documents, say), not over blocks.
+   The golden 30 are not clean held-out data for rules already tuned on
+   the hand set: see §8.
+
+## 8. Measuring rules tuned on the hand set (raised 2026-12-22)
+
+**Status: deferred.**  The operator is still correcting the hand files
+label by label; this plan runs after that editing stops, so that the
+measured documents and labels hold still.
+
+### 8.1 Why the current numbers are development numbers
+
+The E6-2c caption rules (R1–R9 in `ingestors/caption_text.py`) and the
+retag rules (`ingestors/hand_retag.py`) were written from miss lists
+drawn from all 190 hand documents, golden ones included.  The golden
+flag keeps the 30 out of model training (`skol_training_v2_no_golden`),
+not out of rule writing.  Three biases push the reported agreement up:
+
+1. **Only disagreements were reviewed.**  Each hand pass looked at spans
+   where the hand label and the rules differ.  A span where both are
+   wrong never comes up, so agreement can only rise.  This applies to
+   every label the operator corrects this way, not only Figure-caption.
+2. **Some rules come from one or two examples** (R5 legend stubs, R6
+   plate number then panel line).  Typographic rules ("Fig. 3.",
+   "Bar = 10 µm", legend headings) should transfer; those may not.
+3. **Few independent documents.**  The olmOCR caption scores rest on 18
+   documents with captions; the three largest (fac60f, 76200f, 585cd8)
+   hold 32% of hand captions.
+
+Snapshot (2026-12-21, report
+`data/experiment6/layout_agreement/hand-v2_2026-12-21_e6-2c-hand-pass.json`,
+caption text included; intervals from a bootstrap over documents):
+
+| Engine, set | Docs | Recall (95% CI) | Precision (95% CI) |
+|---|---|---|---|
+| olmOCR golden | 4 | 0.985 (0.93–1.00) | 0.995 (0.99–1.00) |
+| olmOCR other | 14 | 0.965 (0.94–0.99) | 0.991 (0.97–1.00) |
+| Docling golden | 26 | 0.922 (0.85–0.98) | 0.947 (0.88–1.00) |
+| Docling other | 146 | 0.954 (0.93–0.97) | 0.974 (0.96–0.99) |
+
+The golden documents score no higher than the rest, which argues
+against gross overfitting, but they were tuned on and are not a test.
+Report E6-2c numbers as "on the development set the rules were tuned
+on" until §8.2 is done.
+
+### 8.2 The measurement
+
+1. **Freeze.**  Record the commit of the rule tables (caption and
+   retag) and the hand-file commit in `~/lab/skol`.  No rule changes
+   between here and step 5.
+2. **Agreement audit (bias 1).**  Draw a random sample of about 100
+   spans per audited label where the hand label and the rules *agree*,
+   stratified by document, and review them blind to the rule output.
+   The error rate found estimates how much the reported agreement
+   overstates the truth.
+3. **Precision outside the 190.**  Review a random sample of about 200
+   blocks the frozen rules call captions, from documents not in the hand
+   set, spread over at least 25 documents.
+4. **Recall outside the 190.**  Label captions only, blind to the rules,
+   in about 25 olmOCR documents not in the hand set, chosen by journal
+   volume so no volume in the 190 dominates.  Expected interval about
+   ±3–5% at 95%.  These documents become the hand set's test share and
+   are never used to write rules; with option (d) of §7 item 3, take
+   them from the DOI split's test share instead.
+5. **Score** with `bin/layout_agreement_report.py`, intervals over
+   documents, and commit the report beside the development one.
+
+Steps 2–4 are hand work; their sizes follow the 95%-confidence rule for
+audits.  Cross-validation by journal volume (§7 item 3 (c)) remains the
+tool for choosing among rules, never for the reported number.
