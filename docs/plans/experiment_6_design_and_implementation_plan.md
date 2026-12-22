@@ -134,7 +134,47 @@ Separation of concerns per §2's layers, with the GGServer workflow as
 the model.  **Sequence it after 8.1**: building the separation against
 unstructured text means building it twice.
 
-### 8.3 Break `Biology` into `Habitat` / `Host` / `Distribution`
+### 8.3 `Biology` stays one section label; its facts become spans (revised 2026-12-22)
+
+**Decision (operator, 2026-12-22).**  `Biology` is not split into
+section labels.  It is the author's habitat, ecology and distribution
+section, whatever topics its heading combines.  The topics inside it —
+host, substrate, locality, phenology and the like — become **phrase-level
+fact spans** in a separate layer (E6-10), not section labels.
+
+**Why.**  In hand-v2, 511 of the 2 087 `Biology` spans (24 %) mention
+more than one topic, and almost all sit under a heading the author
+combined ("Ecology and distribution", "Habitat and distribution").
+Only 3 have a second heading part-way through; in the rest the topics
+share a sentence ("In Europe … a common fungus on *Rumex*").  Splitting
+by section would force either cuts inside sentences, which a block
+labeler cannot predict and annotators will not agree on, or combined
+labels ("Ecology-and-distribution"), which multiply into rare classes
+and hide distribution from a search for it.  Facts are what search
+wants anyway.
+
+**Consequences:**
+* **A block is split only when its parts belong to different
+  sections** (substrate, then a type designation, as in the hand
+  file e9844f), not when it moves between Biology topics.  §8.10's
+  run-in heads (`Distribution:`, `Habitat:`) inside a Biology block
+  stay in one block.
+* **The section label set does not change**, so this no longer blocks
+  a training corpus (§8.7 step 3), and T6's traps no longer apply to
+  the section layer.
+* **E6-3a** (https://trello.com/c/95MCpaSU) becomes a survey and hand
+  pass over `Biology` spans: material from other sections inside them,
+  and Biology text filed under other labels.
+* **E6-10** carries the fact layer: which fact types, and where they
+  live.  The proposal is the document model's inline spans (E6-1b-1)
+  with a span label set, as E6-1b-3 does for TaxPub, rather than brat
+  standoff files.  Each fact type needs the operator's explicit yes
+  before it enters a label set.
+
+The self-labelled sub-sections below are now evidence for which fact
+types to tag first, not for section labels.
+
+#### Original proposal (2026-09-10; superseded 2026-12-22)
 
 Listed by the operator as a lesser change.  **It is not lesser, because
 of what it blocks.**  It changes the label set, and the label set is
@@ -264,7 +304,7 @@ Merging §7 with the above:
 | 0 | Versioned label set | small; unblocks 3 and 5 without a flag day |
 | 1 | **Structural OCR → markdown, with provenance** (8.1) | upstream of everything; retires two §12.3 classes |
 | 2 | Layout filter | §7 phase 1, now against headed structure |
-| 3 | **`Biology` split** (8.3) | before any training corpus is built |
+| 3 | ~~`Biology` split~~ → `Biology` stays one section label; facts become spans (8.3, revised 2026-12-22) | no longer blocks a training corpus; E6-3a is a survey and hand pass, E6-10 the fact layer |
 | 4 | Line-labeler retrain | §7 phase 2, on the new label set |
 | 5 | Span grouper | §7 phase 3 |
 | 6 | Article segmenter | §7 phase 4; markdown headings make this cheap |
@@ -378,7 +418,8 @@ current tree; the sample is a read of production, 2026-11-23.
 5. **The JATS projections belong to the versioned label set (§8.5).**
    `sec_type_to_tag` and `JATS_EMIT_TAGS` map publisher vocabulary into
    SKOL labels, so they are a projection like v4's, and the `Biology`
-   split (§8.3) changes them.
+   split (§8.3) changes them.  *(No longer: §8.3 revised 2026-12-22
+   keeps `Biology` as one section label.)*
 6. **Evaluation data for free.**  The 1,274 production documents that
    carry both a PDF and TaxPub XML (counted 2026-12-02 with
    `ingestors.xml_formats.detect`: only 212 are stored with
@@ -617,6 +658,8 @@ The hand set is 190 YEDDA files, 160 for training and 30 for gold
    `Habitat` / `Host` / `Distribution` / `Substrate`, a person reviews
    in brat, and the result is a new label-set version (§8.7 step 0),
    written to a new database per T6.
+   *Superseded 2026-12-22 (§8.3 revised):* `Biology` stays one section
+   label; its topics become fact spans (E6-10).
 5. **Vary by time first, then by house style (operator).**  The hand
    set covers about two decades of two journals.  Claude-labelled
    rounds are drawn stratified by decade, then by house style (journal
@@ -647,8 +690,8 @@ notes, not labels: `m` (2 spans), `AnnotatorComment` (1), `Comment`
 (1), and the singletons `Common-name` (1) and `Contents` (3).  The
 import (item 2) sends them to review instead of creating labels.
 
-**Phasing.**  A new §8.7 step **3b**, after the `Biology` split and
-before the block-labeler retrain: the label store and import, span
+**Phasing.**  A new §8.7 step **3b**, after the `Biology` split (no longer a
+split: §8.3 revised 2026-12-22) and before the block-labeler retrain: the label store and import, span
 transfer, and the `Misc-exposition` measurement.  The time-stratified
 Claude rounds start once the label set is settled, and feed steps 4,
 6 and 7.  Suggested estimates (Claude, 2026-11-23), in §5's units:
@@ -698,6 +741,7 @@ extraction list exists).
 
 ## Change log
 
+* **2026-12-22** — §8.3 revised (operator): `Biology` stays one section label, and its topics (host, substrate, locality, phenology) become fact spans in a separate layer (E6-10).  A block is split only when its parts belong to different sections.  §8.7 step 3, §8.8 item 5 and §8.11 item 4 updated; the step no longer blocks a training corpus.
 * **2026-12-19** — §3.1: layout filter measured against the engines' own block roles; scope moved from page headers to tables, olmOCR captions and back matter (E6-2a–d).
 * **2026-11-24** — §8.5: the versioned label set landed (E6-0); its scope is v4 models onward.
 * **2026-09-10** — §§8–9 added from the planning session: structural
