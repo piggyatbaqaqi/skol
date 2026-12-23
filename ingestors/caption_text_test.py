@@ -15,6 +15,7 @@ from ingestors.caption_text import (  # noqa: E402
     CAPTION_TEXT_ORIGIN,
     caption_layout,
     is_caption_text,
+    is_legend_heading,
 )
 from ingestors.document_model import (  # noqa: E402
     Assertion,
@@ -451,3 +452,64 @@ def test_the_tag_is_a_hand_v2_layout_tag() -> None:
     from skol_classifier.label_set import load_label_set
     layout = load_label_set(CAPTION_LABEL_SET).projections['layout'].members
     assert CAPTION_TAG in layout
+
+
+# ---------------------------------------------------------------------
+# R9: figure-legend section headings are captions (operator,
+# 2026-12-20: they are about illustrations; being a heading is position)
+# ---------------------------------------------------------------------
+
+# From the hand files (2026-12-20), and the usual variants.
+LEGEND_HEADINGS = [
+    'EXPLANATION OF FIGURES',
+    'EXPLANATION OF FIGURES *',
+    'FIGURE LEGENDS',
+    'Legends to Figures 1-25, 41—48',
+    'Legends to Plates 1-3 (pages 77-79)',
+    'Legends to Figures 1-12 (on pages 435—446)',
+    'Explanation of Plates',
+    'EXPLANATION OF PLATE I',
+    'Explanation of the figures',
+    'Legend to Figure 3',
+    'Legends for the figures.',
+    'Captions to text-figures',
+    'Plate legends',
+    'EXPLANATION OF FIGURES\nFig. 1. Spores of the holotype.',
+]
+
+NOT_LEGEND_HEADINGS = [
+    'Explanation of the figures follows the discussion.',
+    'Legends to the species are given in Table 2.',
+    'Figure legends are on p. 412.',
+    'Legend: ● new localities, ▲ published records.',
+    'Legend',
+    'EXPLANATION',
+    'The explanation of figures 3-5 is below.',
+    'Fig. 1. Spores.',
+    '',
+]
+
+
+@pytest.mark.parametrize('text', LEGEND_HEADINGS)
+def test_legend_headings(text: str) -> None:
+    """A heading alone, with its figure numbers or a parenthesis, or on
+    its own first line above the captions."""
+    assert is_legend_heading(text)
+
+
+@pytest.mark.parametrize('text', NOT_LEGEND_HEADINGS)
+def test_not_legend_headings(text: str) -> None:
+    """Prose that starts the same way, a map's key, and the bare words
+    without "of/to figures"."""
+    assert not is_legend_heading(text)
+
+
+@pytest.mark.parametrize('text', LEGEND_HEADINGS)
+def test_r9_legend_headings_are_captions(text: str) -> None:
+    assert is_caption_text(text)
+
+
+@pytest.mark.parametrize('text', NOT_LEGEND_HEADINGS)
+def test_r9_keeps_prose_and_map_keys_out(text: str) -> None:
+    """Fig. 1. Spores. is a caption on its own account."""
+    assert is_caption_text(text) == (text == 'Fig. 1. Spores.')
